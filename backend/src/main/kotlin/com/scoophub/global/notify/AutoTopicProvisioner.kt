@@ -19,12 +19,18 @@ class AutoTopicProvisioner(
     private val props: ScoophubProperties,
     private val routeRepository: NotifyRouteRepository,
     private val llm: LlmClient,
-    private val telegram: TelegramNotifier,
+    private val notifiers: List<Notifier>,
     private val jsonMapper: JsonMapper,
 ) {
     fun ensureRoute(category: String, detail: String = "") {
-        // 폭증 가드: 기본 chat_id 미설정 → 자동생성 없음
-        val chatId = props.telegram.defaultChatId
+        // 폭증 가드: 기본 채널(scoophub.notify.default-channel)의 chat_id 미설정 또는 채널 미구현 → 자동생성 없음
+        val channel = props.notify.defaultChannel
+        val chatId = when (channel) {
+            NotifyChannels.DISCORD -> props.discord.defaultChannelId
+            NotifyChannels.TELEGRAM -> props.telegram.defaultChatId
+            else -> ""
+        }
+        val notifier = notifiers.firstOrNull { it.channel == channel } ?: return
         if (chatId.isEmpty()) {
             return
         }
@@ -36,8 +42,8 @@ class AutoTopicProvisioner(
 
         val (name, emoji) = topicName(category)
         // create_topic 실패는 그대로 전파 → 호출부가 크롤 보호
-        val topicId = telegram.createTopic(chatId, "$emoji $name")
-        routeRepository.insertWildcardRoute(category, chatId, topicId, name)
+        val topicId = notifier.createTopic(chatId, "$emoji $name")
+        routeRepository.insertWildcardRoute(category, channel, chatId, topicId, name)
     }
 
     /** LLM 한국어 (name, emoji). 실패 → raw 폴백(category, 📢) */

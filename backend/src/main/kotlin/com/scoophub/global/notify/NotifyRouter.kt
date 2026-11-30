@@ -19,13 +19,26 @@ class NotifyRouter(
     private val logRepository: NotifyLogRepository,
     private val notifiers: List<Notifier>,
 ) {
-    private val newsSendSlots = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val sendSlots = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    private fun paceNews(chatId: String) {
+    /** 채널별 연속 발신 간격 — Telegram 은 채팅당 ~20msg/min, Discord 는 채널당 5msg/5s 제한 */
+    private fun paceIntervalNanos(channel: String): Long = when (channel) {
+        NotifyChannels.TELEGRAM -> 3_100_000_000L
+        else -> 1_100_000_000L
+    }
+
+    /** 채널+chat_id 별로 발신 슬롯을 예약해 크롤 동시 발신에도 간격을 지킨다 */
+    private fun pace(slotKey: String, interval: Long) {
         val now = System.nanoTime()
-        val reserved = newsSendSlots.compute(chatId) { _, previous -> maxOf(now, previous ?: now) + 3_100_000_000L }
-        val delay = requireNotNull(reserved) - 3_100_000_000L - now
+        val reserved = sendSlots.compute(slotKey) { _, previous -> maxOf(now, previous ?: now) + interval }
+        val delay = requireNotNull(reserved) - interval - now
         if (delay > 0) Thread.sleep(java.time.Duration.ofNanos(delay))
+    }
+
+    /** 여러 카드를 한 메시지로 묶을 때의 길이 한도 — 채널 메시지 상한(Telegram 4096, Discord 2000)보다 작게 */
+    private fun chunkLimit(channel: String): Int = when (channel) {
+        NotifyChannels.DISCORD -> 1800
+        else -> 3500
     }
 
     fun dispatch(category: String, purpose: String, payloadKey: String, message: NotifyMessage) {
@@ -62,11 +75,12 @@ class NotifyRouter(
                 return false
             }
         }
-        // Preserve article keys even when the Telegram message contains multiple cards.
+        // 한 메시지에 여러 카드를 묶어도 기사별 key 는 그대로 보존한다.
+        val limit = chunkLimit(route.channel)
         val chunks = mutableListOf<MutableList<Pair<String, NotifyMessage>>>()
         for (message in messages) {
             val current = chunks.lastOrNull()
-            if (current == null || current.sumOf { it.second.text.length + 2 } + message.second.text.length > 3500) {
+            if (current == null || current.sumOf { it.second.text.length + 2 } + message.second.text.length > limit) {
                 chunks += mutableListOf(message)
             } else {
                 current += message
@@ -75,7 +89,9 @@ class NotifyRouter(
         var success = true
         for (chunk in chunks) {
             try {
-                if (route.channel == "telegram" && chunk.any { it.first.startsWith("news:") }) paceNews(route.chatId)
+                if (chunk.any { it.first.startsWith("news:") }) {
+                    pace("${route.channel}:${route.chatId}", paceIntervalNanos(route.channel))
+                }
                 notifier.send(route.chatId, topicId, NotifyMessage(chunk.joinToString("\n\n") { it.second.text }))
                 chunk.forEach { (key, _) -> if (!writeLog(route.id, key, "success", null)) success = false }
             } catch (e: Exception) {

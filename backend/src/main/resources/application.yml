@@ -69,3 +69,10 @@ scoophub:
   telegram:
     bot-token: ${TELEGRAM_BOT_TOKEN:}
     default-chat-id: ${TELEGRAM_DEFAULT_CHAT_ID:}
+  discord:
+    bot-token: ${DISCORD_BOT_TOKEN:}
+    # 비워 두면 크롤 뒤 자동 스레드 라우트를 만들지 않는다
+    default-channel-id: ${DISCORD_DEFAULT_CHANNEL_ID:}
+  notify:
+    # 자동 라우트 생성(provisioner)이 쓰는 기본 채널: telegram | discord
+    default-channel: ${NOTIFY_DEFAULT_CHANNEL:discord}

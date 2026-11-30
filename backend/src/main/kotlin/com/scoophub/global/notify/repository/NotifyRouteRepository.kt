@@ -35,13 +35,13 @@ interface NotifyRouteRepository : JpaRepository<NotifyRouteEntity, Long> {
     @Query(
         """
         INSERT INTO notify_routes (category, purpose, channel, chat_id, topic_id, topic_name, enabled)
-        VALUES (:category, '', 'telegram', :chatId, :topicId, :topicName, true)
+        VALUES (:category, '', :channel, :chatId, :topicId, :topicName, true)
         ON CONFLICT (category, purpose, channel) DO NOTHING
         """,
         nativeQuery = true,
     )
     @Transactional
-    fun insertWildcardRoute(category: String, chatId: String, topicId: Long, topicName: String)
+    fun insertWildcardRoute(category: String, channel: String, chatId: String, topicId: Long, topicName: String)
 
     /** 토픽 자동생성 결과 반영 */
     @Modifying

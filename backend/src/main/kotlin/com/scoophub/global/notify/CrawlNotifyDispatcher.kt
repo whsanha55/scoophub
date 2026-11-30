@@ -51,7 +51,7 @@ class CrawlNotifyDispatcher(
     }
 
     private fun dispatchInternal(category: String, detail: String, result: CrawlResult?, payloadKey: String?) {
-        if (props.telegram.botToken.isEmpty()) {
+        if (!props.hasNotifyChannel()) {
             return
         }
         if (result == null) {

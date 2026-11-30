@@ -62,7 +62,7 @@ export interface NotifyRoute {
   purpose: string;         // 세부 목적, "" = wildcard
   channel: string;         // telegram | discord | email
   chat_id: string;
-  topic_id: number | null; // null = 자동생성 대상
+  topic_id: number | null; // telegram=포럼 토픽, discord=스레드 ID, null = 자동생성 대상
   topic_name: string;      // 자동생성용 이름, "" = 수동
   enabled: boolean;
   created_at: string;
