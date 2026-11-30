@@ -27,9 +27,9 @@ class SystemConfigAndScheduleTest @Autowired constructor(
     // ── config ─────────────────────────────────────────────────────────
 
     @Test
-    fun `전체 config 조회 — seed 6종(V26 reddit 정리) + V47 hotdeal_notify + V48 morning_briefing`() {
+    fun `전체 config 조회 — V49 이후 hotdeal_notify 1행`() {
         mockMvc.get("/api/config").andExpect {
-            jsonPath("$.data.length()") { value(8) }
+            jsonPath("$.data.length()") { value(1) }
             jsonPath("$.data[0].crawler") { exists() }
             jsonPath("$.data[0].params") { exists() }
         }
@@ -37,9 +37,9 @@ class SystemConfigAndScheduleTest @Autowired constructor(
 
     @Test
     fun `단일 config 조회와 404`() {
-        mockMvc.get("/api/config/hacker_news").andExpect {
-            jsonPath("$.data.crawler") { value("hacker_news") }
-            jsonPath("$.data.params.max_items") { value(100) }
+        mockMvc.get("/api/config/hotdeal_notify").andExpect {
+            jsonPath("$.data.crawler") { value("hotdeal_notify") }
+            jsonPath("$.data.params.daily_limit") { value(5) }
         }
 
         mockMvc.get("/api/config/nonexistent").andExpect { status { isNotFound() } }
@@ -47,47 +47,26 @@ class SystemConfigAndScheduleTest @Autowired constructor(
 
     @Test
     fun `config PATCH — 부분 병합`() {
-        mockMvc.patch("/api/config/hacker_news") {
+        mockMvc.patch("/api/config/hotdeal_notify") {
             header("Authorization", bearer)
             contentType = MediaType.APPLICATION_JSON
-            content = """{"params": {"min_score": 80}}"""
+            content = """{"params": {"daily_limit": 7}}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.data.params.min_score") { value(80) }
-            jsonPath("$.data.params.max_items") { value(100) } // 기존값 유지
+            jsonPath("$.data.params.daily_limit") { value(7) }
+            jsonPath("$.data.params.score_threshold") { value(5.0) } // 기존값 유지
         }
         // 원복
-        mockMvc.patch("/api/config/hacker_news") {
+        mockMvc.patch("/api/config/hotdeal_notify") {
             header("Authorization", bearer)
             contentType = MediaType.APPLICATION_JSON
-            content = """{"params": {"min_score": 50}}"""
+            content = """{"params": {"daily_limit": 5}}"""
         }.andExpect { status { isOk() } }
     }
 
     @Test
-    fun `config PATCH — 아침 브리핑 기준값을 바꾼다`() {
-        try {
-            mockMvc.patch("/api/config/morning_briefing") {
-                header("Authorization", bearer)
-                contentType = MediaType.APPLICATION_JSON
-                content = """{"params": {"hn_min_score": 200}}"""
-            }.andExpect {
-                status { isOk() }
-                jsonPath("$.data.params.hn_min_score") { value(200) }
-                jsonPath("$.data.params.max_items") { value(5) } // 기존값 유지
-            }
-        } finally {
-            mockMvc.patch("/api/config/morning_briefing") {
-                header("Authorization", bearer)
-                contentType = MediaType.APPLICATION_JSON
-                content = """{"params": {"hn_min_score": 300}}"""
-            }.andExpect { status { isOk() } }
-        }
-    }
-
-    @Test
     fun `config PATCH — unknown 키는 422`() {
-        mockMvc.patch("/api/config/hacker_news") {
+        mockMvc.patch("/api/config/hotdeal_notify") {
             header("Authorization", bearer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"params": {"no_such_key": 1}}"""
@@ -96,19 +75,19 @@ class SystemConfigAndScheduleTest @Autowired constructor(
 
     @Test
     fun `config PATCH — 비로그인 401`() {
-        mockMvc.patch("/api/config/hacker_news") {
+        mockMvc.patch("/api/config/hotdeal_notify") {
             contentType = MediaType.APPLICATION_JSON
-            content = """{"params": {"min_score": 80}}"""
+            content = """{"params": {"daily_limit": 7}}"""
         }.andExpect { status { isUnauthorized() } }
     }
 
     // ── schedules ──────────────────────────────────────────────────────
 
-    // seed 14종에서 V19 로 1행, V22 news, V23 kal_bonus, V24·V26 정리, V30 추가, V33 정리, V42 hotdeal_zod·V45 hotdeal_ppomppu·V48 morning_briefing 추가
+    // seed 14종에서 V19 로 1행, V22 news, V23 kal_bonus, V24·V26 정리, V30 추가, V33 정리, V42 hotdeal_zod·V45 hotdeal_ppomppu·V48 morning_briefing 추가, V49 로 기술 트렌드 6종·브리핑 제거 → 6행
     @Test
-    fun `전체 스케줄 조회 — seed 13행, 미등록 잡은 paused=null`() {
+    fun `전체 스케줄 조회 — V49 이후 6행, 미등록 잡은 paused=null`() {
         mockMvc.get("/api/schedules").andExpect {
-            jsonPath("$.data.length()") { value(13) }
+            jsonPath("$.data.length()") { value(6) }
             jsonPath("$.data[0].job_id") { exists() }
             jsonPath("$.data[0].schedule_type") { exists() }
             jsonPath("$.data[0].next_run_time") { doesNotExist() } // null
@@ -129,7 +108,7 @@ class SystemConfigAndScheduleTest @Autowired constructor(
     @Test
     fun `스케줄 PATCH — 잡이 미등록이면 런타임 반영 없이 DB 만 갱신하고 200`() {
         try {
-            mockMvc.patch("/api/schedules/github_trending/github_trending_crawler") {
+            mockMvc.patch("/api/schedules/system/data_retention") {
                 header("Authorization", bearer)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"schedules": ["30 9 * * *"]}"""
@@ -142,15 +121,15 @@ class SystemConfigAndScheduleTest @Autowired constructor(
             }
             // DB 는 갱신됐다
             val schedules = jdbcClient.sql(
-                "SELECT schedules FROM crawl_schedule WHERE crawler='github_trending' AND job_id='github_trending_crawler'",
+                "SELECT schedules FROM crawl_schedule WHERE crawler='system' AND job_id='data_retention'",
             ).query { rs, _ -> rs.getArray("schedules") }.single()
             org.assertj.core.api.Assertions.assertThat(schedules.toString()).contains("30 9 * * *")
         } finally {
             // 원복
-            mockMvc.patch("/api/schedules/github_trending/github_trending_crawler") {
+            mockMvc.patch("/api/schedules/system/data_retention") {
                 header("Authorization", bearer)
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"schedules": ["0 9 * * *"]}"""
+                content = """{"schedules": ["0 4 * * *"]}"""
             }.andExpect { status { isOk() } }
         }
     }
@@ -164,7 +143,7 @@ class SystemConfigAndScheduleTest @Autowired constructor(
         }.isInstanceOf(org.springframework.dao.DataIntegrityViolationException::class.java)
         org.assertj.core.api.Assertions.assertThatThrownBy {
             jdbcClient.sql(
-                "UPDATE crawl_schedule SET schedules = '{}' WHERE crawler='github_trending' AND job_id='github_trending_crawler'",
+                "UPDATE crawl_schedule SET schedules = '{}' WHERE crawler='system' AND job_id='data_retention'",
             ).update()
         }.isInstanceOf(org.springframework.dao.DataIntegrityViolationException::class.java)
     }
@@ -172,14 +151,14 @@ class SystemConfigAndScheduleTest @Autowired constructor(
     @Test
     fun `스케줄 PATCH — 검증 오류`() {
         // 잘못된 cron expr → 422
-        mockMvc.patch("/api/schedules/github_trending/github_trending_crawler") {
+        mockMvc.patch("/api/schedules/system/data_retention") {
             header("Authorization", bearer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"schedules": ["not-a-cron"]}"""
         }.andExpect { status { isUnprocessableEntity() } }
 
         // cron 타입에 schedule_minutes → 422
-        mockMvc.patch("/api/schedules/github_trending/github_trending_crawler") {
+        mockMvc.patch("/api/schedules/system/data_retention") {
             header("Authorization", bearer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"schedule_minutes": 10}"""

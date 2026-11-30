@@ -10,7 +10,6 @@ data class ScoophubProperties(
     val llm: Llm,
     val auth: Auth,
     val telegram: Telegram,
-    val youtubeApiKey: String,
     val alpaca: Alpaca = Alpaca(),
     val endpoints: Endpoints = Endpoints(),
     val discord: Discord = Discord(),
@@ -21,11 +20,6 @@ data class ScoophubProperties(
 
     /** 외부 API 주소. 운영은 기본값을 쓰고, E2E 는 스텁 서버를 가리킨다 (application-e2e.yml) */
     data class Endpoints(
-        val hackerNews: String = "https://hacker-news.firebaseio.com/v0",
-        val devto: String = "https://dev.to/api",
-        val arxiv: String = "https://export.arxiv.org/api/query",
-        val youtube: String = "https://www.googleapis.com/youtube/v3",
-        val github: String = "https://github.com",
         val wttr: String = "https://wttr.in",
         val openMeteoAirQuality: String = "https://air-quality-api.open-meteo.com/v1/air-quality",
         val telegram: String = "https://api.telegram.org",

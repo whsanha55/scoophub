@@ -58,19 +58,8 @@ class SystemConfigService(
         /** legacy PARAM_MODELS 허용 키 (news 는 도메인 이관 시점에 검증 강화) */
         private val PARAM_KEYS: Map<String, Set<String>> = mapOf(
             "news" to setOf("max_lookback_hours", "dedup_window_hours"),
-            "github_trending" to setOf("since", "language", "max_repos"),
-            "hacker_news" to setOf("max_items", "min_score", "story_types"),
-            "arxiv" to setOf("categories", "max_results_per_category"),
-            "youtube_trending" to setOf("api_key", "region_codes", "max_results_per_region"),
-            "devto_hashnode" to setOf("tags", "max_articles_per_tag"),
-            "tech_newsletter" to setOf("feeds"),
-            "morning_briefing" to setOf(
-                "lookback_hours",
-                "max_items",
-                "news_min_importance",
-                "hn_min_score",
-                "github_min_stars",
-                "devto_min_reactions",
+            "hotdeal_notify" to setOf(
+                "enabled", "score_threshold", "daily_limit", "quiet_start", "quiet_end", "timezone", "max_age_hours", "web_url",
             ),
         )
     }

@@ -39,7 +39,6 @@ class AutoTopicProvisionerTest {
             telegram = ScoophubProperties.Telegram(botToken = "tok", defaultChatId = if (channel == NotifyChannels.TELEGRAM) chatId else ""),
             discord = ScoophubProperties.Discord(botToken = "tok", defaultChannelId = if (channel == NotifyChannels.DISCORD) chatId else ""),
             notify = ScoophubProperties.Notify(defaultChannel = channel),
-            youtubeApiKey = "",
         )
         return AutoTopicProvisioner(props, routeRepository, llm, listOf(telegram, discord), jsonMapper)
     }

@@ -15,10 +15,10 @@ class ScheduleResolverTest @Autowired constructor(private val resolver: Schedule
     @Test
     fun `cron 행을 해석한다`() {
         // when
-        val resolved = resolver.resolveTrigger("github_trending", "github_trending_crawler")
+        val resolved = resolver.resolveTrigger("system", "data_retention")
 
         // then
-        assertThat(resolved.trigger).isEqualTo(ScheduleTrigger.Cron(listOf("0 9 * * *")))
+        assertThat(resolved.trigger).isEqualTo(ScheduleTrigger.Cron(listOf("0 4 * * *")))
         assertThat(resolved.enabled).isTrue()
     }
 
@@ -40,7 +40,7 @@ class ScheduleResolverTest @Autowired constructor(private val resolver: Schedule
 
     @Test
     fun `params 는 crawl_config 에서 읽는다`() {
-        assertThat(resolver.resolveParams("github_trending")["max_repos"].asInt()).isEqualTo(25)
+        assertThat(resolver.resolveParams("hotdeal_notify")["daily_limit"].asInt()).isEqualTo(5)
     }
 
     @Test
