@@ -16,7 +16,7 @@ import java.sql.Timestamp
 import java.time.Instant
 
 /**
- * legacy batch 도메인 router 의 최신 배치 조회 공통 (hacker_news 등).
+ * legacy batch 도메인 router 의 최신 배치 조회 공통 (hotdeal_ppomppu 등).
  * 최신 `fetched_at` 배치만 필터·정렬해 반환한다. 필드명은 코드 상수만 허용(사용자 입력은 파라미터로만).
  */
 @Repository

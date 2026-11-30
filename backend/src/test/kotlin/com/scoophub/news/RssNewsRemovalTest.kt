@@ -45,7 +45,7 @@ class RssNewsRemovalTest @Autowired constructor(private val jdbc: JdbcClient, pr
     }
 
     @Test
-    fun `RSS 뉴스 테이블과 설정을 없애고 기술 뉴스레터 RSS는 유지한다`() {
+    fun `RSS 뉴스 테이블과 설정만 없애고 다른 크롤러 설정은 건드리지 않는다`() {
         // given — emulate an existing deployment before the replacement migration.
         jdbc.sql("CREATE TABLE feed_news (id BIGINT PRIMARY KEY)").update()
         jdbc.sql(
@@ -64,14 +64,15 @@ class RssNewsRemovalTest @Autowired constructor(private val jdbc: JdbcClient, pr
                 jdbc.sql("SELECT COUNT(*) FROM $table WHERE crawler = 'news'").query(Int::class.java).single(),
             ).isZero()
         }
+        // 뉴스 외 크롤러(hotdeal_notify 설정·hotdeal_ppomppu 스케줄)는 그대로 남는다
         assertThat(
             jdbc.sql(
-                "SELECT COUNT(*) FROM crawl_config WHERE crawler = 'tech_newsletter'",
+                "SELECT COUNT(*) FROM crawl_config WHERE crawler = 'hotdeal_notify'",
             ).query(Int::class.java).single(),
         ).isEqualTo(1)
         assertThat(
             jdbc.sql(
-                "SELECT COUNT(*) FROM crawl_schedule WHERE crawler = 'tech_newsletter'",
+                "SELECT COUNT(*) FROM crawl_schedule WHERE crawler = 'hotdeal_ppomppu'",
             ).query(Int::class.java).single(),
         ).isEqualTo(1)
     }

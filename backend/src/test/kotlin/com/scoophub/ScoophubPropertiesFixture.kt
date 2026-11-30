@@ -19,5 +19,4 @@ fun scoophubProperties() = ScoophubProperties(
         oauthRedirectUri = "",
     ),
     telegram = ScoophubProperties.Telegram(botToken = "", defaultChatId = ""),
-    youtubeApiKey = "",
 )

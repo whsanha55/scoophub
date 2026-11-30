@@ -56,7 +56,6 @@ class CrawlSchedulerTest {
             oauthRedirectUri = "",
         ),
         telegram = ScoophubProperties.Telegram(botToken = "", defaultChatId = ""),
-        youtubeApiKey = "",
     )
 
     private fun stubResolve(trigger: ScheduleTrigger, enabled: Boolean = true, crawler: String = "weather") {

@@ -9,23 +9,20 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * legacy `core/notify/card.py` — 발신 카드 포맷팅 + 카테고리별 enrich.
- * enrich 반환 null 이면 발신 스킵.
+ * legacy `core/notify/card.py` — 발신 카드 포맷팅 + weather enrich.
+ * enrich 반환 null 이면 발송 스킵.
  *
- * - weather     : crawl_data(weather, snapshot) → 온도/대기질/주간예보
- * - community/feed: crawl_data batch(updated_at DESC) → 도메인 sort key 탑5
+ * - weather: crawl_data(weather, snapshot) → 온도/대기질/주간예보
+ * - 그 외 카테고리는 enrich 대상이 아니며 base 카드를 그대로 쓴다.
+ *   (community/feed batch enrich 는 2026-11-30 해당 크롤러 제거와 함께 삭제)
  */
 @Component
 class NotifyCard(private val crawlDataRepository: CrawlDataRepository) {
-    /** 카테고리별 enrich 진입. null 반환 시 발신 스킵 */
+    /** 카테고리별 enrich 진입. null 반환 시 발송 스킵 */
     fun enrich(category: String, detail: String, text: String): String? {
         if (category == "weather") {
             val body = enrichWeather() ?: return null
             return formatDefault("weather", detail, 0, body)
-        }
-        if (NAME_PURPOSE.containsKey(category)) {
-            val body = enrichBatch(category) ?: return null
-            return formatDefault(category, detail, countLines(body), body)
         }
         // 미정의 카테고리 — base 카드 그대로(degrade)
         return text
@@ -111,57 +108,12 @@ class NotifyCard(private val crawlDataRepository: CrawlDataRepository) {
         return lines.joinToString("\n")
     }
 
-    // ── community/feed batch ──────────────────────────────────────────
-
-    /** community/feed 공용 — crawl_data batch(updated_at DESC) → sort key 탑5 */
-    private fun enrichBatch(name: String): String? {
-        val (category, purpose) = NAME_PURPOSE.getValue(name)
-        val items = crawlDataRepository
-            .findFirst50ByCategoryAndPurposeOrderByUpdatedAtDesc(category, purpose)
-            .map { it.response }
-        if (items.isEmpty()) {
-            return null
-        }
-
-        val top5 = SORT_KEY[name]?.let { sortKey ->
-            items.sortedByDescending { it[sortKey]?.asDouble(0.0) ?: 0.0 }
-        } ?: items
-        val top = top5.take(5)
-
-        val lines = top.mapNotNull { lineFor(name, it) }
-        if (lines.isEmpty()) {
-            return null
-        }
-        return lines.joinToString("")
-    }
-
     companion object {
         /** 큰 섹터(category)별 토픽 이모지 — formatCard 표식 */
         private val EMOJI = mapOf(
             "news" to "📰",
             "weather" to "🌤",
             "stock" to "📈",
-            "community" to "👥",
-            "feed" to "📜",
-        )
-
-        /** 크롤러 name → (crawl_data category, purpose). batch 조회 키 */
-        val NAME_PURPOSE = mapOf(
-            "weather" to ("weather" to "snapshot"),
-            "hacker_news" to ("community" to "hackernews"),
-            "github_trending" to ("community" to "github"),
-            "devto_hashnode" to ("feed" to "devblog"),
-            "tech_newsletter" to ("feed" to "newsletter"),
-            "arxiv" to ("feed" to "arxiv"),
-            "youtube_trending" to ("feed" to "youtube"),
-        )
-
-        /** 도메인별 탑5 정렬 기준 (response JSONB 안 필드 — DB 정렬 불가, 앱 단 정렬). null=최신순 그대로 */
-        private val SORT_KEY = mapOf(
-            "hacker_news" to "score",
-            "github_trending" to "stars",
-            "devto_hashnode" to "reactions_count",
-            "youtube_trending" to "view_count",
         )
 
         /** HTML 특수문자 이스케이프. 동적 텍스트 전부 적용 */
@@ -184,10 +136,9 @@ class NotifyCard(private val crawlDataRepository: CrawlDataRepository) {
             return "$head\n$body"
         }
 
-        /** community/feed/weather 공용 카드 — 헤더 + body */
+        /** enrich 결과 카드 — 헤더 + body. count 0 이면 건수 줄 생략 */
         fun formatDefault(name: String, detail: String, count: Int, body: String): String {
-            val (category, _) = NAME_PURPOSE[name] ?: (name to "")
-            var head = "${EMOJI[category] ?: "🔔"} [${escapeHtml(name)}"
+            var head = "${EMOJI[name] ?: "🔔"} [${escapeHtml(name)}"
             if (detail.isNotEmpty()) {
                 head += " · ${escapeHtml(detail)}"
             }
@@ -212,70 +163,5 @@ class NotifyCard(private val crawlDataRepository: CrawlDataRepository) {
             val d = value.asDouble(Double.NaN)
             return if (d.isNaN()) null else Math.round(d).toString()
         }
-
-        /** 도메인별 한 줄 카드. title/url/meta 추출. null 이면 스킵 */
-        fun lineFor(name: String, r: JsonNode): String? {
-            val title: String
-            val url: String
-            when (name) {
-                "github_trending" -> {
-                    title = r.scalar("fullname").orEmpty().trim()
-                    url = r.scalar("url").orEmpty().trim()
-                }
-
-                else -> {
-                    title = r.scalar("title").orEmpty().trim()
-                    url = r.scalar("url").orEmpty().trim()
-                }
-            }
-            if (title.isEmpty()) {
-                return null
-            }
-            var line = "\n• <b>${escapeHtml(title)}</b>"
-            val meta = metaFor(name, r)
-            if (meta.isNotEmpty()) {
-                line += " · $meta"
-            }
-            if (url.isNotEmpty()) {
-                line += """ <a href="${escapeHtml(url)}">보기</a>"""
-            }
-            return line
-        }
-
-        /** 도메인별 메타(score/votes/author). 값 없으면 빈 문자열 */
-        private fun metaFor(name: String, r: JsonNode): String = when (name) {
-            "hacker_news" -> r.scalar("score")?.let { "${escapeHtml(it)}점" } ?: ""
-
-            "github_trending" -> r.scalar("stars")?.let { "★${escapeHtml(it)}" } ?: ""
-
-            "devto_hashnode" -> listOfNotNull(
-                r.scalar("author")?.let { escapeHtml(it) },
-                r.scalar("reactions_count")?.let { "♥${escapeHtml(it)}" },
-            ).joinToString(" · ")
-
-            "tech_newsletter" -> r.scalar("source")?.let { escapeHtml(it) } ?: ""
-
-            "arxiv" -> r.scalar("primary_category")?.let { escapeHtml(it) } ?: ""
-
-            "youtube_trending" -> listOfNotNull(
-                r.scalar("channel_title")?.let { escapeHtml(it) },
-                r.scalar("view_count")?.let { "조회 ${escapeHtml(it)}" },
-            ).joinToString(" · ")
-
-            else -> ""
-        }
-
-        private fun countLines(body: String): Int = body.split("\n• ").size - 1
     }
 }
-
-/** JsonNode 확장 — python dict.get 대응: null/missing 이면 null */
-private fun JsonNode?.scalar(field: String): String? {
-    val node = this?.get(field) ?: return null
-    if (node.isNull || node.isMissingNode) {
-        return null
-    }
-    return node.asText()
-}
-
-private fun JsonNode?.elements(): List<JsonNode> = this?.takeIf { it.isArray }?.toList() ?: emptyList()

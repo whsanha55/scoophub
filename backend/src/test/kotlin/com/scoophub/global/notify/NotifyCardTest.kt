@@ -42,29 +42,14 @@ class NotifyCardTest {
 
     @Test
     fun `formatDefault 헤더와 본문`() {
-        val d = NotifyCard.formatDefault("hacker_news", "top_stories", 3, "\n• <b>x</b>")
-        assertThat(d).startsWith("👥 [hacker_news · top_stories]").contains("신규 3건")
+        val d = NotifyCard.formatDefault("weather", "forecast", 3, "23°C\n내일 맑음")
+        assertThat(d).startsWith("🌤 [weather · forecast]\n신규 3건\n").contains("23°C")
 
+        // count 0 이면 건수 줄 생략
         assertThat(NotifyCard.formatDefault("weather", "forecast", 0, "23°C")).doesNotContain("신규")
-    }
 
-    @Test
-    fun `lineFor 도메인별 한 줄 카드`() {
-        val hn = NotifyCard.lineFor(
-            "hacker_news",
-            jsonMapper.readTree("""{"title":"T<x","url":"http://a","score":99}"""),
-        )
-        assertThat(hn).contains("<b>T&lt;x</b>", "99점", "보기")
-
-        val gh = NotifyCard.lineFor(
-            "github_trending",
-            jsonMapper.readTree("""{"fullname":"a/b","url":"http://g","stars":10}"""),
-        )
-        assertThat(gh).contains("<b>a/b</b>", "★10")
-
-        assertThat(
-            NotifyCard.lineFor("hacker_news", jsonMapper.readTree("""{"title":"","url":"x"}""")),
-        ).isNull()
+        // 이모지 없는 이름은 🔔 폴백
+        assertThat(NotifyCard.formatDefault("unknown", "", 1, "x")).startsWith("🔔 [unknown]")
     }
 
     @Test
@@ -112,25 +97,9 @@ class NotifyCardTest {
     }
 
     @Test
-    fun `enrichBatch sort key 탑5 정렬`() {
-        // given — row 하나 = 아이템 하나
-        val items = (1..7).map { i -> row("{\"title\":\"t$i\",\"url\":\"u$i\",\"score\":$i}") }
-        every {
-            repository.findFirst50ByCategoryAndPurposeOrderByUpdatedAtDesc("community", "hackernews")
-        } returns items
-
-        // when
-        val body = card.enrich("hacker_news", "", "base")
-
-        // then — score 내림차순 탑5
-        assertThat(body).isNotNull
-        assertThat(body).contains("7점", "6점", "5점")
-        assertThat(body).doesNotContain("1점", "2점")
-        assertThat(body).startsWith("👥 [hacker_news]\n신규 5건")
-    }
-
-    @Test
     fun `미정의 카테고리는 base 카드 그대로`() {
         assertThat(card.enrich("unknown", "", "base-text")).isEqualTo("base-text")
+        // 제거된 커뮤니티/피드 크롤러 이름도 더 이상 enrich 하지 않는다
+        assertThat(card.enrich("hacker_news", "", "base-text")).isEqualTo("base-text")
     }
 }
