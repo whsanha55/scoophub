@@ -29,7 +29,7 @@ class HotdealNotifyFacade(
 
     /** 보낸 건수 */
     fun notifyRecommendations(): Int {
-        if (props.telegram.botToken.isEmpty()) {
+        if (!props.hasNotifyChannel()) {
             return 0
         }
         val now = clock.instant()

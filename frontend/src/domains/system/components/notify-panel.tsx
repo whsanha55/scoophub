@@ -42,7 +42,7 @@ interface RouteForm {
 const EMPTY_FORM: RouteForm = {
   category: "",
   purpose: "",
-  channel: "telegram",
+  channel: "discord",
   chat_id: "",
   topic_id: "",
   topic_name: "",
@@ -68,7 +68,7 @@ function describeLogError(error: string | null): string | null {
     return "토픽 자동생성 실패 — topic_name 또는 topic_id 확인";
   }
   if (error.includes("unsupported") || error.includes("channel")) {
-    return "지원하지 않는 채널 (현재 telegram만 발신 지원)";
+    return "지원하지 않는 채널 (발신 지원: telegram·discord)";
   }
   return error;
 }
@@ -473,25 +473,25 @@ export function NotifyPanel() {
             />
             <Select
               value={form.channel}
-              onValueChange={(v) => setForm({ ...form, channel: v ?? "telegram" })}
+              onValueChange={(v) => setForm({ ...form, channel: v ?? "discord" })}
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="telegram">telegram</SelectItem>
-                <SelectItem value="discord">discord (발신 미지원)</SelectItem>
+                <SelectItem value="discord">discord</SelectItem>
                 <SelectItem value="email">email (발신 미지원)</SelectItem>
               </SelectContent>
             </Select>
             <Input
-              placeholder="chat_id (필수)"
+              placeholder="chat_id (필수 — telegram 채팅 ID / discord 채널 ID)"
               value={form.chat_id}
               onChange={(e) => setForm({ ...form, chat_id: e.target.value })}
             />
             <Input
               type="number"
-              placeholder="topic_id (빈칸=null, 자동생성 대상)"
+              placeholder="topic_id (빈칸=null=자동생성, telegram 포럼 토픽 / discord 스레드 ID)"
               value={form.topic_id}
               onChange={(e) => setForm({ ...form, topic_id: e.target.value })}
             />

@@ -40,6 +40,10 @@ scoophub:
     bot-token: e2e-bot
     # 비워 두면 크롤 뒤 자동 토픽 라우트를 만들지 않는다
     default-chat-id: ""
+  discord:
+    bot-token: ""
+  notify:
+    default-channel: telegram
   endpoints:
     hacker-news: ${E2E_STUB_URL:http://127.0.0.1:28089}/hacker-news
     devto: ${E2E_STUB_URL:http://127.0.0.1:28089}/devto
@@ -49,6 +53,7 @@ scoophub:
     wttr: ${E2E_STUB_URL:http://127.0.0.1:28089}/wttr
     open-meteo-air-quality: ${E2E_STUB_URL:http://127.0.0.1:28089}/open-meteo/air-quality
     telegram: ${E2E_STUB_URL:http://127.0.0.1:28089}/telegram
+    discord: ${E2E_STUB_URL:http://127.0.0.1:28089}/discord
     google-authorize: ${E2E_STUB_URL:http://127.0.0.1:28089}/google/authorize
     google-token: ${E2E_STUB_URL:http://127.0.0.1:28089}/google/token
     google-userinfo: ${E2E_STUB_URL:http://127.0.0.1:28089}/google/userinfo
