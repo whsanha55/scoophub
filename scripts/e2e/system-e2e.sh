@@ -23,15 +23,15 @@ expect_super_only POST /api/llm/test '{"message": "ping"}'
 
 # ---- 크롤 설정 ----
 step "설정 목록" 200 GET /api/config
-expect '[.data[] | select(.crawler == "hacker_news")] | length' '1'
-step "설정 단건" 200 GET /api/config/hacker_news
+expect '[.data[] | select(.crawler == "hotdeal_notify")] | length' '1'
+step "설정 단건" 200 GET /api/config/hotdeal_notify
 ORIGINAL_PARAMS="$(json '.data.params')"
-step "파라미터 수정" 200 PATCH /api/config/hacker_news '{"params": {"min_score": 77}}' "$SUPER"
-step "수정 반영 확인" 200 GET /api/config/hacker_news
-expect '.data.params.min_score' '77'
+step "파라미터 수정" 200 PATCH /api/config/hotdeal_notify '{"params": {"daily_limit": 7}}' "$SUPER"
+step "수정 반영 확인" 200 GET /api/config/hotdeal_notify
+expect '.data.params.daily_limit' '7'
 step "없는 크롤러 설정 수정" 404 PATCH /api/config/no_such '{"params": {"x": 1}}' "$SUPER"
-step "설정 되돌리기" 200 PATCH /api/config/hacker_news "$(jq -nc --argjson p "$ORIGINAL_PARAMS" '{params: $p}')" "$SUPER"
-step "토큰 없이 설정 수정" 401 PATCH /api/config/hacker_news '{"params": {"min_score": 1}}'
+step "설정 되돌리기" 200 PATCH /api/config/hotdeal_notify "$(jq -nc --argjson p "$ORIGINAL_PARAMS" '{params: $p}')" "$SUPER"
+step "토큰 없이 설정 수정" 401 PATCH /api/config/hotdeal_notify '{"params": {"daily_limit": 1}}'
 
 # ---- 스케줄 ----
 step "스케줄 목록" 200 GET /api/schedules

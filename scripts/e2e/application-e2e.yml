@@ -13,7 +13,6 @@ scoophub:
   # 운영처럼 잡을 등록해야 스케줄 수정(PATCH /api/schedules)이 런타임에 반영된다. 주기 잡은 첫 실행이 주기만큼 뒤다
   enable-scheduler: true
   cors-origins: http://localhost:3000
-  youtube-api-key: e2e-youtube-key
   alpaca:
     api-key: e2e-alpaca-key
     api-secret: e2e-alpaca-secret
@@ -45,11 +44,6 @@ scoophub:
   notify:
     default-channel: telegram
   endpoints:
-    hacker-news: ${E2E_STUB_URL:http://127.0.0.1:28089}/hacker-news
-    devto: ${E2E_STUB_URL:http://127.0.0.1:28089}/devto
-    arxiv: ${E2E_STUB_URL:http://127.0.0.1:28089}/arxiv/query
-    youtube: ${E2E_STUB_URL:http://127.0.0.1:28089}/youtube
-    github: ${E2E_STUB_URL:http://127.0.0.1:28089}/github
     wttr: ${E2E_STUB_URL:http://127.0.0.1:28089}/wttr
     open-meteo-air-quality: ${E2E_STUB_URL:http://127.0.0.1:28089}/open-meteo/air-quality
     telegram: ${E2E_STUB_URL:http://127.0.0.1:28089}/telegram
