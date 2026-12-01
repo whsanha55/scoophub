@@ -1,18 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerHooks } from "node:module";
-import { pathToFileURL } from "node:url";
-
-// node:22 does not read tsconfig paths, so map the `@/` alias to src/ for the calculator modules
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith("@/")) {
-      const target = new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url);
-      return nextResolve(pathToFileURL(target.pathname).href, context);
-    }
-    return nextResolve(specifier, context);
-  },
-});
+import "./helpers/alias-hooks.mjs";
 
 const { formatNumber, formatManwon } = await import(
   "../src/domains/calculators/lib/rent-utils.ts"

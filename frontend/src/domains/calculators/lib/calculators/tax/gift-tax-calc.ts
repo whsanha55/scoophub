@@ -1,4 +1,4 @@
-import { calculateInheritanceGiftTax, DonorRelation, GIFT_DEDUCTIONS } from "@/domains/calculators/lib/data/tax/inheritance-gift-tax";
+import { calculateInheritanceGiftTax, GIFT_DEDUCTIONS, type DonorRelation } from "@/domains/calculators/lib/data/tax/inheritance-gift-tax";
 
 export interface GiftTaxInput {
   giftAmount: number;            // gift property value

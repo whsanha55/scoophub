@@ -1,36 +1,6 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { test } from "node:test";
-
-// 계산기 lib는 Next 경로 별칭(@/)과 확장자 없는 상대 import("./random")를 쓴다.
-// node --experimental-strip-types는 둘 다 해석하지 못하므로 resolve 훅으로 src/ 아래 .ts 파일에 연결한다.
-const SRC_ROOT = new URL("../src/", import.meta.url);
-const HAS_EXTENSION = /\.[cm]?[jt]sx?$/;
-
-function resolveFirst(candidates, context, nextResolve) {
-  let lastError;
-  for (const candidate of candidates) {
-    try {
-      return nextResolve(candidate, context);
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError;
-}
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith("@/")) {
-      const base = new URL(specifier.slice(2), SRC_ROOT).href;
-      return resolveFirst([`${base}.ts`, `${base}.tsx`, `${base}/index.ts`], context, nextResolve);
-    }
-    if (specifier.startsWith(".") && !HAS_EXTENSION.test(specifier)) {
-      return resolveFirst([`${specifier}.ts`, `${specifier}.tsx`, `${specifier}/index.ts`], context, nextResolve);
-    }
-    return nextResolve(specifier, context);
-  },
-});
+import "./helpers/alias-hooks.mjs";
 
 const {
   calculateAllMethods,

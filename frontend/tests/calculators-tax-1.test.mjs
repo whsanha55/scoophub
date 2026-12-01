@@ -1,29 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { register } from "node:module";
-
-// calculators lib는 내부 import에 `@/` 경로 별칭과 확장자 없는 상대 경로를 쓰므로
-// Node가 그대로는 해석하지 못한다. 테스트에서만 `@/` → src/ 매핑과 `.ts` 확장자
-// 보완을 하는 resolve 훅을 등록해 원본 모듈을 수정 없이 그대로 불러온다.
-const SRC = new URL("../src/", import.meta.url).href;
-register(
-  `data:text/javascript,${encodeURIComponent(`
-export async function resolve(specifier, context, next) {
-  const spec = specifier.startsWith("@/")
-    ? new URL(specifier.slice(2), ${JSON.stringify(SRC)}).href
-    : specifier;
-  try {
-    return await next(spec, context);
-  } catch (error) {
-    if (error.code === "ERR_MODULE_NOT_FOUND" && !/\\.[a-z]+$/i.test(spec)) {
-      return next(spec + ".ts", context);
-    }
-    throw error;
-  }
-}
-`)}`,
-  import.meta.url,
-);
+import "./helpers/alias-hooks.mjs";
 
 const LIB = "../src/domains/calculators/lib";
 const { calculateSalaryNet } = await import(`${LIB}/calculators/tax/salary-net.ts`);

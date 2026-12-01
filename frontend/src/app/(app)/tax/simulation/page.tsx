@@ -54,7 +54,8 @@ export default function SimulationPage() {
 
   const points = useMemo(() => {
     if (!industry) return [];
-    const step = Math.max(100, Math.round((rangeMax - rangeMin) / 50) * 100);
+    // 구간 폭 / 50 을 100만원 단위로 반올림. (예: 1,000~15,000 → 300) 최소 100.
+    const step = Math.max(100, Math.round((rangeMax - rangeMin) / 50 / 100) * 100);
     return simulateTaxByRevenue({
       industryCode,
       simpleRate: industry.simpleRate,

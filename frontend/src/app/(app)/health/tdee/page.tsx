@@ -59,7 +59,6 @@ export default function TdeePage() {
   const result = useMemo(() => calculateTdee({ gender, age, heightCm, weightKg, activityLevel }), [gender, age, heightCm, weightKg, activityLevel]);
   const targetKcal = result.goalCalories[selectedGoal];
   const macros = useMemo(() => calculateMacros(targetKcal, macroPreset), [targetKcal, macroPreset]);
-  const minFloor = gender === "male" ? 1500 : 1200;
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8 space-y-6">

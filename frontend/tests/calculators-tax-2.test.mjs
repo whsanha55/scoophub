@@ -1,29 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerHooks } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import path from "node:path";
-
-// 계산기 lib는 Next의 `@/` 별칭과 확장자 없는 상대 경로로 import한다. Node에는 tsconfig paths가 없으므로
-// 테스트에서만 `@/` → src/ 매핑과 `.ts` 확장자 보완을 resolve 훅으로 처리한다.
-const SRC_DIR = fileURLToPath(new URL("../src/", import.meta.url));
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith("@/")) {
-      return nextResolve(pathToFileURL(path.join(SRC_DIR, `${specifier.slice(2)}.ts`)).href, context);
-    }
-    const isRelative = specifier.startsWith("./") || specifier.startsWith("../");
-    if (isRelative && !/\.[a-z]+$/.test(specifier)) {
-      try {
-        return nextResolve(`${specifier}.ts`, context);
-      } catch {
-        return nextResolve(specifier, context);
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+import "./helpers/alias-hooks.mjs";
 
 const LIB = "../src/domains/calculators/lib";
 const { calculateVat } = await import(`${LIB}/calculators/tax/vat-calc.ts`);

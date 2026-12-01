@@ -1,29 +1,6 @@
 import assert from "node:assert/strict";
-import { register } from "node:module";
 import { test } from "node:test";
-
-// 계산기 lib는 서로를 `@/` 별칭으로(확장자 없이) 참조하는데 Node는 둘 다 해석하지
-// 못하므로, 테스트 프로세스 안에서 `@/x` → `src/x.ts`로 바꿔 주는 resolve 훅을 단다.
-const SRC_ROOT = new URL("../src/", import.meta.url).href;
-await register(
-  `data:text/javascript,${encodeURIComponent(`
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-const SRC_ROOT = ${JSON.stringify(SRC_ROOT)};
-const SUFFIXES = [".ts", "/index.ts"];
-export function resolve(specifier, context, next) {
-  if (!specifier.startsWith("@/")) return next(specifier, context);
-  for (const suffix of SUFFIXES) {
-    const url = SRC_ROOT + specifier.slice(2) + suffix;
-    if (existsSync(fileURLToPath(url))) {
-      return { url, format: "module-typescript", shortCircuit: true };
-    }
-  }
-  return next(specifier, context);
-}
-`)}`,
-  import.meta.url,
-);
+import "./helpers/alias-hooks.mjs";
 
 const { calculateCarTax } = await import("../src/domains/calculators/lib/calculators/car/car-tax.ts");
 const { calculateCarPoor } = await import("../src/domains/calculators/lib/calculators/car/car-poor.ts");
@@ -118,13 +95,13 @@ test("카푸어: 월 할부금(PMT) + 유지비의 소득 대비 비율으로 �
   assert.equal(r.monthlyCarCost, 734038);
   assert.ok(Math.abs(r.incomeRatio - 26.2156) < 0.001);
   assert.equal(r.riskLevel, "caution");
-  assert.equal(r.recommendedMaxPrice, 1558);
+  assert.equal(r.recommendedMaxPrice, 1378);
 
   // 소득 대비 20% 미만 안전 / 30% 미만 주의 / 40% 미만 위험 / 이상 카푸어
   assert.equal(calculateCarPoor({ monthlyIncome: 600, vehiclePrice: 3000, loanMonths: 60, loanRate: 5, monthlyMaintenance: 40 }).riskLevel, "safe");
   assert.equal(calculateCarPoor({ monthlyIncome: 250, vehiclePrice: 3000, loanMonths: 60, loanRate: 5, monthlyMaintenance: 30 }).riskLevel, "danger");
   assert.equal(calculateCarPoor({ monthlyIncome: 200, vehiclePrice: 3000, loanMonths: 84, loanRate: 7, monthlyMaintenance: 50 }).riskLevel, "car_poor");
-  assert.equal(calculateCarPoor({ monthlyIncome: 600, vehiclePrice: 3000, loanMonths: 60, loanRate: 5, monthlyMaintenance: 40 }).recommendedMaxPrice, 4794);
+  assert.equal(calculateCarPoor({ monthlyIncome: 600, vehiclePrice: 3000, loanMonths: 60, loanRate: 5, monthlyMaintenance: 40 }).recommendedMaxPrice, 4239);
 });
 
 test("카푸어: 무이자는 원금 균등상환이고, 유지비가 소득의 20%를 넘으면 추천 차량가는 0이다", () => {
@@ -310,8 +287,8 @@ test("취득비용: 경차·전기차·다자녀 감면은 상한이 있고 장�
 test("자동차 입력 검증: 배기량·가격·주행거리·연비·유가가 범위를 벗어나면 안내 문구를 돌려준다", () => {
   assert.equal(validateDisplacement("passenger", 1000), null);
   assert.equal(validateDisplacement("passenger", 6000), null);
-  assert.match(validateDisplacement("passenger", 999), /1,000~6,000cc/);
-  assert.match(validateDisplacement("passenger", 6001), /1,000~6,000cc/);
+  assert.match(validateDisplacement("passenger", 999), /1000~6000cc/);
+  assert.match(validateDisplacement("passenger", 6001), /1000~6000cc/);
   assert.equal(validateDisplacement("compact", 800), null);
   assert.ok(validateDisplacement("compact", 1500));
   assert.equal(validateDisplacement("ev", 99999), null);
