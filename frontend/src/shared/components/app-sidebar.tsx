@@ -9,6 +9,7 @@ import {
   Cloud,
   Wrench,
   Gamepad2,
+  Calculator,
 } from "lucide-react";
 import {
   Sidebar,
@@ -35,6 +36,7 @@ const navItems = [
   { title: "핫딜", href: "/hotdeal", icon: Tag },
   { title: "날씨", href: "/weather", icon: Cloud },
   { title: "게임", href: "/game", icon: Gamepad2 },
+  { title: "계산기", href: "/calculators", icon: Calculator },
   { title: "시스템 관리", href: "/system", icon: Wrench },
 ];
 
