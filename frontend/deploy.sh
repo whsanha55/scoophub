@@ -18,6 +18,9 @@ fi
 echo "==> scoophub-ui compose up -d --build ($SHA)"
 docker compose up -d --build || { echo "==> FAIL compose"; exit 1; }
 
+# 14일 지난 빌드 캐시 정리 — backend/deploy.sh 와 같은 규칙(실패해도 배포는 계속)
+docker builder prune -f --filter until=336h >/dev/null 2>&1 || true
+
 tag_new_image() {
   docker tag "$IMAGE:latest" "$IMAGE:$SHA"
   docker images "$IMAGE" --format '{{.CreatedAt}}\t{{.Tag}}' \
