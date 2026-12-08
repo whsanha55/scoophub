@@ -22,6 +22,10 @@ fi
 echo "==> scoophub backend compose up -d --build ($SHA)"
 docker compose up -d --build --remove-orphans || { echo "==> FAIL compose"; exit 1; }
 
+# 14일 지난 빌드 캐시 정리 — 운영 빌드는 이 스크립트가 유일한 경로라 여기서 정리한다
+# (2026-12 에 71GB 까지 쌓인 적 있음 — 40GB 회수). 실패해도 배포는 계속.
+docker builder prune -f --filter until=336h >/dev/null 2>&1 || true
+
 tag_new_image() {
   docker tag "$IMAGE:latest" "$IMAGE:$SHA"
   # 오래된 커밋 태그 정리 — sha 형식 태그를 최근 KEEP개(이번 SHA 포함)만 남긴다.
