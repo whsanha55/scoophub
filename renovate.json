@@ -52,7 +52,7 @@
       "automerge": true
     },
     {
-      "matchManagers": ["docker", "docker-compose"],
+      "matchManagers": ["dockerfile", "docker-compose"],
       "automerge": false
     },
     {
