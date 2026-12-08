@@ -151,4 +151,21 @@ class NewsArticleQueryRepository(private val jdbc: JdbcClient) {
     fun hasRecentBurst(symbol: String, since: Instant): Boolean = jdbc.sql(
         "SELECT EXISTS(SELECT 1 FROM notify_log WHERE payload_key LIKE 'news:burst:%' AND split_part(payload_key, ':', 3) = :symbol AND status = 'success' AND sent_at > :since)",
     ).param("symbol", symbol).param("since", Timestamp.from(since)).query(Boolean::class.java).single()
+
+    /**
+     * LLM 재시도 소진으로 failed 가 된 기사를 pending 으로 되돌린다 — 워커(5초 폴링)가 다시 평가한다.
+     * 헤드라인을 이미 보낸 watchlist 건은 제외(중복 발송 방지). 되돌린 행 수를 반환.
+     */
+    fun resetFailed(since: Instant, now: Instant, limit: Int): Int = jdbc.sql(
+        """
+            UPDATE news_article
+            SET status = 'pending', attempts = 0, next_attempt_at = :now, decision_reason = 'retry-failed', decided_at = NULL, updated_at = NOW()
+            WHERE id IN (
+                SELECT id FROM news_article
+                WHERE status = 'failed' AND published_at >= :since AND decision_reason NOT LIKE '%headline-pushed%'
+                ORDER BY published_at DESC
+                LIMIT :limit
+            )
+        """.trimIndent(),
+    ).param("since", Timestamp.from(since)).param("now", Timestamp.from(now)).param("limit", limit).update()
 }
