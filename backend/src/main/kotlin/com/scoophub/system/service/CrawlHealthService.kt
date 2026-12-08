@@ -1,5 +1,6 @@
 package com.scoophub.system.service
 
+import com.scoophub.global.crawl.Crawler
 import com.scoophub.global.crawl.enums.CrawlStatusEnum
 import com.scoophub.global.crawl.repository.CrawlLogRepository
 import com.scoophub.global.notify.NotifyCard
@@ -26,6 +27,7 @@ private val log = KotlinLogging.logger {}
 class CrawlHealthService(
     private val scheduleRepository: CrawlScheduleRepository,
     private val crawlLogRepository: CrawlLogRepository,
+    private val crawlers: List<Crawler>,
     private val scheduleService: SystemScheduleService,
     private val notifyRouter: NotifyRouter,
     private val clock: Clock,
@@ -44,15 +46,18 @@ class CrawlHealthService(
         val warned = mutableListOf<String>()
         for (row in scheduleRepository.findAll().filter { it.enabled }) {
             val name = "${row.crawler}/${row.jobId}"
-            val exact =
+            // 로그 식별: `{crawler}_crawler` 잡은 Crawler 빈의 (name, detail) — seed 의 job_id 와 로그의 crawler_detail 이 다르다
+            // (weather_crawler → forecast). 그 외 잡(stock 등)은 (crawler, job_id) 그대로. 크롤러 전체 로그로 넓히지 않는다 —
+            // news/rss 같은 다른 잡의 옛 로그를 news_retry_failed(로그 없는 잡) 의 것으로 오판한 오탐(12/09 07:00) 방지.
+            val crawlerBean = crawlers.firstOrNull { it.name == row.crawler && "${it.name}_crawler" == row.jobId }
+            val logCrawler = crawlerBean?.name ?: row.crawler
+            val logDetail = crawlerBean?.detail ?: row.jobId
+            val logs =
                 crawlLogRepository.findByCrawlerAndCrawlerDetailOrderByStartedAtDesc(
-                    row.crawler,
-                    row.jobId,
+                    logCrawler,
+                    logDetail,
                     Limit.of(STREAK),
                 )
-            val logs = exact.ifEmpty {
-                crawlLogRepository.findByCrawlerOrderByStartedAtDesc(row.crawler, Limit.of(STREAK))
-            }
             val latest = logs.firstOrNull() ?: continue
             val maxAge =
                 if (row.scheduleType == "interval") {
