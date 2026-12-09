@@ -33,6 +33,8 @@ class WalkForward(
         /** 파라미터별 선택 횟수 — 자주 바뀌면 불안정 */
         val pickCounts: Map<String, Map<Double, Int>>,
         val oosDaily: List<Pair<LocalDate, Double>>,
+        /** 단순 보유 벤치마크의 OOS 일별(검정 구간만 이어서) — 그래프 비교용 */
+        val benchmarkDaily: List<Pair<LocalDate, Double>>,
     )
 
     fun run(frame: Universe.Frame, strategy: Strategy, combos: List<Map<String, Double>>): Summary {
@@ -51,42 +53,41 @@ class WalkForward(
             for ((params, pos) in positionsByCombo) {
                 val s = engine.run(frame, pos, scale, tr.first, tr.last + 1).stats
                 if (s.tradesPerYear < minTradesPerYear) continue
-                if (bestStats == null || s.sharpe > bestStats!!.sharpe ||
-                    (s.sharpe == bestStats!!.sharpe && s.tradesPerYear < bestStats!!.tradesPerYear)
+                if (bestStats == null || s.sharpe > bestStats.sharpe ||
+                    (s.sharpe == bestStats.sharpe && s.tradesPerYear < bestStats.tradesPerYear)
                 ) {
                     best = params
                     bestStats = s
                 }
             }
             val chosen = best ?: combos.first()
-            val trainStats =
-                bestStats ?: engine.run(frame, positionsByCombo.getValue(chosen), scale, tr.first, tr.last + 1).stats
-            val test = engine.run(frame, positionsByCombo.getValue(chosen), scale, te.first, te.last + 1)
+            val chosenPos = positionsByCombo.getValue(chosen)
+            val trainStats = bestStats ?: engine.run(frame, chosenPos, scale, tr.first, tr.last + 1).stats
+            val test = engine.run(frame, chosenPos, scale, te.first, te.last + 1)
             windows +=
                 Window(dates[tr.first], dates[tr.last], dates[te.first], dates[te.last], chosen, trainStats, test.stats)
             oosDaily += test.daily
             picks += chosen
             t0 += testDays
         }
-        val oosExposure = windows.takeIf { it.isNotEmpty() }?.map { it.testStats.exposure }?.average() ?: 0.0
-        val oosTrades = windows.takeIf { it.isNotEmpty() }?.map { it.testStats.tradesPerYear }?.average() ?: 0.0
+        val oosExposure = windows.map { it.testStats.exposure }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+        val oosTrades = windows.map { it.testStats.tradesPerYear }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
         val oos = Metrics.of(oosDaily.map { it.second }, oosExposure, oosTrades)
-        val benchmark =
-            if (windows.isNotEmpty()) {
-                engine.buyAndHold(
-                    frame,
-                    windows.first().testStart.let { d -> dates.indexOf(d) },
-                    dates.indexOf(windows.last().testEnd) + 1,
-                ).stats
-            } else {
-                Metrics.of(emptyList(), 0.0, 0.0)
-            }
+        // 벤치마크(1/N 단순 보유)는 전략과 같은 검정 구간을 창 단위로 잘라 이은다 — 첫 창 전 훈련 구간은 제외
+        val benchmarkDaily = windows.flatMap { w ->
+            engine.buyAndHold(
+                frame,
+                dates.indexOf(w.testStart),
+                dates.indexOf(w.testEnd) + 1,
+            ).daily
+        }
+        val benchmarkOos = Metrics.of(benchmarkDaily.map { it.second }, 1.0, 0.0)
         var fullBest = combos.first()
         var fullStats: BacktestStats? = null
         for ((params, pos) in positionsByCombo) {
             val s = engine.run(frame, pos, scale).stats
             if (s.tradesPerYear < minTradesPerYear) continue
-            if (fullStats == null || s.sharpe > fullStats!!.sharpe) {
+            if (fullStats == null || s.sharpe > fullStats.sharpe) {
                 fullBest = params
                 fullStats = s
             }
@@ -94,18 +95,18 @@ class WalkForward(
         val pickCounts = mutableMapOf<String, MutableMap<Double, Int>>()
         for (p in picks) {
             for ((k, v) in p) {
-                pickCounts.getOrPut(k) { mutableMapOf() }[v] =
-                    (pickCounts[k]?.get(v) ?: 0) + 1
+                pickCounts.getOrPut(k) { mutableMapOf() }[v] = (pickCounts[k]?.get(v) ?: 0) + 1
             }
         }
         return Summary(
             oos,
-            benchmark,
+            benchmarkOos,
             fullBest,
             fullStats ?: Metrics.of(emptyList(), 0.0, 0.0),
             windows,
             pickCounts,
             oosDaily,
+            benchmarkDaily,
         )
     }
 }
