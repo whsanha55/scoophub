@@ -90,10 +90,15 @@ export const PARAM_LABELS: Record<string, string> = {
   adx_min: "ADX 최소",
   obv_up: "OBV 상승만",
   above_sma200: "200일선 위만",
+  vol_target: "변동성 목표",
+  x: "신고가 이탈 허용",
+  abs_mom: "절대 모멘텀(양수만)",
+  inv_vol: "변동성 역수 가중",
+  breadth_min: "시장 국면(200일선 위 비율 최소)",
 };
 
 /** 종목별 전략의 공통 필터 — 0 이면 "끔"이라 파라미터 표기에서 뺀다 */
-export const FILTER_KEYS = ["adx_min", "obv_up", "above_sma200"];
+export const FILTER_KEYS = ["adx_min", "obv_up", "above_sma200", "abs_mom", "inv_vol", "breadth_min"];
 
 /** 격차(전체 구간 최적 Sharpe − OOS Sharpe)가 이 값보다 크면 학습 성적이 낙관이라는 뜻 */
 export const OVERFIT_GAP_WARN = 0.2;
@@ -179,7 +184,7 @@ export function paramText(params: Record<string, number>): string {
 }
 
 function formatParam(key: string, value: number): string {
-  if (key === "obv_up" || key === "above_sma200") return "켬";
+  if (key === "obv_up" || key === "above_sma200" || key === "abs_mom" || key === "inv_vol") return "켬";
   return Number.isInteger(value) ? String(value) : value.toString();
 }
 

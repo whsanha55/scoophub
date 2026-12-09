@@ -8,6 +8,7 @@ import java.time.LocalDate
  * [crossSectional] 가 false 인 종목별 전략은 "각 종목을 1/N 씩" 보유하는 것으로 정규화해 총 비중 ≤ 1,
  * true 인 횡단 전략(모멘텀 순위)은 전략이 주는 비중을 그대로 쓴다(합 ≤ 1).
  * 공통 필터(종목별 전략 전부): adx_min(0=끔) · obv_up(1=OBV 상승 종목만) · above_sma200(1=200일선 위 종목만).
+ * 공통 오버레이: vol_target(연율 실현변동성 목표, 0=끔) — 20일 실현변동성이 목표보다 높으면 비중을 목표/실현 으로 줄인다(상한 1).
  */
 interface Strategy {
     val id: String
@@ -31,11 +32,11 @@ interface Strategy {
     fun p(params: Map<String, Double>, key: String): Double = params[key] ?: defaults.getValue(key)
 }
 
-/** 종목별 전략 공통 — 종목의 실제 캔들 위에서 비중 시계열을 만들고 필터를 적용한 뒤 공통 캘린더로 매핑 */
+/** 종목별 전략 공통 — 종목의 실제 캔들 위에서 비중 시계열을 만들고 필터·변동성 조준을 적용한 뒤 공통 캘린더로 매핑 */
 abstract class PerTickerStrategy : Strategy {
     override val crossSectional = false
 
-    /** 캔들 i 종가 기준 목표 비중(0 또는 1) 시계열 — 종목당 한 번 계산 */
+    /** 캔들 i 종가 기준 신호(0 또는 1) 시계열 — 종목당 한 번 계산. 실제 비중은 필터·vol_target 을 거쳐 0~1 */
     abstract fun weights(candles: List<Candle>, params: Map<String, Double>): DoubleArray
 
     override fun positions(
@@ -51,12 +52,20 @@ abstract class PerTickerStrategy : Strategy {
         val obv = if (p(params, "obv_up") > 0) Indicators.obvRising(candles) else null
         val sma200 = if (p(params, "above_sma200") > 0) Indicators.sma(closes, 200) else null
         val w = weights(candles, params)
+        val target = p(params, "vol_target")
+        val vol = if (target > 0) Indicators.realizedVol(closes, 20) else null
         val pos = DoubleArray(candles.size) { i ->
             val ok =
                 (adx == null || adx[i] >= p(params, "adx_min")) &&
                     (obv == null || obv[i] > 0) &&
                     (sma200 == null || !sma200[i].isNaN() && closes[i] > sma200[i])
-            if (w[i] > 0 && ok) 1.0 else 0.0
+            if (!(w[i] > 0 && ok)) {
+                0.0
+            } else if (vol != null && !vol[i].isNaN() && vol[i] > target) {
+                target / vol[i]
+            } else {
+                1.0
+            }
         }
         val indexByDate = HashMap<LocalDate, Int>(candles.size)
         candles.forEachIndexed { i, c -> indexByDate[c.date] = i }
@@ -70,7 +79,8 @@ abstract class PerTickerStrategy : Strategy {
     }
 
     companion object {
-        val FILTER_DEFAULTS: Map<String, Double> = mapOf("adx_min" to 0.0, "obv_up" to 0.0, "above_sma200" to 0.0)
+        val FILTER_DEFAULTS: Map<String, Double> =
+            mapOf("adx_min" to 0.0, "obv_up" to 0.0, "above_sma200" to 0.0, "vol_target" to 0.0)
         val FILTER_GRID: Map<String, List<Double>> =
             mapOf("adx_min" to listOf(0.0, 20.0), "obv_up" to listOf(0.0, 1.0), "above_sma200" to listOf(0.0, 1.0))
     }

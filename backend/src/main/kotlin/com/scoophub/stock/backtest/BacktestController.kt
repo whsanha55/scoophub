@@ -3,6 +3,7 @@ package com.scoophub.stock.backtest
 import com.scoophub.global.api.ApiResponse
 import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
+import com.scoophub.stock.dto.BacktestEvaluateIn
 import com.scoophub.stock.dto.BacktestRunIn
 import com.scoophub.stock.dto.BacktestRunOut
 import com.scoophub.stock.dto.StrategyOut
@@ -34,6 +35,15 @@ class BacktestController(private val service: BacktestService, private val clock
     @PostMapping("/runs")
     fun run(@RequestBody req: BacktestRunIn): ApiResponse<BacktestRunOut> = try {
         ApiResponse.ok(service.run(req), ResponseMeta(clock.instant()))
+    } catch (e: IllegalArgumentException) {
+        throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
+    }
+
+    @Operation(summary = "격자 일괄 평가(super, 저장 안 함) — 각 조합을 고정하고 검정 창만 점수. split_date 로 선택/최종 검증 구간 분리")
+    @SuperOnly
+    @PostMapping("/evaluate")
+    fun evaluate(@RequestBody req: BacktestEvaluateIn): ApiResponse<GridEvaluator.Result> = try {
+        ApiResponse.ok(service.evaluate(req), ResponseMeta(clock.instant()))
     } catch (e: IllegalArgumentException) {
         throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
     }
