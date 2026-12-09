@@ -102,7 +102,7 @@ export default function SimulationPage() {
           );
           if (prevRate) {
             alerts.push(
-              `과세표준 ${formatManwon(b.min)}을 넘으면 세율이 ${prevRate.rate * 100}% → ${b.rate * 100}%로 올라갑니다`
+              `과세표준 ${formatManwon(b.min)}만원을 넘으면 세율이 ${prevRate.rate * 100}% → ${b.rate * 100}%로 올라갑니다`
             );
           }
         }
@@ -121,11 +121,11 @@ export default function SimulationPage() {
     if (!bracket) return "";
     const minLabel = formatManwon(bracket.min);
     const maxLabel = bracket.max === Infinity ? "∞" : formatManwon(bracket.max);
-    return `${bracket.rate * 100}% (${minLabel}~${maxLabel})`;
+    return `${bracket.rate * 100}% (${minLabel}~${maxLabel}만원)`;
   }, [currentPoint]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">
           소득 변화 시뮬레이션
@@ -210,7 +210,7 @@ export default function SimulationPage() {
             <CardContent className="py-4">
               <p className="text-sm text-muted-foreground mb-1">예상 결정세액</p>
               <p className="text-xl font-bold" aria-live="polite">
-                {formatManwon(currentPoint.totalTax)}
+                {formatKRW(currentPoint.totalTax)}원
               </p>
             </CardContent>
           </Card>
@@ -224,7 +224,7 @@ export default function SimulationPage() {
                 aria-live="polite"
               >
                 {currentPoint.isRefund ? "+" : ""}
-                {formatKRW(currentPoint.refundOrPayment)}
+                {formatKRW(currentPoint.refundOrPayment)}원
               </p>
             </CardContent>
           </Card>

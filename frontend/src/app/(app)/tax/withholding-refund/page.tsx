@@ -56,7 +56,7 @@ export default function WithholdingRefundPage() {
   const prepaid = revenue ? estimatePrepaidTax(revenue * 10_000) : 0;
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">3.3% 원천징수 환급 계산기</h1>
         <p className="text-muted-foreground">

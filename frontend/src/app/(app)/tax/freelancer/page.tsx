@@ -78,7 +78,7 @@ export default function FreelancerTaxPage() {
   }, [revenue, industry]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6 mt-4">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">
           프리랜서 세금 계산기

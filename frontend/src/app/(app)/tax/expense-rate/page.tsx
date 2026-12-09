@@ -19,7 +19,7 @@ export default function ExpenseRatioGuidePage() {
   }, [query]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">업종별 경비율 가이드</h1>
         <p className="text-muted-foreground">내 업종의 단순경비율·기준경비율을 확인하세요</p>

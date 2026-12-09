@@ -54,7 +54,7 @@ export default function SimplifiedVsGeneralTaxPage() {
       : null;
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">간이과세 vs 일반과세 비교</h1>
         <p className="text-muted-foreground">간이과세자와 일반과세자의 부가세 차이를 비교합니다</p>

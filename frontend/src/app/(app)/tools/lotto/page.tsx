@@ -20,7 +20,7 @@ export default function LottoPage() {
   const draw = useCallback(() => setNumbers(generateLotto()), []);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">로또 번호 생성기</h1>
         <p className="text-muted-foreground">

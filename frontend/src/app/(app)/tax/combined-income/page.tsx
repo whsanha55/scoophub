@@ -76,7 +76,7 @@ export default function CombinedIncomePage() {
   const totalBizRevenue = businesses.reduce((sum, b) => sum + (b.revenue ?? 0), 0);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">복합소득 계산기</h1>
         <p className="text-muted-foreground">직장 연봉 + 부업 소득을 합산하여 세금 변화를 한눈에 확인하세요</p>

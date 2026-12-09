@@ -51,7 +51,7 @@ export default function JeonseVsBuyPage() {
   }, [comparisonYears, jeonseDeposit, jeonseOwnCapital, jeonseLoanRate, jeonseRenewalRate, purchasePrice, buyOwnCapital, mortgageRate, repaymentType, expectedAppreciation, acquisitionTaxRate]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">전세 vs 매매 비교</h1>
         <p className="text-muted-foreground">전세 유지 vs 주택 매매의 장기 비용 비교</p>

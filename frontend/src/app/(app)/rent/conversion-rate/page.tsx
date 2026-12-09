@@ -35,7 +35,7 @@ export default function ConversionRatePage() {
   }, [direction, isJeonseToWolse, jeonseDeposit, wolseDeposit, monthlyRent, conversionRate]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">전월세 전환율 계산기</h1>
         <p className="text-muted-foreground">전세↔월세 전환 시 적정 금액, 법정 상한 초과 판정</p>
