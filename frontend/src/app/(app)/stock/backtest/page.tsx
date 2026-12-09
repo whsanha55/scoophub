@@ -77,7 +77,7 @@ export default function StockBacktestPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,500px)]">
         <div className="space-y-6">
           {selected ? (
             <>

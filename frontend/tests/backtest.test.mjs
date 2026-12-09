@@ -6,6 +6,8 @@ const {
   alignSeries,
   downsample,
   equityChart,
+  fmtPct,
+  fmtPctPlain,
   headline,
   logTicks,
   paramText,
@@ -96,6 +98,14 @@ test("순위는 내세우는 Sharpe 내림차순, 가족 필터가 있다", () =
 test("파라미터 표기 — 끈 필터는 빼고 켠 필터는 '켬'", () => {
   assert.equal(paramText({ fast: 50, slow: 200, adx_min: 0, obv_up: 1, above_sma200: 0 }), "단기 MA 50 · 장기 MA 200 · OBV 상승만 켬");
   assert.equal(paramText({ k: 1.5, unknown_key: 3 }), "k (σ 배수) 1.5 · unknown_key 3");
+});
+
+test("퍼센트 표기 — 수익률은 부호, 노출은 부호 없이", () => {
+  assert.equal(fmtPct(0.837), "+83.7%");
+  assert.equal(fmtPct(-0.47), "-47.0%");
+  assert.equal(fmtPctPlain(1.0), "100.0%");
+  assert.equal(fmtPctPlain(0.454, 0), "45%");
+  assert.equal(fmtPctPlain(null), "-");
 });
 
 test("곡선 정렬 — 날짜 기준으로 맞추고 한쪽에 없는 날은 null", () => {
