@@ -40,7 +40,6 @@ class QuietFailureServiceTest {
     /** 아무 이상 없는 기본 상태 — route 목록만 주입 */
     private fun givenHealthy(routes: List<NotifyRouteEntity>) {
         every { repository.hotdealFeedStats(any()) } returns SelfDiagnosisQueryRepository.FeedStats(40, 6.2)
-        every { repository.newsStatusCounts(any()) } returns mapOf("skipped" to 900L, "pushed" to 2L, "failed" to 1L)
         every { repository.countNotifyFailures(any()) } returns 0L
         every { repository.countRouteSuccess(any(), any()) } returns 3L
         every { routeRepository.findAll() } returns routes
@@ -81,28 +80,6 @@ class QuietFailureServiceTest {
         val report = service.check()
 
         assertThat(report.findings).isEmpty()
-    }
-
-    @Test
-    fun `뉴스가 skipped 만 쌓이고 발송 0건이면 알린다`() {
-        givenHealthy(emptyList())
-        every { repository.newsStatusCounts(any()) } returns mapOf("skipped" to 1200L, "failed" to 2L)
-
-        val report = service.check()
-
-        assertThat(report.findings).hasSize(1)
-        assertThat(captured()).contains("뉴스 발송 0건", "1200건")
-    }
-
-    @Test
-    fun `뉴스 failed 가 많으면 원인 확인 줄을 더한다`() {
-        givenHealthy(emptyList())
-        every { repository.newsStatusCounts(any()) } returns mapOf("skipped" to 300L, "pushed" to 1L, "failed" to 21L)
-
-        val report = service.check()
-
-        assertThat(report.findings).hasSize(1)
-        assertThat(captured()).contains("failed 21건")
     }
 
     @Test

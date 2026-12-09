@@ -2,7 +2,7 @@
 # 모든 *-e2e.sh 를 순서대로 실행하고 결과를 요약한다. 하나라도 실패하면 exit 1.
 #
 #   scripts/e2e/run-all.sh                  # 서버가 없으면 띄우고, 끝나면 내린다
-#   scripts/e2e/run-all.sh stock news       # 일부만 (이름은 *-e2e.sh 앞부분)
+#   scripts/e2e/run-all.sh stock weather       # 일부만 (이름은 *-e2e.sh 앞부분)
 #
 # 이미 server.sh start 로 띄워 둔 서버가 있으면 그대로 쓰고 내리지 않는다.
 # 스크립트별 출력: scripts/e2e/.run/<이름>.log

@@ -18,9 +18,6 @@ scoophub:
     api-secret: e2e-alpaca-secret
     data-url: ${E2E_STUB_URL:http://127.0.0.1:28089}/alpaca-data
     trading-url: ${E2E_STUB_URL:http://127.0.0.1:28089}/alpaca-trading
-    # 스트림(WebSocket)은 끄고, news_article 에 쌓인 기사를 처리하는 워커만 켠다 (news-e2e.sh)
-    stream-enabled: false
-    worker-enabled: true
   llm:
     api-url: ${E2E_STUB_URL:http://127.0.0.1:28089}/llm/chat/completions
     api-key: e2e-llm-key

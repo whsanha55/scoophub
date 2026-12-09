@@ -17,11 +17,4 @@ class DataRetentionQueryRepository(private val jdbcClient: JdbcClient) {
     fun deleteNotifyLogsBefore(cutoff: Instant): Int = jdbcClient.sql("DELETE FROM notify_log WHERE sent_at < :cutoff")
         .param("cutoff", Timestamp.from(cutoff))
         .update()
-
-    /** 처리 대기(pending) 기사는 남긴다 */
-    fun deleteNewsArticlesBefore(cutoff: Instant): Int = jdbcClient.sql(
-        "DELETE FROM news_article WHERE published_at < :cutoff AND status <> 'pending'",
-    )
-        .param("cutoff", Timestamp.from(cutoff))
-        .update()
 }

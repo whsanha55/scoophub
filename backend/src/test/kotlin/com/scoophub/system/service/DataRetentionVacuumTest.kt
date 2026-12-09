@@ -29,7 +29,7 @@ class DataRetentionVacuumTest {
         DataRetentionService.VACUUM_TABLES.forEach { table ->
             verify(exactly = 1) { jdbcTemplate.execute("VACUUM (ANALYZE) $table") }
         }
-        assertThat(DataRetentionService.VACUUM_TABLES).contains("news_article", "stock_candles", "crawl_data")
+        assertThat(DataRetentionService.VACUUM_TABLES).contains("stock_candles", "crawl_data").doesNotContain("news_article")
     }
 
     @Test

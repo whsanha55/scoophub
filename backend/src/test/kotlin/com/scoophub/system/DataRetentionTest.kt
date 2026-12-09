@@ -28,12 +28,12 @@ class DataRetentionTest @Autowired constructor(
     @BeforeEach
     @AfterEach
     fun clean() {
-        listOf("crawl_logs", "notify_log", "news_article").forEach { jdbcClient.sql("DELETE FROM $it").update() }
+        listOf("crawl_logs", "notify_log").forEach { jdbcClient.sql("DELETE FROM $it").update() }
         jdbcClient.sql("DELETE FROM notify_routes WHERE category = 'retention-test'").update()
     }
 
     @Test
-    fun `90일 지난 로그와 처리 완료 기사만 삭제한다`() {
+    fun `90일 지난 로그만 삭제한다`() {
         // given
         listOf(old, recent).forEach { at ->
             jdbcClient.sql(
@@ -48,15 +48,6 @@ class DataRetentionTest @Autowired constructor(
                 "INSERT INTO notify_log (route_id, payload_key, status, sent_at) VALUES (:route, :key, 'success', :at)",
             ).param("route", routeId).param("key", key).param("at", at).update()
         }
-        listOf(Triple(1L, old, "pushed"), Triple(2L, old, "pending"), Triple(3L, recent, "skipped")).forEach {
-            val (id, at, status) = it
-            jdbcClient.sql(
-                """
-                INSERT INTO news_article (id, source, headline, published_at, source_updated_at, status)
-                VALUES (:id, 'benzinga', 'h', :at, :at, :status)
-                """,
-            ).param("id", id).param("at", at).param("status", status).update()
-        }
 
         // when
         service.purge()
@@ -66,9 +57,6 @@ class DataRetentionTest @Autowired constructor(
         assertThat(
             jdbcClient.sql("SELECT payload_key FROM notify_log").query(String::class.java).list(),
         ).containsExactly("recent")
-        assertThat(
-            jdbcClient.sql("SELECT id FROM news_article ORDER BY id").query(Long::class.java).list(),
-        ).containsExactly(2L, 3L)
     }
 
     private fun count(sql: String) = jdbcClient.sql(sql).query(Int::class.java).single()

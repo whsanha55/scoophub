@@ -18,13 +18,6 @@ class SelfDiagnosisQueryRepository(private val jdbc: JdbcClient) {
             .singleRow()
             .let { FeedStats((it["n"] as Number).toLong(), (it["top"] as Number).toDouble()) }
 
-    fun newsStatusCounts(since: Instant): Map<String, Long> =
-        jdbc.sql("SELECT status, count(*) AS n FROM news_article WHERE created_at > :since GROUP BY status")
-            .param("since", Timestamp.from(since))
-            .query { rs, _ -> rs.getString("status") to rs.getLong("n") }
-            .list()
-            .toMap()
-
     fun countNotifyFailures(since: Instant): Long =
         jdbc.sql("SELECT count(*) FROM notify_log WHERE sent_at > :since AND status <> 'success'")
             .param("since", Timestamp.from(since))
