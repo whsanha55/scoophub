@@ -51,6 +51,12 @@ export default function StockPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold">주식</h1>
         <div className="flex items-center gap-2">
+          <Link
+            href="/stock/backtest"
+            className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-sm hover:bg-muted"
+          >
+            백테스트
+          </Link>
           {marketStatus && (
             <Badge variant={marketStatus.is_open ? "default" : "secondary"}>
               {marketStatus.is_open ? "장 열림" : "장 닫힘"}

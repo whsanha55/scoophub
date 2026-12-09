@@ -75,5 +75,20 @@ class BacktestApiTest @Autowired constructor(
             jsonPath("$.data.id") { value(id) }
         }
         mockMvc.get("/api/stock/backtest/runs/999999").andExpect { status { isNotFound() } }
+
+        // walk-forward(기본 모드) — OOS 지표·벤치마크 곡선·창 정보. 목록은 최신순
+        run(superBearer, """{"strategy_id":"ma_price"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.data.mode") { value("walk_forward") }
+            jsonPath("$.data.metrics.oos") { exists() }
+            jsonPath("$.data.metrics.benchmark_oos") { exists() }
+            jsonPath("$.data.detail.benchmark_equity") { isArray() }
+            jsonPath("$.data.detail.windows") { isArray() }
+            jsonPath("$.data.detail.pick_counts") { exists() }
+        }
+        mockMvc.get("/api/stock/backtest/runs").andExpect {
+            jsonPath("$.data[0].strategy_id") { value("ma_price") }
+            jsonPath("$.data[1].strategy_id") { value("golden_cross") }
+        }
     }
 }

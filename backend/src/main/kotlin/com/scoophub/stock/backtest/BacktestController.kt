@@ -3,7 +3,9 @@ package com.scoophub.stock.backtest
 import com.scoophub.global.api.ApiResponse
 import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
-import io.github.oshai.kotlinlogging.KotlinLogging
+import com.scoophub.stock.dto.BacktestRunIn
+import com.scoophub.stock.dto.BacktestRunOut
+import com.scoophub.stock.dto.StrategyOut
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
@@ -17,8 +19,6 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.time.Clock
 
-private val log = KotlinLogging.logger {}
-
 /** 백테스트 실험 API — 전략 목록·실행(super)·기록 조회. 기존 GET /stock/backtest(골든크로스 단일 규칙)는 그대로 둔다. */
 @RestController
 @RequestMapping("/api/stock/backtest")
@@ -26,26 +26,26 @@ private val log = KotlinLogging.logger {}
 class BacktestController(private val service: BacktestService, private val clock: Clock) {
     @Operation(summary = "전략 목록 — 기본 파라미터·격자")
     @GetMapping("/strategies")
-    fun strategies(): ApiResponse<List<Map<String, Any?>>> =
-        ApiResponse.ok(service.strategyInfos(), ResponseMeta(clock.instant()))
+    fun strategies(): ApiResponse<List<StrategyOut>> =
+        ApiResponse.ok(service.strategies(), ResponseMeta(clock.instant()))
 
-    @Operation(summary = "백테스트 실행(super) — mode=walk_forward(격차 탐색, 기본) | full(파라미터 고정, 전체 구간). 결과를 저장하고 반환")
+    @Operation(summary = "백테스트 실행(super) — mode=walk_forward(격자 탐색, 기본) | full(파라미터 고정, 전체 구간). 결과를 저장하고 반환")
     @SuperOnly
     @PostMapping("/runs")
-    fun run(@RequestBody req: BacktestService.Request): ApiResponse<BacktestRunRecord> = try {
+    fun run(@RequestBody req: BacktestRunIn): ApiResponse<BacktestRunOut> = try {
         ApiResponse.ok(service.run(req), ResponseMeta(clock.instant()))
     } catch (e: IllegalArgumentException) {
         throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message)
     }
 
-    @Operation(summary = "실행 기록 목록(에쿼티 제외)")
+    @Operation(summary = "실행 기록 목록(equity 비어 있음) — 최신순")
     @GetMapping("/runs")
-    fun list(@RequestParam(defaultValue = "20") limit: Int): ApiResponse<List<BacktestRunRecord>> =
+    fun list(@RequestParam(defaultValue = "20") limit: Int): ApiResponse<List<BacktestRunOut>> =
         ApiResponse.ok(service.list(limit), ResponseMeta(clock.instant()))
 
-    @Operation(summary = "실행 기록 1건(에쿼티·창 정보 포함)")
+    @Operation(summary = "실행 기록 1건(equity·벤치마크 곡선·창 정보 포함)")
     @GetMapping("/runs/{id}")
-    fun find(@PathVariable id: Long): ApiResponse<BacktestRunRecord> =
+    fun find(@PathVariable id: Long): ApiResponse<BacktestRunOut> =
         service.find(id)?.let { ApiResponse.ok(it, ResponseMeta(clock.instant())) }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "backtest run not found: $id")
 }
