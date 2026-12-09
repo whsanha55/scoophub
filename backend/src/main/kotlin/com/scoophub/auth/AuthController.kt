@@ -1,5 +1,6 @@
 package com.scoophub.auth
 
+import com.scoophub.auth.service.AuthOneTimeCodeService
 import com.scoophub.auth.service.AuthService
 import com.scoophub.external.google.client.GoogleOAuthClient
 import com.scoophub.global.api.ApiResponse
@@ -17,6 +18,8 @@ import org.springframework.http.ResponseCookie
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.CookieValue
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -36,9 +39,15 @@ class AuthController(
     private val props: ScoophubProperties,
     private val googleOAuthClient: GoogleOAuthClient,
     private val authService: AuthService,
+    private val oneTimeCodes: AuthOneTimeCodeService,
     private val clock: Clock,
 ) {
     private val random = SecureRandom()
+
+    /** 1회용 code 교환 요청 본문 */
+    data class ExchangeRequest(
+        val code: String,
+    )
 
     @Operation(
         summary = "Google OAuth 로그인 시작",
@@ -64,7 +73,7 @@ class AuthController(
 
 1. state 쿠키 검증
 2. code → access token → userinfo → ALLOWED_EMAILS 체크 (AuthService)
-3. JWT 발급 후 AUTH_REDIRECT_URL?token=... 로 리다이렉트""",
+3. JWT 를 1회용 code 로 바꿔 AUTH_REDIRECT_URL?code=... 로 리다이렉트 (#221 — JWT 는 URL 에 싣지 않는다)""",
     )
     @GetMapping("/callback")
     fun callback(
@@ -77,10 +86,23 @@ class AuthController(
         }
 
         val token = authService.completeLogin(code)
+        val oneTime = oneTimeCodes.issue(token)
         val location = UriComponentsBuilder.fromUriString(props.auth.redirectUrl)
-            .queryParam("token", token)
+            .queryParam("code", oneTime)
             .toUriString()
         return redirect(location, ResponseCookie.from(STATE_COOKIE, "").maxAge(0).path("/").build())
+    }
+
+    @Operation(
+        summary = "1회용 로그인 code → JWT 교환",
+        description = "콜백이 넘긴 code 를 60초 안에 정확히 한 번만 JWT 로 바꾼다. 프론트 /auth/callback route handler 가 서버 간 호출해 HttpOnly 쿠키에 심는다.",
+    )
+    @PostMapping("/exchange")
+    fun exchange(@RequestBody body: ExchangeRequest): ApiResponse<Map<String, String>> {
+        val token =
+            oneTimeCodes.exchange(body.code)
+                ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "invalid or expired code")
+        return ApiResponse.ok(mapOf("token" to token), ResponseMeta(clock.instant()))
     }
 
     @Operation(summary = "내 정보 조회", description = "JWT로 인증된 현재 사용자 정보를 반환합니다.")

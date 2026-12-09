@@ -101,14 +101,19 @@ response_header() {
 # login <code> — Google OAuth 흐름(스텁)을 끝까지 타고 발급된 JWT 를 출력한다.
 # code: super(관리자), member(일반 회원). stub/mappings/google-oauth.json 참고
 login() {
-  local code="$1" jar="$E2E_TMP/cookies-$1" location state token
+  # OAuth 콜백은 ?code=<1회용 code> 로 돌아온다(#221) — 서버 간 교환으로 JWT 를 받는다(프론트 route handler 와 같은 절차).
+  local code="$1" jar="$E2E_TMP/cookies-$1" location state one_time token
   location="$(curl -sS -o /dev/null -c "$jar" -w '%{redirect_url}' "${BASE_URL}/api/auth/login")"
   state="$(printf '%s' "$location" | sed -n 's/.*[?&]state=\([^&]*\).*/\1/p')"
   [ -n "$state" ] || fail "login: authorize 리다이렉트에 state 가 없다 ($location)"
   location="$(curl -sS -o /dev/null -b "$jar" -w '%{redirect_url}' \
     "${BASE_URL}/api/auth/callback?code=${code}&state=${state}")"
-  token="$(printf '%s' "$location" | sed -n 's/.*[?&]token=\([^&]*\).*/\1/p')"
-  [ -n "$token" ] || fail "login(${code}): 콜백 리다이렉트에 token 이 없다 ($location)"
+  one_time="$(printf '%s' "$location" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')"
+  [ -n "$one_time" ] || fail "login(${code}): 콜백 리다이렉트에 1회용 code 가 없다 ($location)"
+  case "$location" in *token=*) fail "login(${code}): 콜백 URL 에 JWT 가 실렸다 (#221)";; esac
+  token="$(curl -sS -X POST -H 'Content-Type: application/json' -d "{\"code\":\"${one_time}\"}" \
+    "${BASE_URL}/api/auth/exchange" | jq -r '.data.token // empty')"
+  [ -n "$token" ] || fail "login(${code}): code 교환에 실패했다"
   printf '%s' "$token"
 }
 
