@@ -6,12 +6,17 @@
 #   자동 롤백: 헬스체크 또는 스모크 실패 시 즉시 (DB 가 없어 스키마 걱정 없음).
 #   즉시 롤백(수동): docker tag scoophub-ui-ui:rollback scoophub-ui-ui:latest && docker compose up -d
 set -uo pipefail
-cd "$(dirname "$0")"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)" # 모듈 디렉터리 기준 상대 경로가 깨지지 않게 먼저 저장
+cd "$ROOT/frontend"
 
 IMAGE="scoophub-ui-ui" # compose 프로젝트 scoophub-ui + 서비스 ui → 이미지명
 KEEP=5
 SHA="$(git rev-parse --short HEAD)"
-SMOKE="$(cd "$(dirname "$0")/.." && pwd)/scripts/deploy/smoke.sh"
+SMOKE="$ROOT/scripts/deploy/smoke.sh"
+if [[ "${DEPLOY_DRY_RUN:-0}" == 1 ]]; then
+  echo "dry-run: sha=$SHA image=$IMAGE smoke=$SMOKE (exists: $([[ -x "$SMOKE" ]] && echo yes || echo NO))"
+  exit 0
+fi
 
 rollback() { # rollback <사유>
   echo "==> FAIL: $1"
