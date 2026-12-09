@@ -80,6 +80,12 @@ interface StockCandleRepository : JpaRepository<StockCandleEntity, Int> {
 
     fun findByTickerAndIntervalOrderByDate(ticker: String, interval: String): List<StockCandleEntity>
 
+    fun findByTickerAndIntervalAndDateGreaterThanEqualOrderByDate(
+        ticker: String,
+        interval: String,
+        from: LocalDate,
+    ): List<StockCandleEntity>
+
     fun findFirstByTickerAndIntervalOrderByDateDesc(ticker: String, interval: String): StockCandleEntity?
 
     fun findByTickerInAndIntervalAndDateBetween(

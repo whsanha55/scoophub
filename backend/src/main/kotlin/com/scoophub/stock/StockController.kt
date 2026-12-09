@@ -17,6 +17,7 @@ import com.scoophub.stock.service.StockChartService
 import com.scoophub.stock.service.StockCrawlService
 import com.scoophub.stock.service.StockReportService
 import com.scoophub.stock.service.StockSigmaService
+import com.scoophub.stock.service.StockSignalHitRateService
 import com.scoophub.stock.service.StockWatchlistService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
@@ -49,6 +50,7 @@ class StockController(
     private val reportService: StockReportService,
     private val crawlService: StockCrawlService,
     private val backtestService: StockBacktestService,
+    private val signalHitRateService: StockSignalHitRateService,
     private val chartService: StockChartService,
     private val sigmaService: StockSigmaService,
     private val clock: Clock,
@@ -109,6 +111,12 @@ class StockController(
         }
         return ApiResponse.ok(reports, ResponseMeta(clock.instant()))
     }
+
+    @Tag(name = "Stock")
+    @Operation(summary = "골든/데드크로스 신호 적중률 — 5·10·20 거래일 뒤 방향 일치 비율(관심종목 전체, 기본 1년)")
+    @GetMapping("/stock/signals/hit-rate")
+    fun signalHitRate(@RequestParam(defaultValue = "365") days: Int): ApiResponse<StockSignalHitRateService.HitRate> =
+        ApiResponse.ok(signalHitRateService.compute(days), ResponseMeta(clock.instant()))
 
     @Tag(name = "Stock")
     @Operation(summary = "골든크로스 보유 규칙 백테스트 (관심종목 DB 캔들, 그냥 보유와 비교)")
