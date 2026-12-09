@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "ScoopHub",
-  description: "News, Stock, Weather Dashboard",
+  description: "Stock, Weather, Hotdeal Dashboard",
 };
 
 export default function RootLayout({
