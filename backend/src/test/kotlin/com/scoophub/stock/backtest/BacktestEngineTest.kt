@@ -133,6 +133,15 @@ class BacktestEngineTest {
     }
 
     @Test
+    fun `에쿼티 행 직렬화 - Pair 가 아니라 date 와 nav 의 배열`() {
+        val rows = Metrics.equityRows(listOf(start to 0.1, start.plusDays(1) to -0.05))
+        assertThat(rows).hasSize(2)
+        assertThat(rows[0][0]).isEqualTo(start.toString())
+        assertThat(rows[0][1]).isEqualTo(1.1)
+        assertThat(rows[1][1] as Double).isCloseTo(1.1 * 0.95, within(1e-12))
+    }
+
+    @Test
     fun `공통 캘린더 — 절반 이상 종목이 거래한 날만 남는다`() {
         val a = candles("A", DoubleArray(10) { 1.0 })
         val b = candles("B", DoubleArray(10) { 1.0 }).drop(5) // 뒤 5일만

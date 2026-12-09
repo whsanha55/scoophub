@@ -99,4 +99,8 @@ object Metrics {
             d to nav
         }
     }
+
+    /** 에쿼티 곡선 → API/DB 용 [[yyyy-mm-dd, nav], …]. Pair 를 그대로 두면 {"first","second"} 객체로 직렬화된다 */
+    fun equityRows(daily: List<Pair<LocalDate, Double>>): List<List<Any>> =
+        equityCurve(daily).map { listOf<Any>(it.first.toString(), it.second) }
 }

@@ -49,7 +49,7 @@ class BacktestService(
         val engine = BacktestEngine(req.cost)
         val metrics = mutableMapOf<String, Any?>()
         val detail = mutableMapOf<String, Any?>()
-        val equity: List<Pair<LocalDate, Double>>
+        val equityDaily: List<Pair<LocalDate, Double>>
         val params: Map<String, Double>
         var benchmarkDaily: List<Pair<LocalDate, Double>> = emptyList()
         when (req.mode) {
@@ -65,7 +65,7 @@ class BacktestService(
                 metrics["full"] = result.stats
                 metrics["benchmark"] = benchmark.stats
                 metrics["turnover_per_year"] = result.turnoverPerYear
-                equity = Metrics.equityCurve(result.daily)
+                equityDaily = result.daily
             }
 
             "walk_forward" -> {
@@ -100,12 +100,12 @@ class BacktestService(
                         )
                     }
                 detail["pick_counts"] = wf.pickCounts
-                equity = Metrics.equityCurve(wf.oosDaily)
+                equityDaily = wf.oosDaily
             }
 
             else -> throw IllegalArgumentException("mode must be full or walk_forward")
         }
-        detail["benchmark_equity"] = Metrics.equityCurve(benchmarkDaily)
+        detail["benchmark_equity"] = Metrics.equityRows(benchmarkDaily)
         val durationMs = ((System.nanoTime() - started) / 1_000_000).toInt()
         val saved =
             runRepository.insert(
@@ -117,10 +117,10 @@ class BacktestService(
                     params = json.writeValueAsString(params),
                     grid = json.writeValueAsString(req.grid),
                     metrics = json.writeValueAsString(metrics),
-                    equity = json.writeValueAsString(equity.map { listOf<Any>(it.first.toString(), it.second) }),
+                    equity = json.writeValueAsString(Metrics.equityRows(equityDaily)),
                     detail = json.writeValueAsString(detail),
-                    startDate = equity.firstOrNull()?.first,
-                    endDate = equity.lastOrNull()?.first,
+                    startDate = equityDaily.firstOrNull()?.first,
+                    endDate = equityDaily.lastOrNull()?.first,
                     tickers = frame.universe.size,
                     durationMs = durationMs,
                     createdAt = clock.instant(),
