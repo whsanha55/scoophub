@@ -64,11 +64,10 @@ export function BacktestRunTable({
               <TableRow>
                 <TableHead>#</TableHead>
                 <TableHead>전략</TableHead>
-                <TableHead className="text-right">Sharpe</TableHead>
-                <TableHead className="text-right">보유</TableHead>
+                <TableHead className="text-right whitespace-nowrap">Sharpe / 보유</TableHead>
                 <TableHead className="text-right">CAGR</TableHead>
                 <TableHead className="text-right">MDD</TableHead>
-                <TableHead className="text-right">격차</TableHead>
+                <TableHead className="text-right whitespace-nowrap">격차</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -104,13 +103,15 @@ export function BacktestRunTable({
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className={`text-right font-medium ${beats ? "text-emerald-600 dark:text-emerald-400" : ""}`}>
-                      {fmtSharpe(stats?.sharpe)}
+                    <TableCell className="whitespace-nowrap text-right">
+                      <span className={`font-medium ${beats ? "text-emerald-600 dark:text-emerald-400" : ""}`}>
+                        {fmtSharpe(stats?.sharpe)}
+                      </span>{" "}
+                      <span className="text-muted-foreground">/ {fmtSharpe(benchmark?.sharpe)}</span>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">{fmtSharpe(benchmark?.sharpe)}</TableCell>
-                    <TableCell className="text-right">{fmtPct(stats?.cagr)}</TableCell>
-                    <TableCell className="text-right">{fmtPct(stats?.max_drawdown)}</TableCell>
-                    <TableCell className={`text-right ${gap != null && gap > 0.2 ? "text-destructive" : ""}`}>
+                    <TableCell className="whitespace-nowrap text-right">{fmtPct(stats?.cagr)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right">{fmtPct(stats?.max_drawdown)}</TableCell>
+                    <TableCell className={`whitespace-nowrap text-right ${gap != null && gap > 0.2 ? "text-destructive" : ""}`}>
                       {fmtSharpe(gap)}
                     </TableCell>
                   </TableRow>

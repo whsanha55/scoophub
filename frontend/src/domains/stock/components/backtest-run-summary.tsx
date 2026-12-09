@@ -14,8 +14,10 @@ import {
   FAMILY_LABELS,
   fmtDate,
   fmtPct,
+  fmtPctPlain,
   fmtSharpe,
   headline,
+  PARAM_LABELS,
   paramText,
   unstableParams,
   verdicts,
@@ -70,7 +72,7 @@ export function BacktestRunSummary({
             <Metric label={`Sharpe (${scope})`} value={fmtSharpe(stats.sharpe)} sub={`보유 ${fmtSharpe(benchmark.sharpe)}`} />
             <Metric label="CAGR" value={fmtPct(stats.cagr)} sub={`보유 ${fmtPct(benchmark.cagr)}`} />
             <Metric label="최대 낙폭" value={fmtPct(stats.max_drawdown)} sub={`보유 ${fmtPct(benchmark.max_drawdown)}`} />
-            <Metric label="평균 노출" value={fmtPct(stats.exposure)} sub={`연매매 ${stats.trades_per_year.toFixed(1)}회`} />
+            <Metric label="평균 노출" value={fmtPctPlain(stats.exposure)} sub={`연매매 ${stats.trades_per_year.toFixed(1)}회`} />
             <Metric
               label="과적합 격차"
               value={gap != null ? fmtSharpe(gap) : "-"}
@@ -136,7 +138,7 @@ export function BacktestRunSummary({
                   <span className={unstable.includes(k) ? "text-amber-600 dark:text-amber-400" : ""}>
                     {unstable.includes(k) ? "⚠" : "✓"}
                   </span>{" "}
-                  {k} : {Object.entries(counts).map(([v, c]) => `${v}×${c}`).join(", ")}
+                  {PARAM_LABELS[k] ?? k} ({k}) : {Object.entries(counts).map(([v, c]) => `${v}×${c}`).join(", ")}
                 </li>
               ))}
             </ul>

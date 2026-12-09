@@ -188,6 +188,12 @@ export function fmtPct(v: number | null | undefined, digits = 1): string {
   return `${v > 0 ? "+" : ""}${(v * 100).toFixed(digits)}%`;
 }
 
+/** 노출처럼 비율 그 자체를 나타내는 값 — 부호 없이 */
+export function fmtPctPlain(v: number | null | undefined, digits = 1): string {
+  if (v == null || Number.isNaN(v)) return "-";
+  return `${(v * 100).toFixed(digits)}%`;
+}
+
 export function fmtSharpe(v: number | null | undefined): string {
   if (v == null || Number.isNaN(v)) return "-";
   return `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
