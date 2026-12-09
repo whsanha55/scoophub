@@ -197,14 +197,18 @@ export function fmtDate(iso: string | null | undefined): string {
   return iso ? iso.slice(0, 10) : "-";
 }
 
-/** 전략·벤치마크 곡선을 날짜 기준으로 맞춘다 — 한쪽에 없는 날은 null (선 끊김) */
+/** 전략·벤치마크 곡선을 날짜 기준으로 맞춘다 — 한쪽에 없는 날은 null (선 끊김). [date, nav] 꼴이 아닌 항목은 무시한다 */
 export function alignSeries(
   a: [string, number][],
   b: [string, number][],
 ): { dates: string[]; a: (number | null)[]; b: (number | null)[] } {
-  const mapB = new Map(b);
-  const mapA = new Map(a);
-  const dates = [...new Set([...a.map((p) => p[0]), ...b.map((p) => p[0])])].sort();
+  const toMap = (points: [string, number][]) =>
+    new Map(
+      points.filter((p): p is [string, number] => Array.isArray(p) && typeof p[0] === "string" && Number.isFinite(p[1])),
+    );
+  const mapB = toMap(b);
+  const mapA = toMap(a);
+  const dates = [...new Set([...mapA.keys(), ...mapB.keys()])].sort();
   return {
     dates,
     a: dates.map((d) => mapA.get(d) ?? null),

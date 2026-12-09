@@ -116,6 +116,15 @@ test("곡선 정렬 — 날짜 기준으로 맞추고 한쪽에 없는 날은 nu
   assert.deepEqual(r.b, [null, 1.5, 2, 3]);
 });
 
+test("곡선 정렬 — [date, nav] 꼴이 아닌 항목(객체·NaN)은 무시하고 터지지 않는다", () => {
+  const bad = [{ first: "d1", second: 1 }, ["d2", "x"], null];
+  const r = alignSeries([["d1", 1], ["d3", 3]], bad);
+  assert.deepEqual(r.dates, ["d1", "d3"]);
+  assert.deepEqual(r.b, [null, null]);
+  const chart = equityChart(r.dates, r.a, r.b);
+  assert.equal(chart.pathB, "");
+});
+
 test("다운샘플 — max 이하면 그대로, 넘으면 양끝을 남기고 균등 간격", () => {
   assert.deepEqual(downsample([1, 2, 3], 5), [1, 2, 3]);
   const sampled = downsample(Array.from({ length: 1001 }, (_, i) => i), 11);
