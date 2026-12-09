@@ -83,18 +83,17 @@ class SystemConfigAndScheduleTest @Autowired constructor(
 
     // ── schedules ──────────────────────────────────────────────────────
 
-    // seed 14종에서 V19 로 1행, V22 news, V23 kal_bonus, V24·V26 정리, V30 추가, V33 정리, V42 hotdeal_zod·V45 hotdeal_ppomppu·V48 morning_briefing 추가, V49 로 기술 트렌드 6종·브리핑 제거, V50 으로 자가진단 3종 추가 → 9행
+    // seed 14종에서 V19 로 1행, V22 news, V23 kal_bonus, V24·V26 정리, V30 추가, V33 정리, V42 hotdeal_zod·V45 hotdeal_ppomppu·V48 morning_briefing 추가, V49 로 기술 트렌드 6종·브리핑 제거, V50 으로 자가진단 3종 추가, V51 로 뉴스 제거 → 8행
     @Test
-    fun `전체 스케줄 조회 — V50 이후 9행(자가진단 3종 포함), 미등록 잡은 paused=null`() {
+    fun `전체 스케줄 조회 — V51 이후 8행(자가진단 2종 포함), 미등록 잡은 paused=null`() {
         mockMvc.get("/api/schedules").andExpect {
-            jsonPath("$.data.length()") { value(9) }
+            jsonPath("$.data.length()") { value(8) }
             jsonPath("$.data[0].job_id") { exists() }
             jsonPath("$.data[0].schedule_type") { exists() }
             jsonPath("$.data[0].next_run_time") { doesNotExist() } // null
             jsonPath("$.data[0].paused") { doesNotExist() } // null (미등록)
             jsonPath("$.data[?(@.job_id=='crawl_health' && @.crawler=='system')]") { exists() }
             jsonPath("$.data[?(@.job_id=='quiet_failure' && @.crawler=='system')]") { exists() }
-            jsonPath("$.data[?(@.job_id=='news_retry_failed' && @.crawler=='news')]") { exists() }
         }
     }
 

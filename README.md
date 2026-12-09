@@ -1,10 +1,9 @@
 # ScoopHub
 
-뉴스·주식·날씨를 수집하고, 대시보드와 Discord(또는 Telegram) 알림으로 제공하는 개인용 정보 허브입니다. 관심도 기반 핫딜 추천, 가벼운 웹 게임, 생활 계산기도 함께 제공합니다.
+주식·날씨·핫딜을 수집하고, 대시보드와 Discord(또는 Telegram) 알림으로 제공하는 개인용 정보 허브입니다. 관심도 기반 핫딜 추천, 가벼운 웹 게임, 생활 계산기도 함께 제공합니다.
 
 ## 주요 기능
 
-- **뉴스**: Alpaca 실시간 증시 뉴스 수집, 한국어 요약, 중요도 분류와 알림
 - **주식**: 관심 종목, 기간별 리포트, 분석과 시그널
 - **날씨**: 현재 날씨, 예보와 대기질
 - **핫딜**: 뽐뿌 핫딜 수집, 관심 키워드 기반 추천 피드와 피드백 학습, Discord/Telegram 선택 알림 (관리자 전용)
@@ -25,7 +24,6 @@
 ```text
 scoophub/
 ├── backend/             # API, 수집기, 스케줄러, 알림
-│   ├── NEWS.md          # 실시간 뉴스 운영 안내
 │   └── src/main/resources/db/migration/
 ├── frontend/            # 웹 대시보드
 ├── CONTEXT.md           # 도메인 용어집
@@ -92,7 +90,7 @@ npm run build
 
 ```bash
 scripts/e2e/run-all.sh              # 서버 기동 → 전체 실행 → 요약 → 서버 종료
-scripts/e2e/run-all.sh stock news   # 일부 도메인만
+scripts/e2e/run-all.sh stock weather   # 일부 도메인만
 
 # 서버를 띄워 두고 스크립트 하나씩 반복할 때
 scripts/e2e/server.sh start         # SKIP_BUILD=1 이면 bootJar 재빌드 생략
@@ -103,11 +101,6 @@ scripts/e2e/server.sh stop          # 컨테이너와 데이터 삭제
 - 설정: `scripts/e2e/application-e2e.yml` (외부 API 주소를 스텁으로 돌림), 기본 스텁: `scripts/e2e/stub/mappings/`
 - 공통 함수: `scripts/e2e/lib.sh` (`step`, `expect`, `login`, `stub_json`, `sql` 등)
 - 로그: `scripts/e2e/.run/app.log`(서버), `scripts/e2e/.run/<이름>.log`(run-all)
-
-## 실시간 뉴스 운영
-
-Alpaca WebSocket → `news_article` → 5초 DB 워커 → 한국어 요약 → 알림 채널(Discord/Telegram) 순으로 처리합니다.
-로컬 연결은 기본 비활성입니다. 운영 환경 변수와 지표 쿼리는 [뉴스 운영 안내](backend/NEWS.md)를 참고하세요.
 
 ## 배포
 

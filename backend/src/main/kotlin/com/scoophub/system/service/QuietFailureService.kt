@@ -45,17 +45,6 @@ class QuietFailureService(
                 "임계 $HOTDEAL_NOTIFY_THRESHOLD. 관심도 프로필이 비어 있으면 점수가 오르지 않는다"
         }
 
-        val news = repository.newsStatusCounts(since)
-        val skipped = news["skipped"] ?: 0L
-        val pushed = news["pushed"] ?: 0L
-        val failed = news["failed"] ?: 0L
-        if (skipped >= NEWS_MIN_SKIPPED && pushed == 0L) {
-            findings += "📰 <b>뉴스 발송 0건</b> — 24시간 ${skipped}건이 중요도 임계 미달로 skipped. 임계·대상 심볼 점검"
-        }
-        if (failed >= NEWS_FAILED_ALERT) {
-            findings += "📰 뉴스 failed ${failed}건(24h) — 10분 재처리 잡이 되살리지만 원인(LLM 오류) 확인"
-        }
-
         val notifyFailed = repository.countNotifyFailures(since)
         if (notifyFailed > 0) {
             findings += "📮 <b>알림 발송 실패 ${notifyFailed}건</b>(24h) — notify_log.error 확인"
@@ -100,8 +89,6 @@ class QuietFailureService(
         val ROUTE_SILENCE: Duration = Duration.ofDays(7)
         const val HOTDEAL_MIN_ITEMS = 5L
         const val HOTDEAL_NOTIFY_THRESHOLD = 5.0 // HotdealNotifySettings 기본값과 같다
-        const val NEWS_MIN_SKIPPED = 50L
-        const val NEWS_FAILED_ALERT = 20L
         private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }

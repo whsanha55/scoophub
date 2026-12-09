@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Newspaper,
   TrendingUp,
   Tag,
   Cloud,
@@ -31,7 +30,6 @@ import { useAuth } from "@/shared/hooks/use-auth";
 
 // 2026-11-30 기술 트렌드(hacker-news·github·arxiv·devto·youtube·뉴스레터) 그룹 제거.
 const navItems = [
-  { title: "뉴스", href: "/news", icon: Newspaper },
   { title: "주식", href: "/stock", icon: TrendingUp },
   { title: "핫딜", href: "/hotdeal", icon: Tag },
   { title: "날씨", href: "/weather", icon: Cloud },
@@ -53,7 +51,7 @@ function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-border px-4 py-3">
-        <Link href="/news" className="flex items-center gap-2 cursor-pointer">
+        <Link href="/stock" className="flex items-center gap-2 cursor-pointer">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm">
             S
           </div>
