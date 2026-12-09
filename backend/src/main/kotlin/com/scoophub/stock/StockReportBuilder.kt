@@ -8,6 +8,7 @@ import com.scoophub.stock.entity.StockAnalysisResultEntity
 import com.scoophub.stock.repository.StockAnalysisResultRepository
 import com.scoophub.stock.repository.StockWatchlistRepository
 import com.scoophub.stock.service.StockSigmaService
+import com.scoophub.stock.service.StockSignalHitRateService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.time.Clock
@@ -30,6 +31,7 @@ class StockReportBuilder(
     private val watchlistRepository: StockWatchlistRepository,
     private val sigmaService: StockSigmaService,
     private val notifyRouter: NotifyRouter,
+    private val hitRateService: StockSignalHitRateService,
     private val clock: Clock,
 ) {
     /** 리포트 빌드 + 발신. 보낼 신규·지속 종목이 없으면 null 반환(발신 스킵) */
@@ -80,8 +82,18 @@ class StockReportBuilder(
         marketLine()?.let { lines += it }
 
         val (golden, dead) = changed.partition { it.trend == TrendStateEnum.GOLDEN.name }
-        section(lines, "🟢 골든크로스 (50일선 ↑ 200일선)", golden.map { format.cross(it) })
-        section(lines, "🔴 데드크로스 (50일선 ↓ 200일선)", dead.map { format.cross(it) })
+        // 신호 적중률(#7) — 교차 신호가 있을 때만 1년 창을 집계해 제목에 붙인다. 약한 신호(hit20 < 45%)는 ⚠️ 로 약화.
+        val hitRate = if (changed.isEmpty()) null else runCatching { hitRateService.compute() }.getOrNull()
+        section(
+            lines,
+            "🟢 골든크로스 (50일선 ↑ 200일선)" + hitRate?.annotation(TrendStateEnum.GOLDEN).orEmpty(),
+            golden.map { format.cross(it) },
+        )
+        section(
+            lines,
+            "🔴 데드크로스 (50일선 ↓ 200일선)" + hitRate?.annotation(TrendStateEnum.DEAD).orEmpty(),
+            dead.map { format.cross(it) },
+        )
         val (upper, lower) = splitByDirection(fresh, sigmaByTicker)
         section(lines, "⬆️ +1σ 상단 돌파 · 신규", upper.map { "🆕 ${format.sigma(it)}" })
         section(lines, "⬇️ −1σ 하단 이탈 · 신규", lower.map { "🆕 ${format.sigma(it)}" })
@@ -134,6 +146,21 @@ class StockReportBuilder(
         lines += ""
         lines += title
         lines += rows
+    }
+
+    /** 제목에 붙일 적중률(#7) — " · 20일 적중 57% (1년 n=412)", 약한 신호는 " · ⚠️ 약한 신호 — 20일 적중 41% (1년 n=…)" */
+    private fun StockSignalHitRateService.HitRate.annotation(trend: TrendStateEnum): String {
+        val s = stat(trend) ?: return ""
+        val h = s.hit20 ?: return ""
+        if (s.n20 == 0) {
+            return ""
+        }
+        val pct = "%.0f".format(h)
+        return if (s.weak) {
+            " · ⚠️ 약한 신호 — 20일 적중 $pct% (1년 n=${s.n20})"
+        } else {
+            " · 20일 적중 $pct% (1년 n=${s.n20})"
+        }
     }
 
     private fun dispatch(text: String, payloadKey: String) {

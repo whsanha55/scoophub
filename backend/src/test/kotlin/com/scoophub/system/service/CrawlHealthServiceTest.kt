@@ -34,14 +34,10 @@ class CrawlHealthServiceTest {
         CrawlHealthService(scheduleRepository, crawlLogRepository, crawlers, scheduleService, notifyRouter, clock)
     private val message = slot<NotifyMessage>()
 
-    private fun crawler(
-        name: String,
-        detail: String,
-    ): Crawler =
-        mockk {
-            every { this@mockk.name } returns name
-            every { this@mockk.detail } returns detail
-        }
+    private fun crawler(name: String, detail: String): Crawler = mockk {
+        every { this@mockk.name } returns name
+        every { this@mockk.detail } returns detail
+    }
 
     private fun row(
         crawler: String,
@@ -60,12 +56,7 @@ class CrawlHealthServiceTest {
         updatedAt = now,
     )
 
-    private fun log(
-        crawler: String,
-        detail: String,
-        status: CrawlStatusEnum,
-        minutesAgo: Long,
-    ) = CrawlLogEntity(
+    private fun log(crawler: String, detail: String, status: CrawlStatusEnum, minutesAgo: Long) = CrawlLogEntity(
         crawler = crawler,
         crawlerDetail = detail,
         status = status,
@@ -76,11 +67,7 @@ class CrawlHealthServiceTest {
         finishedAt = now,
     )
 
-    private fun givenLogs(
-        crawler: String,
-        detail: String,
-        logs: List<CrawlLogEntity>,
-    ) {
+    private fun givenLogs(crawler: String, detail: String, logs: List<CrawlLogEntity>) {
         every {
             crawlLogRepository.findByCrawlerAndCrawlerDetailOrderByStartedAtDesc(crawler, detail, any())
         } returns logs
@@ -114,7 +101,18 @@ class CrawlHealthServiceTest {
     fun `크롤러가 아닌 cron 잡은 (crawler, job_id) 그대로 찍고 26시간 안 로그면 조용하다`() {
         every { scheduleRepository.findAll() } returns
             listOf(row("stock", "stock_daily_sigma", type = "cron"))
-        givenLogs("stock", "stock_daily_sigma", listOf(log("stock", "stock_daily_sigma", CrawlStatusEnum.SUCCESS, 25 * 60)))
+        givenLogs(
+            "stock",
+            "stock_daily_sigma",
+            listOf(
+                log(
+                    "stock",
+                    "stock_daily_sigma",
+                    CrawlStatusEnum.SUCCESS,
+                    25 * 60,
+                ),
+            ),
+        )
 
         val report = service.check()
 
@@ -174,12 +172,15 @@ class CrawlHealthServiceTest {
 
     @Test
     fun `비활성 잡은 건너뛴다`() {
-        every { scheduleRepository.findAll() } returns listOf(row("hotdeal_zod", "hotdeal_zod_crawler", enabled = false))
+        every { scheduleRepository.findAll() } returns
+            listOf(row("hotdeal_zod", "hotdeal_zod_crawler", enabled = false))
 
         val report = service.check()
 
         assertThat(report.alerted).isFalse
-        verify(exactly = 0) { crawlLogRepository.findByCrawlerAndCrawlerDetailOrderByStartedAtDesc(any(), any(), any()) }
+        verify(exactly = 0) {
+            crawlLogRepository.findByCrawlerAndCrawlerDetailOrderByStartedAtDesc(any(), any(), any())
+        }
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.scoophub.stock.entity.StockWatchlistEntity
 import com.scoophub.stock.repository.StockAnalysisResultRepository
 import com.scoophub.stock.repository.StockWatchlistRepository
 import com.scoophub.stock.service.StockSigmaService
+import com.scoophub.stock.service.StockSignalHitRateService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -26,9 +27,10 @@ class StockReportBuilderTest {
     private val watchlistRepository = mockk<StockWatchlistRepository>()
     private val sigmaService = mockk<StockSigmaService>()
     private val notifyRouter = mockk<NotifyRouter>(relaxUnitFun = true)
+    private val hitRateService = mockk<StockSignalHitRateService>(relaxed = true)
     private val clock = Clock.fixed(Instant.parse("2024-01-05T10:15:00Z"), ZoneOffset.UTC)
     private val builder =
-        StockReportBuilder(analysisRepository, watchlistRepository, sigmaService, notifyRouter, clock)
+        StockReportBuilder(analysisRepository, watchlistRepository, sigmaService, notifyRouter, hitRateService, clock)
     private val jsonMapper = JsonMapper.builder().build()
 
     /** 2024-01-04 는 목요일 */
@@ -152,6 +154,56 @@ class StockReportBuilderTest {
                 "<a href=\"https://scoophub.gonamu.com/stock/DOWNX\">DOWNX</a> · AI 인프라  $100.00  -2.4%  50일 $98.50 · 200일 $97.25",
         )
     }
+
+    @Test
+    fun `교차 신호가 있으면 1년 적중률을 제목에 붙이고 약한 신호는 경고한다 — 신호 데이터가 없으면 붙이지 않는다`() {
+        // given — 신호 적중률: 골든 57%(정상)·데드 41%(weak)
+        stub(listOf(row("UPX"), row("DOWNX", trend = TrendStateEnum.DEAD, changeRate = -2.35)))
+        every { hitRateService.compute() } returns emptyHitRate()
+
+        // 신호 없음 → 제목 그대로
+        assertThat(builder.run()).contains("🟢 골든크로스 (50일선 ↑ 200일선)\n")
+
+        stub(listOf(row("UPX"), row("DOWNX", trend = TrendStateEnum.DEAD, changeRate = -2.35)))
+        every { hitRateService.compute() } returns StockSignalHitRateService.HitRate(
+            windowDays = 365,
+            tickers = 123,
+            golden = StockSignalHitRateService.SignalStat(
+                n = 450,
+                n20 = 412,
+                hit5 = 55.0,
+                hit10 = 56.1,
+                hit20 = 57.3,
+                avg20 = 2.1,
+                weak = false,
+            ),
+            dead = StockSignalHitRateService.SignalStat(
+                n = 95,
+                n20 = 88,
+                hit5 = 39.0,
+                hit10 = 40.2,
+                hit20 = 41.0,
+                avg20 = -1.4,
+                weak = true,
+            ),
+        )
+
+        // when
+        val result = requireNotNull(builder.run())
+
+        // then
+        assertThat(result).contains(
+            "🟢 골든크로스 (50일선 ↑ 200일선) · 20일 적중 57% (1년 n=412)\n",
+            "🔴 데드크로스 (50일선 ↓ 200일선) · ⚠️ 약한 신호 — 20일 적중 41% (1년 n=88)\n",
+        )
+    }
+
+    private fun emptyHitRate() = StockSignalHitRateService.HitRate(
+        windowDays = 365,
+        tickers = 0,
+        golden = StockSignalHitRateService.SignalStat(0, 0, null, null, null, null, false),
+        dead = StockSignalHitRateService.SignalStat(0, 0, null, null, null, null, false),
+    )
 
     @Test
     fun `오늘 처음 밴드를 벗어난 종목은 신규, 전 거래일에도 같은 방향이면 지속 메시지로 나눈다`() {
