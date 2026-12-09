@@ -10,12 +10,17 @@
 #   즉시 롤백(수동): docker tag scoophub-app:rollback scoophub-app:latest && docker compose up -d
 #   버전 선택 롤백  : docker images scoophub-app  →  docker tag scoophub-app:<sha> scoophub-app:latest && docker compose up -d
 set -uo pipefail
-cd "$(dirname "$0")"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)" # 모듈 디렉터리 기준 상대 경로가 깨지지 않게 먼저 저장
+cd "$ROOT/backend"
 
 IMAGE="scoophub-app" # compose 프로젝트 scoophub + 서비스 app → 이미지명
 KEEP=5
 SHA="$(git rev-parse --short HEAD)"
-SMOKE="$(cd "$(dirname "$0")/.." && pwd)/scripts/deploy/smoke.sh"
+SMOKE="$ROOT/scripts/deploy/smoke.sh"
+if [[ "${DEPLOY_DRY_RUN:-0}" == 1 ]]; then
+  echo "dry-run: sha=$SHA image=$IMAGE smoke=$SMOKE (exists: $([[ -x "$SMOKE" ]] && echo yes || echo NO))"
+  exit 0
+fi
 
 rollback() { # rollback <사유>
   echo "==> FAIL: $1"
