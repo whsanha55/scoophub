@@ -6,10 +6,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   async redirects() {
     return [
-      // Dashboard 제거 — 루트는 News로.
-      { source: "/", destination: "/news", permanent: false },
-      // 제거된 보너스 좌석 페이지의 기존 북마크도 뉴스로 이동.
-      { source: "/kal-bonus", destination: "/news", permanent: true },
+      // Dashboard 제거 — 루트는 주식으로(뉴스 페이지는 2026-12-09 제거, 헤르메스가 뉴스를 직접 보낸다).
+      { source: "/", destination: "/stock", permanent: false },
+      // 제거된 보너스 좌석 페이지의 기존 북마크도 주식으로 이동.
+      { source: "/kal-bonus", destination: "/stock", permanent: true },
     ];
   },
   async rewrites() {
