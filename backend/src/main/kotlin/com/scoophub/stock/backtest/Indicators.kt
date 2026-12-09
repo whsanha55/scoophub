@@ -2,6 +2,7 @@ package com.scoophub.stock.backtest
 
 import com.scoophub.stock.vo.Candle
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.max
 
 /** 백테스트용 시계열 지표 — 입력과 같은 길이, 워밍업 구간은 NaN. StockTechnical 은 마지막 봉의 스칼라만 줘서 별도 구현. */
@@ -121,6 +122,32 @@ object Indicators {
             }
         }
         for (i in lookback until candles.size) out[i] = if (obv[i] > obv[i - lookback]) 1.0 else 0.0
+        return out
+    }
+
+    /** EMA 시계열 — 0 번 봉을 종자로 하고 n봉 미만 워밍업은 NaN */
+    fun ema(x: DoubleArray, n: Int): DoubleArray {
+        val out = DoubleArray(x.size) { Double.NaN }
+        if (x.isEmpty()) return out
+        val alpha = 2.0 / (n + 1)
+        var e = x[0]
+        for (i in x.indices) {
+            e = if (i == 0) x[0] else alpha * x[i] + (1 - alpha) * e
+            if (i >= n - 1) out[i] = e
+        }
+        return out
+    }
+
+    /** n봉 로그수익률 표준편차를 연율화(√252) 한 실현변동성 — 워밍업 NaN. 변동성 조준 오버레이용 */
+    fun realizedVol(x: DoubleArray, n: Int): DoubleArray {
+        val out = DoubleArray(x.size) { Double.NaN }
+        if (x.size <= n) return out
+        val r = DoubleArray(x.size) { i -> if (i == 0) 0.0 else ln(x[i] / x[i - 1]) }
+        for (i in n until x.size) {
+            val mean = (i - n + 1..i).sumOf { r[it] } / n
+            out[i] =
+                kotlin.math.sqrt((i - n + 1..i).sumOf { (r[it] - mean) * (r[it] - mean) } / n) * kotlin.math.sqrt(252.0)
+        }
         return out
     }
 

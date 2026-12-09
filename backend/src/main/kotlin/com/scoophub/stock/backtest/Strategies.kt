@@ -14,14 +14,21 @@ object Strategies {
             BollingerLowerStrategy(),
             VolBandBreakoutStrategy(),
             MomentumRankStrategy(),
+            EmaCrossStrategy(),
+            HighProximityStrategy(),
         )
 
     fun get(id: String): Strategy =
         all.firstOrNull { it.id == id } ?: throw IllegalArgumentException("unknown strategy: $id")
 
     /** 격자의 데카르트 곱 — 비어 있으면 기본값 1 조합. 조합 수 상한 초과 시 예외(실수 방지) */
-    fun combos(strategy: Strategy, override: Map<String, List<Double>> = emptyMap()): List<Map<String, Double>> {
-        val grid = strategy.grid + override
+    fun combos(
+        strategy: Strategy,
+        override: Map<String, List<Double>> = emptyMap(),
+        replaceGrid: Boolean = false,
+    ): List<Map<String, Double>> {
+        // replaceGrid=true 이면 override 가 격자 전체를 대신한다(탐색이 기본 격자의 축을 빼고 싶을 때)
+        val grid = if (replaceGrid) override else strategy.grid + override
         if (grid.isEmpty()) return listOf(strategy.defaults)
         var combos = listOf(emptyMap<String, Double>())
         for ((key, values) in grid) {

@@ -120,7 +120,8 @@ export function BacktestRunForm({ strategies, running, error, onRun }: BacktestR
         {(mode === "full" || custom) && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {Object.entries(activeParams).map(([k, v]) => {
-              const isFlag = FILTER_KEYS.includes(k) && k !== "adx_min";
+              // 0/1 토글형 옵션은 체크박스, 숫자 파라미터는 입력란
+              const isFlag = FILTER_KEYS.includes(k) && k !== "adx_min" && k !== "breadth_min";
               return isFlag ? (
                 <Label key={k} className="flex items-center gap-2 text-sm font-normal">
                   <Checkbox
