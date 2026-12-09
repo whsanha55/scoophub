@@ -52,7 +52,7 @@ const faqs = [
 
 export default function DepositReturnGuidePage() {
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">보증금 돌려받기 가이드</h1>
         <p className="text-muted-foreground">보증금 미반환 시 단계별 대응 방법</p>

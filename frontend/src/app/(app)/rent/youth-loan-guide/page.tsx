@@ -41,7 +41,7 @@ const checklist = [
 
 export default function YouthLoanGuidePage() {
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">청년 전세대출 가이드</h1>
         <p className="text-muted-foreground">청년 전세대출 상품 비교 및 자격 판정</p>

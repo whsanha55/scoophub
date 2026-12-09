@@ -26,7 +26,7 @@ export default function GuaranteeInsurancePage() {
   const minFee = results ? Math.min(...results.map((r) => r.totalFee)) : null;
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">전세보증보험 비용 계산기</h1>
         <p className="text-muted-foreground">HUG/SGI/HF 3사 보증보험료 동시 비교</p>

@@ -46,7 +46,7 @@ export default function SeverancePayPage() {
   }, [startDate, endDate, monthlySalary, monthlyFixedAllowance, yearlyBonus, yearlyAnnualLeaveAllowance, monthlyOvertimePay]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">퇴직금 계산기</h1>
         <p className="text-muted-foreground">

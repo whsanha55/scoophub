@@ -38,7 +38,7 @@ export default function VATPage() {
   }, [type, sales, purchases, industry]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">부가가치세 계산기</h1>
         <p className="text-muted-foreground">일반과세자·간이과세자 부가세를 계산합니다</p>

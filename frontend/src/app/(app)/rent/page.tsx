@@ -105,7 +105,7 @@ export default function RentHomePage() {
   }, [input, simData]);
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">전세 vs 월세 비교 계산기</h1>
         <p className="text-muted-foreground">대출이자, 보증보험, 세액공제까지 반영한 2년 총비용 비교</p>

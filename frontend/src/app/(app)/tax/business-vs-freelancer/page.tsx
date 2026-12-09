@@ -140,7 +140,7 @@ export default function BusinessVsFreelancerPage() {
   ];
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 md:py-8">
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold mb-2">사업자 vs 프리랜서 비교</h1>
         <p className="text-muted-foreground">동일 수입 기준 프리랜서와 사업자의 세금을 비교합니다</p>
