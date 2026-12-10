@@ -8,6 +8,9 @@ import {
   fmtGenerated,
   fmtPct,
   fmtProb,
+  fmtSkill,
+  hitOf,
+  isBaseName,
   matchRow,
   orderedCells,
   prevBucket,
@@ -18,6 +21,7 @@ import {
   shortTone,
   streakBucket,
   streakLabel,
+  summarizeFc,
   vixBucket,
   vixChgBucket,
   weekBucket,
@@ -147,4 +151,31 @@ test("단기 등급 — 50% 근처에 몰린 지평에는 중장기 기준 대�
   assert.equal(shortTone(0.44), "bad");
   assert.equal(shortTone(null), "neutral");
   assert.equal(shortTone(NaN), "neutral");
+});
+
+test("적중 검증 — 예측 해석·요약: 50% 이상은 상승 예측, 통과 여부는 robust 플래그", () => {
+  assert.equal(fmtSkill(0.0023), "+0.2%");
+  assert.equal(fmtSkill(-0.0151), "-1.5%");
+  assert.equal(fmtSkill(0), "0.0%");
+  assert.equal(fmtSkill(null), "-");
+  assert.equal(hitOf(0.56, 1), "hit");
+  assert.equal(hitOf(0.56, 0), "miss");
+  assert.equal(hitOf(0.48, 0), "hit"); // 50% 미만 = 하락쪽 예측
+  assert.equal(hitOf(0.48, 1), "miss");
+  assert.equal(hitOf(0.5, 1), "hit"); // 50% 는 상승쪽으로 해석
+  assert.equal(hitOf(0.56, null), null); // 결과 미확정
+  assert.equal(hitOf(null, 1), null);
+  assert.equal(isBaseName("기저율 (과거 평균만)"), true);
+  assert.equal(isBaseName("기저율 · 최근 3년 창"), true);
+  assert.equal(isBaseName("추세 · 20일선 위/아래"), false);
+
+  const mk = (name, skill, acc, robust = false) => ({ name, n: 4000, skill, skill_lo: null, skill_hi: null, acc, acc_base: 0.55, hi_n: 0, hi_hit: null, lo_n: 0, lo_hit: null, ret_call: null, ret_all: 0.004, skill_h1: null, skill_h2: null, skill_recent: null, robust });
+  const rows = [mk("기저율 (과거 평균만)", 0, 0.55), mk("기저율 · 최근 3년 창", 0.004, 0.551), mk("추세 · 20일선", 0.001, 0.549), mk("반전 · RSI", 0.003, 0.556, true), mk("모형 · 로지스틱", -0.002, 0.548)];
+  const s = summarizeFc(rows);
+  assert.equal(s.total, 3); // 기저율(누적·최근 3년 창) 두 종류는 이론 수에서 빠진다
+  assert.equal(s.robust, 1);
+  assert.equal(s.best.name, "반전 · RSI");
+  assert.equal(s.accWins, 1);
+  assert.equal(s.base.name, "기저율 (과거 평균만)"); // '최근 3년 창' 변형이 아니라 기준 기저율
+  assert.deepEqual(summarizeFc(undefined), { total: 0, robust: 0, best: null, accWins: 0, base: null });
 });
