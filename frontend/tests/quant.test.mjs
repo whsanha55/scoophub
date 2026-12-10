@@ -5,7 +5,9 @@ import {
   currentCell,
   currentRecover,
   dowLabel,
+  eventTone,
   fmtGenerated,
+  fmtPrice,
   fmtPct,
   fmtProb,
   fmtSkill,
@@ -22,6 +24,7 @@ import {
   streakBucket,
   streakLabel,
   summarizeFc,
+  verdictOf,
   vixBucket,
   vixChgBucket,
   weekBucket,
@@ -178,4 +181,23 @@ test("적중 검증 — 예측 해석·요약: 50% 이상은 상승 예측, 통�
   assert.equal(s.accWins, 1);
   assert.equal(s.base.name, "기저율 (과거 평균만)"); // '최근 3년 창' 변형이 아니라 기준 기저율
   assert.deepEqual(summarizeFc(undefined), { total: 0, robust: 0, best: null, accWins: 0, base: null });
+});
+
+test("일일 리포트 — 저평가 판정(3개 이상·2개·그 밖), 가격 자릿수, 이벤트 칸 색(|z| ≥ 2 인 경우만)", () => {
+  assert.equal(verdictOf(4).label, "저평가 구간");
+  assert.equal(verdictOf(3).tone, "high");
+  assert.equal(verdictOf(2).label, "중립");
+  assert.equal(verdictOf(2).tone, "warn");
+  assert.equal(verdictOf(1).label, "저평가 아님");
+  assert.equal(verdictOf(0).tone, "neutral");
+  assert.equal(fmtPrice(147.81), "147.8");
+  assert.equal(fmtPrice(681.04), "681.0");
+  assert.equal(fmtPrice(2345.6), "2346");
+  assert.equal(fmtPrice(9.13), "9.13");
+  assert.equal(fmtPrice(null), "-");
+  const st = (z, pup, base) => ({ n: 100, pup, median: 0, mean: 0, base_pup: base, base_mean: 0, neff: 100, z, pup_h1: null, pup_h2: null });
+  assert.equal(eventTone(st(2.4, 0.61, 0.54)), "high"); // 골든크로스 다음날: 평소보다 유의하게 높음
+  assert.equal(eventTone(st(-2.1, 0.45, 0.6)), "bad");
+  assert.equal(eventTone(st(0.8, 0.66, 0.55)), "neutral"); // 차이는 커 보여도 유의하지 않으면 색 없음
+  assert.equal(eventTone(null), "neutral");
 });
