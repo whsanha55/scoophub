@@ -8,6 +8,8 @@ import { AllocCard, BreadthMeters, NowCard } from "@/domains/quant/components/qu
 import { ShortBaseTable, ShortGrid, ShortTable, XsecTable } from "@/domains/quant/components/quant-short";
 import { CellTable, EraTable, RecoverTable } from "@/domains/quant/components/quant-tables";
 import { ForecastSection } from "@/domains/quant/components/quant-forecast";
+import { ReportCards } from "@/domains/quant/components/quant-report";
+import { SignalsSection } from "@/domains/quant/components/quant-signals";
 import {
   currentCell,
   dowLabel,
@@ -91,7 +93,19 @@ export default function QuantPage() {
 
       {data && (
         <>
-          <section aria-label="지금 상태" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <h2 className="text-lg font-semibold">오늘 리포트 — 저평가인지 · 목표가 · 손절가 · 기대 시점</h2>
+          <p className="-mt-4 text-sm text-muted-foreground">
+            저평가 판정은 가격 기준 4조건(1년 고가 대비 낙폭 · 200일선 · RSI · 나스닥100 브레드스). 목표가는 &quot;지금과 같은 상태였던 날들의 3개월 뒤 수익률 중앙값&quot;, 손절가는 &quot;그 상태의 한 달
+            경로 최저점 중 하위 10% 지점&quot; — 손으로 넣은 숫자가 아니다. 분석 전용.
+          </p>
+          {data.report ? (
+            <ReportCards report={data.report} />
+          ) : (
+            <p className="text-sm text-muted-foreground">일일 리포트가 아직 없습니다 — 다음 날 09:20 갱신 뒤 보입니다.</p>
+          )}
+
+          <h2 className="text-lg font-semibold">지금 상태</h2>
+          <section aria-label="지금 상태" className="-mt-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {data.now.map((row) => (
               <NowCard key={row.ticker} row={row} data={data} />
             ))}
@@ -171,6 +185,12 @@ export default function QuantPage() {
 
               <XsecTable rows={short.xsec_prev} />
             </>
+          )}
+
+          {data.signals ? (
+            <SignalsSection sig={data.signals} ticker={ticker} />
+          ) : (
+            <p className="text-sm text-muted-foreground">시간축별 이벤트 백테스트 결과가 아직 없습니다.</p>
           )}
 
           {data.forecast ? (

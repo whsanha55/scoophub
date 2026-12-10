@@ -146,6 +146,92 @@ export type Forecast = {
   >;
 };
 
+/** 일일 리포트(daily_report.py) — 같은 상태였던 날들의 N일 뒤 수익률 분포 */
+export type ReportDist = { n: number; mean: number; median: number; p10: number; p25: number; p75: number; p90: number; pup: number } | null;
+
+/** 같은 상태 날들의 실제 경로에서 목표·손절에 닿은 비율 */
+export type Reach = { n: number; target_any: number; stop_any: number; target_first: number; stop_first: number } | null;
+
+export type ReportTicker = {
+  close: number;
+  as_of: string;
+  /** 저평가(가격 기준) 조건 충족 수 0~4 */
+  score: number;
+  verdict: string;
+  checks: { name: string; short?: string; value: string; ok: boolean }[];
+  /** 최근 2년 가격대의 위치(0=최저, 1=최고) */
+  range_pos: number | null;
+  range_label: string | null;
+  state_label: string;
+  short_label: string;
+  reasons: string[];
+  dist: Record<string, ReportDist>;
+  short5: ReportDist;
+  short21: ReportDist;
+  recovery: { bucket: string; p63: number; p126: number; p252: number; n: number };
+  target: null | {
+    h: number;
+    label: string;
+    pup: number;
+    median: number;
+    n: number;
+    target: number;
+    target_pct: number;
+    stop: number;
+    stop_pct: number;
+    rr: number;
+    stop_n: number;
+    reach: Record<string, Reach>;
+    timing: string;
+  };
+  timing: string;
+  reach_text: string;
+  conclusion: string;
+  signals: Record<string, SignalState | null>;
+  signals_line: string;
+};
+
+export type DailyReport = {
+  generated_at: string;
+  breadth: { n: number; sma50: number | null; sma200: number | null };
+  tickers: Record<string, ReportTicker>;
+};
+
+/** 시간축별 이벤트 백테스트(signals_tf.py) */
+export type SignalState = {
+  rsi14: number;
+  above_sma20: boolean;
+  macd_above_signal: boolean;
+  macd_above_zero: boolean;
+  last_event: string;
+  last_event_at: string | null;
+  last_event_bars_ago: number | null;
+};
+
+export type EvStat = null | {
+  n: number;
+  pup: number;
+  median: number;
+  mean: number;
+  base_pup: number;
+  base_mean: number;
+  neff: number;
+  z: number;
+  pup_h1: number | null;
+  pup_h2: number | null;
+};
+
+export type TfBlock = {
+  label: string;
+  bars: number;
+  range: string;
+  events: { name: string; h: Record<string, EvStat> }[];
+  state: SignalState;
+  state_now?: SignalState | null;
+};
+
+export type SignalsTf = { generated_at: string; tickers: Record<string, { tf: Record<string, TfBlock> }> };
+
 export type Dashboard = {
   as_of: string;
   generated_at: string;
@@ -177,4 +263,6 @@ export type Dashboard = {
   short?: Short;
   /** 예측 기록·적중 검증(QQQ·SOXX) — forecast_eval.py */
   forecast?: Forecast | null;
+  report?: DailyReport | null;
+  signals?: SignalsTf | null;
 };

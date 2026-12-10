@@ -1,5 +1,5 @@
 // 대시보드 순수 로직 — 서식·상태 칸 찾기·분포 막대 좌표 (node test 가 그대로 가져다 쓴다: @/ 별칭·enum 금지)
-import type { Cell, Dist, FcRow, NowRow, RecoverRow, Regime } from "../types";
+import type { Cell, Dist, EvStat, FcRow, NowRow, RecoverRow, Regime } from "../types";
 
 export type Tone = "high" | "neutral" | "warn" | "bad";
 
@@ -179,4 +179,24 @@ export function summarizeFc(rows: FcRow[] | undefined): { total: number; robust:
   const best = non.length ? [...non].sort((a, b) => b.skill - a.skill)[0] : null;
   const base = (rows ?? []).find((r) => r.name.startsWith(BASE_PREFIX) && !r.name.includes("창")) ?? null;
   return { total: non.length, robust: non.filter((r) => r.robust).length, best, accWins: non.filter((r) => base && r.acc > base.acc).length, base };
+}
+
+// ── 일일 리포트 ────────────────────────────────────────────────────────────
+/** 저평가(가격 기준) 조건 충족 수 → 판정 문구·색. 기준은 daily_report.py 와 같다(3개 이상 저평가, 2개 중립) */
+export function verdictOf(score: number): { label: string; tone: Tone; cls: string } {
+  if (score >= 3) return { label: "저평가 구간", tone: "high", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" };
+  if (score === 2) return { label: "중립", tone: "warn", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+  return { label: "저평가 아님", tone: "neutral", cls: "bg-muted text-foreground" };
+}
+
+/** 가격(목표가·손절가) — 자릿수는 가격 크기에 맞춘다 */
+export function fmtPrice(v: number | null | undefined): string {
+  if (v == null || Number.isNaN(v)) return "-";
+  return v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2);
+}
+
+/** 이벤트 백테스트 칸의 색 — 평소와 '유의하게' 다를 때만 색을 칠한다(|z| ≥ 2). 나머지는 보통 글자색 */
+export function eventTone(s: EvStat): Tone {
+  if (!s || Math.abs(s.z) < 2) return "neutral";
+  return s.pup > s.base_pup ? "high" : "bad";
 }
