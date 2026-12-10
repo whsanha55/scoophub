@@ -189,12 +189,113 @@ export type ReportTicker = {
   conclusion: string;
   signals: Record<string, SignalState | null>;
   signals_line: string;
+  options?: Record<string, unknown> | null;
+  options_line?: string;
+  sizing?: unknown;
 };
 
 export type DailyReport = {
   generated_at: string;
   breadth: { n: number; sma50: number | null; sma200: number | null };
   tickers: Record<string, ReportTicker>;
+};
+
+/** 옵션 데이터(options_data.py) — 지수 예측력 검증 행 */
+export type OptRow = {
+  ticker: string;
+  h: number;
+  name: string;
+  sel_skill: number | null;
+  skill: number | null;
+  lo95: number | null;
+  hi95: number | null;
+  acc: number;
+  acc_base: number;
+  up_n: number;
+  up_hit: number | null;
+  up_lift: number | null;
+  dn_n: number;
+  dn_hit: number | null;
+  ret_call: number | null;
+  ret_all: number;
+  pup: number;
+  pass: boolean;
+};
+
+export type OptChain = {
+  ticker: string;
+  spot: number;
+  iv30: number;
+  iv_dte: number[];
+  skew: number;
+  skew_dte: number;
+  pcr_vol: number | null;
+  pcr_oi: number | null;
+  put5_ann: number | null;
+  put5_strike: number;
+  put5_dte: number;
+  real20: number;
+  date: string;
+};
+
+export type OptionsReport = {
+  generated_at: string;
+  rows: OptRow[];
+  states: Record<
+    string,
+    {
+      VIX: number;
+      VIX3M: number;
+      VIX9D: number;
+      VVIX: number;
+      SKEW: number;
+      term: number;
+      term9: number;
+      vrp: number;
+      as_of: string;
+      pct3: Record<string, number | null>;
+      chain?: OptChain | null;
+    }
+  >;
+  snapshot_rows: number;
+};
+
+type Q = { mean: number; median: number; p10: number; p90: number };
+
+export type StratMetrics = {
+  cagr: number;
+  vol: number;
+  sharpe: number;
+  mdd: number;
+  worst12: number;
+  avg_w: number;
+  start: string;
+  sharpe_diff: number;
+  sharpe_diff_lo95: number | null;
+  sharpe_diff_hi95: number | null;
+};
+
+export type SizingBacktest = {
+  generated_at: string;
+  tickers: Record<
+    string,
+    {
+      sizing: Record<string, StratMetrics>;
+      dca: Record<string, { mean: number; median: number; p10: number; lump_mean: number; lump_median: number; lump_p10: number; p_beat_lump: number; n: number }>;
+      tranches: {
+        n: number;
+        lump: Q;
+        tranche: Q;
+        mdd_lump: Q;
+        mdd_tranche: Q;
+        ret6_lump: Q;
+        ret6_tranche: Q;
+        p_beat: number;
+        p2_rate: number;
+        p3_rate: number;
+      };
+    }
+  >;
 };
 
 /** 시간축별 이벤트 백테스트(signals_tf.py) */
@@ -265,4 +366,6 @@ export type Dashboard = {
   forecast?: Forecast | null;
   report?: DailyReport | null;
   signals?: SignalsTf | null;
+  options?: OptionsReport | null;
+  sizing?: SizingBacktest | null;
 };

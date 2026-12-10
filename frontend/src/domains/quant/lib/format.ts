@@ -200,3 +200,16 @@ export function eventTone(s: EvStat): Tone {
   if (!s || Math.abs(s.z) < 2) return "neutral";
   return s.pup > s.base_pup ? "high" : "bad";
 }
+
+// ── 옵션 시계판 ────────────────────────────────────────────────────────────
+/** VIX/VIX3M 기간 구조 — 1 초과면 단기 변동성이 장기보다 높다(공포가 앞에 몰림) */
+export function termLabel(term: number | null | undefined): string {
+  if (term == null || Number.isNaN(term)) return "-";
+  return term > 1 ? "역전" : "정상";
+}
+
+/** 내재변동성 − 실현변동성(%p). 양수면 옵션이 최근 움직임보다 비싸다 */
+export function ivMinusReal(iv: number | null | undefined, real: number | null | undefined): number | null {
+  if (iv == null || real == null || Number.isNaN(iv) || Number.isNaN(real)) return null;
+  return iv - real;
+}
