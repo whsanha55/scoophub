@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Dashboard, Dist, NowRow } from "../types";
 import {
+  SVOL_LABEL,
   TONE_BAR,
   TONE_TEXT,
   currentCell,
@@ -11,8 +12,13 @@ import {
   fmtNum,
   fmtPct,
   fmtProb,
+  matchRow,
+  prevBucket,
   pupTone,
   rangeBar,
+  shortTone,
+  streakLabel,
+  weekBucket,
 } from "../lib/format";
 
 const TONE_BG_SOFT = {
@@ -22,13 +28,9 @@ const TONE_BG_SOFT = {
   bad: "bg-destructive/10",
 };
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium whitespace-nowrap">{value}</dd>
-    </div>
-  );
+/** 막대 끝의 라벨: 가운데 정렬이 되지만 가장자리에 가우면 카드 밖으로 삐져나오지 않게 붙인다 */
+function edgeStyle(x: number): { left: string; transform: string } {
+  return { left: `${x}%`, transform: x < 12 ? "none" : x > 88 ? "translateX(-100%)" : "translateX(-50%)" };
 }
 
 /** p10 — 중앙값 — p90 막대. 0 이 가운데(세로선), 오른쪽이 양수 */
@@ -42,10 +44,10 @@ export function RangeBar({ d, label }: { d: Dist; label: string }) {
         <div className="absolute top-[9px] h-3 rounded bg-primary/40" style={{ left: `${Math.min(c.x25, c.x75)}%`, width: `${Math.abs(c.x75 - c.x25)}%` }} />
         <div className="absolute top-[6px] h-3 w-1 rounded bg-foreground" style={{ left: `calc(${c.xm}% - 2px)` }} />
         <div className="absolute top-0 h-6 w-px bg-foreground/40" style={{ left: `${c.zero}%` }} />
-        <span className="absolute top-6 -translate-x-1/2 text-[10px] tabular-nums text-muted-foreground" style={{ left: `${c.x10}%` }}>
+        <span className="absolute top-6 whitespace-nowrap text-[10px] tabular-nums text-muted-foreground" style={edgeStyle(c.x10)}>
           p10 {fmtPct(d.p10, 0)}
         </span>
-        <span className="absolute top-6 -translate-x-1/2 text-[10px] tabular-nums text-muted-foreground" style={{ left: `${c.x90}%` }}>
+        <span className="absolute top-6 whitespace-nowrap text-[10px] tabular-nums text-muted-foreground" style={edgeStyle(c.x90)}>
           p90 {fmtPct(d.p90, 0)}
         </span>
       </div>
@@ -56,54 +58,87 @@ export function RangeBar({ d, label }: { d: Dist; label: string }) {
   );
 }
 
-/** 종목 1개의 현재 상태와 "같은 상태였던 날들의 3개월 뒤 분포" */
+/** 작은 확률 칸: P(+) 크게 + 중앙값·p10 */
+function Tile({ label, d }: { label: string; d: Dist | null | undefined }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-border p-2">
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className={`text-lg font-semibold tabular-nums ${TONE_TEXT[shortTone(d?.pup)]}`}>{fmtProb(d?.pup)}</div>
+      <div className="text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+        중앙값 {fmtPct(d?.median)} · p10 {fmtPct(d?.p10, 0)}
+      </div>
+    </div>
+  );
+}
+
+function Chip({ k, v }: { k: string; v: string }) {
+  return (
+    <span className="rounded-md border border-border px-2 py-0.5 text-xs">
+      <span className="text-muted-foreground">{k} </span>
+      <span className="font-medium tabular-nums">{v}</span>
+    </span>
+  );
+}
+
+/** 종목 1개 — 단기(1일·5일·21일) 를 먼저, 중장기(200일선·3~6개월) 는 아래에 한 줄 */
 export function NowCard({ row, data }: { row: NowRow; data: Dashboard }) {
-  const tone = pupTone(row.hist63?.pup);
+  const sn = data.short?.now?.[row.ticker];
+  const prevRow = matchRow(data.short?.prev?.[row.ticker], prevBucket(sn?.r1));
+  const weekRow = matchRow(data.short?.week?.[row.ticker], weekBucket(sn?.mom5));
   const rec = currentRecover(data.recover[row.ticker], row.bucket);
   const cell = currentCell(row, data.cells[row.ticker]);
+  const primary = sn?.cell5;
+  const tone = shortTone(primary?.pup);
+  const regime = row.regime === "high" ? "높음" : row.regime === "low" ? "낮음" : row.regime === "mid" ? "보통" : "-";
+
   return (
     <Card className="min-w-0">
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-bold">{row.ticker}</span>
-          <Badge variant={row.above200 ? "default" : "secondary"}>200일선 {row.above200 ? "위" : "아래"}</Badge>
-          <Badge variant="outline">50일선 {row.above50 ? "위" : "아래"}</Badge>
+          <Badge variant={sn?.above20 ? "default" : "secondary"}>20일선 {sn?.above20 ? "위" : "아래"}</Badge>
+          <Badge variant="outline">1년 고가 대비 {fmtPct(row.dd)}</Badge>
         </div>
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
-          <Stat label="1년 고가 대비" value={fmtPct(row.dd)} />
-          <Stat label="변동성 국면" value={`${row.regime === "high" ? "높음" : row.regime === "low" ? "낮음" : row.regime === "mid" ? "보통" : "-"} (${fmtProb(row.volpct)})`} />
-          <Stat label="126일 수익률" value={fmtPct(row.mom126)} />
-          <Stat label="RSI14" value={fmtNum(row.rsi14, 0)} />
-        </dl>
+        <div className="flex flex-wrap gap-1.5">
+          <Chip k="전일" v={fmtPct(sn?.r1)} />
+          <Chip k="1주" v={fmtPct(sn?.mom5)} />
+          <Chip k="1개월" v={fmtPct(sn?.mom21)} />
+          <Chip k="연속" v={streakLabel(sn?.down_streak, sn?.up_streak)} />
+          <Chip k="RSI14" v={fmtNum(sn?.rsi14, 0)} />
+          <Chip k="변동성" v={`${SVOL_LABEL[sn?.svol ?? ""] ?? "-"} (${fmtProb(sn?.vol10pct)})`} />
+        </div>
 
-        <div className={`rounded-lg p-3 ${TONE_BG_SOFT[tone]}`}>
+        <div className={`rounded-lg p-3 ${TONE_BG_SOFT[tone]}`} aria-label="단기 상태 요약">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-muted-foreground">같은 상태였던 날 → 3개월 뒤 상승 확률</span>
-            <span className={`text-2xl font-semibold tabular-nums ${TONE_TEXT[tone]}`}>{fmtProb(row.hist63?.pup)}</span>
+            <span className="text-xs text-muted-foreground">같은 단기 상태였던 날 → 5일(1주) 뒤 상승 확률</span>
+            <span className={`text-2xl font-semibold tabular-nums ${TONE_TEXT[tone]}`}>{fmtProb(primary?.pup)}</span>
           </div>
-          <RangeBar d={row.hist63} label="3개월" />
+          {primary ? <RangeBar d={primary} label="5일(1주)" /> : <p className="text-xs text-muted-foreground">단기 상태 자료 없음</p>}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Tile label="다음 1일" d={sn?.cell1} />
+          <Tile label="21일(1개월)" d={sn?.cell21} />
         </div>
 
         <p className="text-xs text-muted-foreground">
-          6개월 뒤: P(+) <span className={`font-medium ${TONE_TEXT[pupTone(row.hist126?.pup)]}`}>{fmtProb(row.hist126?.pup)}</span> · 중앙값{" "}
-          {fmtPct(row.hist126?.median)} · p10 {fmtPct(row.hist126?.p10)} (n={row.hist126?.n.toLocaleString() ?? 0})
-          {cell?.ci_lo != null && cell.ci_hi != null && (
+          전일 {prevBucket(sn?.r1) ?? "-"}였던 날 → 다음 1일{" "}
+          <span className={`font-medium ${TONE_TEXT[shortTone(prevRow?.d1?.pup)]}`}>{fmtProb(prevRow?.d1?.pup)}</span> · 지난 1주{" "}
+          {weekBucket(sn?.mom5) ?? "-"}였던 날 → 다음 5일{" "}
+          <span className={`font-medium ${TONE_TEXT[shortTone(weekRow?.d5?.pup)]}`}>{fmtProb(weekRow?.d5?.pup)}</span>
+        </p>
+
+        <p className="border-t border-border pt-2 text-xs text-muted-foreground">
+          중장기 · 200일선 {row.above200 ? "위" : "아래"} × 변동성 {regime} → 3개월{" "}
+          <span className={`font-medium ${TONE_TEXT[pupTone(row.hist63?.pup)]}`}>{fmtProb(row.hist63?.pup)}</span> · 6개월{" "}
+          <span className={`font-medium ${TONE_TEXT[pupTone(row.hist126?.pup)]}`}>{fmtProb(row.hist126?.pup)}</span> (n={row.hist63?.n.toLocaleString() ?? 0})
+          {cell?.ci_lo != null && cell.ci_hi != null && <> · 3개월 평균 95% [{fmtPct(cell.ci_lo)}, {fmtPct(cell.ci_hi)}]</>}
+          {rec && (
             <>
               {" "}
-              · 3개월 평균 95% [{fmtPct(cell.ci_lo)}, {fmtPct(cell.ci_hi)}]
+              · 낙폭 {row.bucket ?? "-"} → 6개월 내 본전{" "}
+              <span className={`font-medium ${TONE_TEXT[pupTone(rec.p126)]}`}>{fmtProb(rec.p126)}</span>
             </>
-          )}
-        </p>
-        <p className="text-xs">
-          낙폭 구간 <span className="font-medium">{row.bucket ?? "-"}</span> → 전고점 회복 확률{" "}
-          {rec ? (
-            <>
-              <span className={`font-medium ${TONE_TEXT[pupTone(rec.p63)]}`}>3개월 {fmtProb(rec.p63)}</span> ·{" "}
-              <span className={`font-medium ${TONE_TEXT[pupTone(rec.p126)]}`}>6개월 {fmtProb(rec.p126)}</span> ·{" "}
-              <span className={`font-medium ${TONE_TEXT[pupTone(rec.p252)]}`}>1년 {fmtProb(rec.p252)}</span>
-            </>
-          ) : (
-            "-"
           )}
         </p>
       </CardContent>
@@ -189,4 +224,3 @@ export function AllocCard({ alloc }: { alloc: Alloc }) {
     </Card>
   );
 }
-

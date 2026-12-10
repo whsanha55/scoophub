@@ -58,6 +58,51 @@ export type EraRow = { era: string; above: Dist; below: Dist };
 
 export type Metrics = { cagr: number; mdd: number; sharpe: number; worst12: number; avg_invest: number | null };
 
+/** 단기 조건부 표의 한 행 — d1/d5/d21 = N거래일 뒤 분포 */
+export type ShortBucketRow = { bucket: string; d1?: Dist; d5?: Dist; d21?: Dist };
+
+export type ShortCell = { above20: boolean; svol: string; d5: Dist; d21: Dist };
+
+export type ShortNow = {
+  r1: number | null;
+  mom5: number | null;
+  mom21: number | null;
+  down_streak: number;
+  up_streak: number;
+  rsi2: number | null;
+  rsi14: number | null;
+  above20: boolean;
+  svol: string;
+  /** 지난 10일 변동성의 1년 내 순위 */
+  vol10pct: number | null;
+  vix: number | null;
+  vix_chg: number | null;
+  prev_bucket: string | null;
+  cell1: Dist;
+  cell5: Dist;
+  cell21: Dist;
+  prev1: Dist;
+};
+
+/** 나스닥100 종목 패널: 전일 수익률 구간 → 다음 날 상승 확률 */
+export type XsecRow = { bucket: string; pup1: number | null; mean1: number | null; n: number };
+
+/** 단기(일·주 단위) 분석 — 키는 전부 티커 */
+export type Short = {
+  base: Record<string, Record<string, Dist>>;
+  prev: Record<string, ShortBucketRow[]>;
+  week: Record<string, ShortBucketRow[]>;
+  streak: Record<string, ShortBucketRow[]>;
+  rsi2: Record<string, ShortBucketRow[]>;
+  rsi14: Record<string, ShortBucketRow[]>;
+  cells: Record<string, ShortCell[]>;
+  dow: Record<string, { dow: string; d1: Dist; d5: Dist }[]>;
+  vix: Record<string, ShortBucketRow[]>;
+  vixchg: Record<string, ShortBucketRow[]>;
+  xsec_prev: XsecRow[];
+  now: Record<string, ShortNow>;
+};
+
 export type Dashboard = {
   as_of: string;
   generated_at: string;
@@ -85,4 +130,6 @@ export type Dashboard = {
     eras: [string, number, number][];
   };
   caveats: string[];
+  /** 단기(일·주) 분석 — 오래된 결과 파일에는 없을 수 있다 */
+  short?: Short;
 };
