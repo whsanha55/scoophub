@@ -10,6 +10,7 @@ import { CellTable, EraTable, RecoverTable } from "@/domains/quant/components/qu
 import { ForecastSection } from "@/domains/quant/components/quant-forecast";
 import { ReportCards } from "@/domains/quant/components/quant-report";
 import { SignalsSection } from "@/domains/quant/components/quant-signals";
+import { OptionsSection, SizingSection } from "@/domains/quant/components/quant-risk";
 import {
   currentCell,
   dowLabel,
@@ -192,6 +193,17 @@ export default function QuantPage() {
           ) : (
             <p className="text-sm text-muted-foreground">시간축별 이벤트 백테스트 결과가 아직 없습니다.</p>
           )}
+
+          {data.options ? (
+            <OptionsSection opt={data.options} />
+          ) : (
+            <p className="text-sm text-muted-foreground">옵션 시계판이 아직 없습니다.</p>
+          )}
+
+          <details className="rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">리스크 관리 백테스트 — 변동성 조절 보유·200일선 필터·분할 매수 (펼치기)</summary>
+            <div className="mt-4">{data.sizing ? <SizingSection sizing={data.sizing} /> : <p className="text-sm text-muted-foreground">결과가 아직 없습니다.</p>}</div>
+          </details>
 
           {data.forecast ? (
             <ForecastSection fc={data.forecast} ticker={ticker} />

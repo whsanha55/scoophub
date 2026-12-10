@@ -12,6 +12,7 @@ import {
   fmtProb,
   fmtSkill,
   hitOf,
+  ivMinusReal,
   isBaseName,
   matchRow,
   orderedCells,
@@ -24,6 +25,7 @@ import {
   streakBucket,
   streakLabel,
   summarizeFc,
+  termLabel,
   verdictOf,
   vixBucket,
   vixChgBucket,
@@ -200,4 +202,14 @@ test("일일 리포트 — 저평가 판정(3개 이상·2개·그 밖), 가격 
   assert.equal(eventTone(st(-2.1, 0.45, 0.6)), "bad");
   assert.equal(eventTone(st(0.8, 0.66, 0.55)), "neutral"); // 차이는 커 보여도 유의하지 않으면 색 없음
   assert.equal(eventTone(null), "neutral");
+});
+
+test("옵션 시계판 — 기간 구조 판정(1 초과 = 역전), 내재−실현 변동성 차이", () => {
+  assert.equal(termLabel(1.04), "역전");
+  assert.equal(termLabel(1.0), "정상");
+  assert.equal(termLabel(0.94), "정상");
+  assert.equal(termLabel(null), "-");
+  assert.equal(ivMinusReal(0.304, 0.412).toFixed(3), "-0.108");
+  assert.equal(ivMinusReal(0.3, null), null);
+  assert.equal(ivMinusReal(undefined, 0.2), null);
 });
