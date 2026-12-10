@@ -7,6 +7,7 @@ import type { ShortBucketRow } from "@/domains/quant/types";
 import { AllocCard, BreadthMeters, NowCard } from "@/domains/quant/components/quant-cards";
 import { ShortBaseTable, ShortGrid, ShortTable, XsecTable } from "@/domains/quant/components/quant-short";
 import { CellTable, EraTable, RecoverTable } from "@/domains/quant/components/quant-tables";
+import { ForecastSection } from "@/domains/quant/components/quant-forecast";
 import {
   currentCell,
   dowLabel,
@@ -170,6 +171,15 @@ export default function QuantPage() {
 
               <XsecTable rows={short.xsec_prev} />
             </>
+          )}
+
+          {data.forecast ? (
+            <ForecastSection fc={data.forecast} ticker={ticker} />
+          ) : (
+            <p className="text-sm text-muted-foreground">적중 검증(예측 기록) 결과가 아직 없습니다 — 다음 날 09:20 갱신 뒤 보입니다.</p>
+          )}
+          {data.forecast && !data.forecast.tickers[ticker] && (
+            <p className="-mt-4 text-xs text-muted-foreground">적중 검증은 QQQ·SOXX 두 종목만 합니다(집중 분석 대상).</p>
           )}
 
           <details className="rounded-lg border border-border p-3">

@@ -103,6 +103,49 @@ export type Short = {
   now: Record<string, ShortNow>;
 };
 
+/** 적중 검증 표의 한 행 — 스킬은 '기저율(과거 평균만) 예측' 대비 Brier 개선 비율(0 = 같음) */
+export type FcRow = {
+  name: string;
+  n: number;
+  skill: number;
+  skill_lo: number | null;
+  skill_hi: number | null;
+  /** 방향 적중률(P>50% → 상승) 과 그 기간 기저율 예측의 적중률 */
+  acc: number;
+  acc_base: number;
+  hi_n: number;
+  hi_hit: number | null;
+  lo_n: number;
+  lo_hit: number | null;
+  ret_call: number | null;
+  ret_all: number;
+  skill_h1: number | null;
+  skill_h2: number | null;
+  skill_recent: number | null;
+  /** 스킬 구간이 0 을 넘고 전반·후반·다른 종목에서도 같은 부호 */
+  robust: boolean;
+};
+
+/** 하루의 예측 기록 — 이론 이름열은 동적 키 */
+export type FcLogRow = { date: string; y: number | null; ret: number | null; [theory: string]: string | number | null };
+
+export type Forecast = {
+  start: string;
+  end: string;
+  generated_at: string;
+  params: Record<string, number>;
+  tickers: Record<
+    string,
+    {
+      base_rate: Record<string, number>;
+      cur: Record<string, Record<string, number | null>>;
+      rows: Record<string, FcRow[]>;
+      logs: Record<string, FcLogRow[]>;
+      best: Record<string, string | null>;
+    }
+  >;
+};
+
 export type Dashboard = {
   as_of: string;
   generated_at: string;
@@ -132,4 +175,6 @@ export type Dashboard = {
   caveats: string[];
   /** 단기(일·주) 분석 — 오래된 결과 파일에는 없을 수 있다 */
   short?: Short;
+  /** 예측 기록·적중 검증(QQQ·SOXX) — forecast_eval.py */
+  forecast?: Forecast | null;
 };

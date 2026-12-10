@@ -1,5 +1,5 @@
 // 대시보드 순수 로직 — 서식·상태 칸 찾기·분포 막대 좌표 (node test 가 그대로 가져다 쓴다: @/ 별칭·enum 금지)
-import type { Cell, Dist, NowRow, RecoverRow, Regime } from "../types";
+import type { Cell, Dist, FcRow, NowRow, RecoverRow, Regime } from "../types";
 
 export type Tone = "high" | "neutral" | "warn" | "bad";
 
@@ -151,4 +151,32 @@ export function shortTone(p: number | null | undefined): Tone {
 export function matchRow<T extends { bucket: string }>(rows: T[] | undefined, bucket: string | null): T | null {
   if (!rows || !bucket) return null;
   return rows.find((r) => r.bucket === bucket) ?? null;
+}
+
+// ── 적중 검증(예측 → 기록 → 대조) ─────────────────────────────────────────
+export const BASE_PREFIX = "기저율";
+/** 검증의 기준이 되는 예측(누적 기저율) 이름 — forecast_eval.py 의 BASE_NAME 과 같아야 한다 */
+export const BASE_NAME = "기저율 (과거 평균만)";
+
+/** 스킬(+0.2%) — 기저율 예측 대비 Brier 개선 비율 */
+export function fmtSkill(v: number | null | undefined): string {
+  if (v == null || Number.isNaN(v)) return "-";
+  const r = (v * 100).toFixed(1);
+  return Number(r) === 0 ? "0.0%" : `${Number(r) > 0 ? "+" : ""}${r}%`; // -0.04% 를 "-0.0%" 로 보이지 않게
+}
+
+export const isBaseName = (name: string) => name.startsWith(BASE_PREFIX);
+
+/** 그날 예측의 적중 여부. 예측은 '50% 초과면 상승'으로 해석, 결과가 아직이면 null */
+export function hitOf(p: number | null | undefined, y: number | null): "hit" | "miss" | null {
+  if (p == null || Number.isNaN(p) || y == null) return null;
+  return (p >= 0.5 ? 1 : 0) === y ? "hit" : "miss";
+}
+
+/** 한 지평의 요약 — 통과한 이론 수, 가장 나은 이론(기저율 제외), 기저율보다 적중률이 높은 이론 수 */
+export function summarizeFc(rows: FcRow[] | undefined): { total: number; robust: number; best: FcRow | null; accWins: number; base: FcRow | null } {
+  const non = (rows ?? []).filter((r) => !isBaseName(r.name));
+  const best = non.length ? [...non].sort((a, b) => b.skill - a.skill)[0] : null;
+  const base = (rows ?? []).find((r) => r.name.startsWith(BASE_PREFIX) && !r.name.includes("창")) ?? null;
+  return { total: non.length, robust: non.filter((r) => r.robust).length, best, accWins: non.filter((r) => base && r.acc > base.acc).length, base };
 }
