@@ -4,12 +4,23 @@ import {
   RECOVER_BUCKETS,
   currentCell,
   currentRecover,
+  dowLabel,
   fmtGenerated,
   fmtPct,
   fmtProb,
+  matchRow,
   orderedCells,
+  prevBucket,
   pupTone,
   rangeBar,
+  rsi14Bucket,
+  rsi2Bucket,
+  shortTone,
+  streakBucket,
+  streakLabel,
+  vixBucket,
+  vixChgBucket,
+  weekBucket,
 } from "../src/domains/quant/lib/format.ts";
 
 const d = { n: 622, median: 0.0414, p10: -0.1548, p25: -0.056, p75: 0.1243, p90: 0.1905, pup: 0.625, mean: 0.035 };
@@ -80,4 +91,60 @@ test("상태 칸 정렬 — 200일선 위(낮음·보통·높음) 뒤에 200일�
     ["위low", "위mid", "아래low", "아래high"],
   );
   assert.deepEqual(orderedCells(undefined, ["low"]), []);
+});
+
+test("단기 구간 — 경계값은 분석 스크립트(pd.cut right=False) 와 같은 규칙으로 윗구간에 든다", () => {
+  // 경계 포함: -0.03 은 '-3~−1%', 0 은 '0~+1%'
+  assert.equal(prevBucket(-0.031), "≤−3%");
+  assert.equal(prevBucket(-0.03), "−3~−1%");
+  assert.equal(prevBucket(0), "0~+1%");
+  assert.equal(prevBucket(0.0099), "0~+1%");
+  assert.equal(prevBucket(0.03), "≥+3%");
+  assert.equal(prevBucket(null), null);
+  assert.equal(weekBucket(-0.05), "−5~−2%");
+  assert.equal(weekBucket(-0.0501), "≤−5%");
+  assert.equal(weekBucket(-0.019), "−2~0%");
+  assert.equal(rsi2Bucket(9.9), "<10");
+  assert.equal(rsi2Bucket(90), ">90");
+  assert.equal(rsi14Bucket(30), "30~40");
+  assert.equal(rsi14Bucket(69.9), "60~70");
+  assert.equal(vixBucket(14.9), "<15");
+  assert.equal(vixBucket(30), "≥30");
+  assert.equal(vixChgBucket(-0.1), "−10~0%");
+  assert.equal(vixChgBucket(0.0999), "0~+10%");
+});
+
+test("연속 등락·요일·지금 행 찾기", () => {
+  assert.equal(streakBucket(0), "없음(상승·보합)");
+  assert.equal(streakBucket(1), "1일");
+  assert.equal(streakBucket(2), "2일");
+  assert.equal(streakBucket(3), "3~4일");
+  assert.equal(streakBucket(4), "3~4일");
+  assert.equal(streakBucket(5), "5일 이상");
+  assert.equal(streakBucket(9), "5일 이상");
+  assert.equal(streakBucket(null), null);
+  assert.equal(streakLabel(0, 2), "2일 상승");
+  assert.equal(streakLabel(0, 1), "없음");
+  assert.equal(streakLabel(3, 0), "3일 하락");
+  assert.equal(streakLabel(null, 1), "-");
+  assert.equal(dowLabel("2026-12-09"), "수");
+  assert.equal(dowLabel("2026-12-14"), "월");
+  assert.equal(dowLabel("2026-12-13"), null); // 일요일
+  assert.equal(dowLabel(undefined), null);
+  const rows = [{ bucket: "0~+1%", d1: null }];
+  assert.equal(matchRow(rows, "0~+1%"), rows[0]);
+  assert.equal(matchRow(rows, "≥+3%"), null);
+  assert.equal(matchRow(undefined, "0~+1%"), null);
+  assert.equal(matchRow(rows, null), null);
+});
+
+test("단기 등급 — 50% 근처에 몰린 지평에는 중장기 기준 대신 자체 기준(62/54/46%)", () => {
+  assert.equal(shortTone(0.75), "high");
+  assert.equal(shortTone(0.62), "high");
+  assert.equal(shortTone(0.57), "neutral");
+  assert.equal(shortTone(0.53), "warn");
+  assert.equal(shortTone(0.46), "warn");
+  assert.equal(shortTone(0.44), "bad");
+  assert.equal(shortTone(null), "neutral");
+  assert.equal(shortTone(NaN), "neutral");
 });

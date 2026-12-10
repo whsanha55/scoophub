@@ -88,3 +88,67 @@ export function fmtGenerated(iso: string | undefined): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
   return m ? `${m[2]}/${m[3]} ${m[4]}:${m[5]}` : iso;
 }
+
+// ── 단기(일·주 단위): 구간 이름은 분석 스크립트의 것과 글자 하나까지 같아야 "지금" 행을 찾는다 ──
+export const PREV_BUCKETS = ["≤−3%", "−3~−1%", "−1~0%", "0~+1%", "+1~+3%", "≥+3%"];
+export const WEEK_BUCKETS = ["≤−5%", "−5~−2%", "−2~0%", "0~+2%", "+2~+5%", "≥+5%"];
+export const STREAK_BUCKETS = ["없음(상승·보합)", "1일", "2일", "3~4일", "5일 이상"];
+export const RSI2_BUCKETS = ["<10", "10~30", "30~70", "70~90", ">90"];
+export const RSI14_BUCKETS = ["<30", "30~40", "40~60", "60~70", ">70"];
+export const VIX_BUCKETS = ["<15", "15~20", "20~30", "≥30"];
+export const VIXCHG_BUCKETS = ["≤−10%", "−10~0%", "0~+10%", "≥+10%"];
+export const DOW_LABELS = ["월", "화", "수", "목", "금"];
+export const SVOL_LABEL: Record<string, string> = { low: "낮음", mid: "보통", high: "높음" };
+
+/** 구간 이름. cuts 는 labels[1..] 의 하한(경계 포함) — 분석 스크립트의 pd.cut(right=False) 과 같은 규칙 */
+export function band(v: number | null | undefined, cuts: number[], labels: string[]): string | null {
+  if (v == null || Number.isNaN(v)) return null;
+  let i = 0;
+  while (i < cuts.length && v >= cuts[i]) i++;
+  return labels[i] ?? null;
+}
+
+export const prevBucket = (v: number | null | undefined) => band(v, [-0.03, -0.01, 0, 0.01, 0.03], PREV_BUCKETS);
+export const weekBucket = (v: number | null | undefined) => band(v, [-0.05, -0.02, 0, 0.02, 0.05], WEEK_BUCKETS);
+export const rsi2Bucket = (v: number | null | undefined) => band(v, [10, 30, 70, 90], RSI2_BUCKETS);
+export const rsi14Bucket = (v: number | null | undefined) => band(v, [30, 40, 60, 70], RSI14_BUCKETS);
+export const vixBucket = (v: number | null | undefined) => band(v, [15, 20, 30], VIX_BUCKETS);
+export const vixChgBucket = (v: number | null | undefined) => band(v, [-0.1, 0, 0.1], VIXCHG_BUCKETS);
+
+/** 연속 하락 일수 → 구간 이름 */
+export function streakBucket(n: number | null | undefined): string | null {
+  if (n == null || Number.isNaN(n)) return null;
+  if (n <= 0) return STREAK_BUCKETS[0];
+  if (n <= 2) return STREAK_BUCKETS[n];
+  return n <= 4 ? STREAK_BUCKETS[3] : STREAK_BUCKETS[4];
+}
+
+/** 종목 카드의 연속 등락 칩 — 구간 이름이 아니라 실제 일수 */
+export function streakLabel(down: number | null | undefined, up: number | null | undefined): string {
+  if (down == null || up == null) return "-";
+  if (down >= 1) return `${down}일 하락`;
+  return up >= 2 ? `${up}일 상승` : "없음";
+}
+
+/** 기준일(YYYY-MM-DD) 의 요일 — 날짜만 있는 문자열은 UTC 로 읽는다(로컬 시간대에 따라 하루 밀리지 않게) */
+export function dowLabel(asOf: string | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(asOf ?? "");
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return DOW_LABELS[d.getUTCDay() - 1] ?? null;
+}
+
+/** 단기(1~21일) P(+) 등급 — 50% 근처에 몰려 있어서 중장기 기준(75/60/45%) 을 쓰면 전부 한 색이 된다 */
+export function shortTone(p: number | null | undefined): Tone {
+  if (p == null || Number.isNaN(p)) return "neutral";
+  if (p >= 0.62) return "high";
+  if (p >= 0.54) return "neutral";
+  if (p >= 0.46) return "warn";
+  return "bad";
+}
+
+/** bucket 열이 지금 구간과 같은 행 */
+export function matchRow<T extends { bucket: string }>(rows: T[] | undefined, bucket: string | null): T | null {
+  if (!rows || !bucket) return null;
+  return rows.find((r) => r.bucket === bucket) ?? null;
+}
