@@ -47,7 +47,7 @@ EOF
 fi
 
 if [[ "$TARGET" == all || "$TARGET" == frontend ]]; then
-  for p in / /stock /stock/backtest /calculators /tax/simulation; do
+  for p in / /stock /stock/backtest /quant /calculators /tax/simulation; do
     check "UI $p" 200 "$UI_URL$p"
   done
   check "UI /sitemap.xml" 200 "$UI_URL/sitemap.xml"; expect_body '<loc>' "sitemap"

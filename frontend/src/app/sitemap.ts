@@ -7,6 +7,7 @@ const SITE_URL = "https://scoophub.gonamu.com";
 // 공개 페이지만 적는다. 계산기 경로는 고나무(gonamu.com)와 같아 301 이후에도 유효하다.
 const PUBLIC_ROUTES = [
   "/stock",
+  "/quant",
   "/stock/backtest",
   "/weather",
   "/game",

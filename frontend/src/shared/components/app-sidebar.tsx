@@ -9,6 +9,7 @@ import {
   Wrench,
   Gamepad2,
   Calculator,
+  Activity,
 } from "lucide-react";
 import {
   Sidebar,
@@ -31,6 +32,7 @@ import { useAuth } from "@/shared/hooks/use-auth";
 // 2026-11-30 기술 트렌드(hacker-news·github·arxiv·devto·youtube·뉴스레터) 그룹 제거.
 const navItems = [
   { title: "주식", href: "/stock", icon: TrendingUp },
+  { title: "퀀트", href: "/quant", icon: Activity },
   { title: "핫딜", href: "/hotdeal", icon: Tag },
   { title: "날씨", href: "/weather", icon: Cloud },
   { title: "게임", href: "/game", icon: Gamepad2 },

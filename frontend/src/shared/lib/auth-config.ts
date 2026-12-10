@@ -10,7 +10,7 @@ export const AUTH_COOKIE_NAME =
 
 // 프론트 route handler가 소유한 /api 경로 — proxy rewrite 대상에서 제외.
 // (proxy는 filesystem route보다 먼저 실행되므로, 제외하지 않으면 백엔드로 rewrite되어 도달 불가)
-export const API_REWRITE_EXCLUDE = ["/api/auth/logout"];
+export const API_REWRITE_EXCLUDE = ["/api/auth/logout", "/api/quant/probability"];
 
 // 백엔드로 rewrite는 하되 Authorization 주입은 제외할 경로.
 // (OAuth state/JWT 발급 자체를 백엔드가 처리)

@@ -7,6 +7,9 @@ services:
       # proxy(/api/* rewrite) 대상 백엔드. infra 네트워크 내 컨테이너명으로 도달.
       - API_URL=http://scoophub-app-1:20010
     restart: unless-stopped
+    volumes:
+      # /quant 확률 대시보드: 호스트 분석 파이프라인(~/.hermes/scripts/quant_prob)의 결과를 읽기 전용으로
+      - /home/ubuntu/.hermes/data/quant/out:/data/quant/out:ro
     ports:
       - "127.0.0.1:20020:20020"
     networks:
