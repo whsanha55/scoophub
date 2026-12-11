@@ -13,6 +13,7 @@ import {
   fmtSkill,
   hitOf,
   ivMinusReal,
+  ruleStatus,
   longTone,
   isBaseName,
   matchRow,
@@ -222,4 +223,20 @@ test("장기 추세 판정 색 — 상승 계열은 초록, 약세 계열은 빨
   assert.equal(longTone("장기 약세"), "bad");
   assert.equal(longTone("중립"), "neutral");
   assert.equal(longTone(undefined), "neutral");
+});
+
+test("오늘 신호 규칙 — RSI(2) 계열은 200일선 위에서만, IBS 는 200일선 조건 없음", () => {
+  const below = { rsi2: 15.9, ibs: 0.04, above200: false, above5: false, down3: false, ibs_entry: true };
+  const a = ruleStatus(below);
+  assert.equal(a.find((x) => x.key === "rsi2").active, false, "200일선 아래면 RSI(2) 신호는 대기");
+  assert.equal(a.find((x) => x.key === "dip").active, false);
+  assert.equal(a.find((x) => x.key === "ibs").active, true, "IBS 진입 조건은 200일선 무관");
+  const up = { ...below, above200: true, rsi2: 8.2, ibs: 0.9, ibs_entry: false };
+  const b = ruleStatus(up);
+  assert.equal(b.find((x) => x.key === "rsi2").active, true);
+  assert.equal(b.find((x) => x.key === "dip").active, true, "RSI(2)<10 이면 급락 매수도 발동");
+  assert.equal(b.find((x) => x.key === "ibs").active, false);
+  const calm = { ...up, rsi2: 55, ibs: 0.5 };
+  assert.equal(ruleStatus(calm).every((x) => !x.active), true, "조건이 하나도 없으면 모두 대기");
+  assert.deepEqual(ruleStatus(null), []);
 });

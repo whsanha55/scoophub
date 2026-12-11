@@ -204,6 +204,8 @@ export type ReportTicker = {
   options_line?: string;
   sizing?: unknown;
   horizons?: { long: Horizon; mid: Horizon; near: Horizon };
+  /** 오늘 발동한 단기 규칙 요약(daily_report.py) */
+  rules?: string[];
 };
 
 export type DailyReport = {
@@ -310,6 +312,41 @@ export type SizingBacktest = {
   >;
 };
 
+/** 커뮤니티 전략 검증(community_strategies.py) */
+export type RuleMetrics = {
+  n: number;
+  win: number;
+  avg: number;
+  median: number;
+  pf: number | null;
+  worst: number;
+  best: number;
+  avg_win: number | null;
+  avg_loss: number | null;
+  hold: number;
+} | null;
+
+export type StratEntry = {
+  desc: string;
+  source: string;
+  all: RuleMetrics;
+  t: number | null;
+  "~2009"?: RuleMetrics;
+  "2010~17"?: RuleMetrics;
+  "2018~"?: RuleMetrics;
+  "최근 3년"?: RuleMetrics;
+};
+
+export type TodaySignal = { rsi2: number; ibs: number; above200: boolean; above5: boolean; down3: boolean; ibs_entry: boolean };
+
+export type CommunityReport = {
+  generated_at: string;
+  as_of: string;
+  tickers: Record<string, Record<string, StratEntry | Record<string, unknown>>>;
+  today: Record<string, TodaySignal>;
+  sources: Record<string, string>;
+};
+
 /** 시간축별 이벤트 백테스트(signals_tf.py) */
 export type SignalState = {
   rsi14: number;
@@ -380,4 +417,5 @@ export type Dashboard = {
   signals?: SignalsTf | null;
   options?: OptionsReport | null;
   sizing?: SizingBacktest | null;
+  community?: CommunityReport | null;
 };
