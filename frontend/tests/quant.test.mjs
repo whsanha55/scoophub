@@ -15,6 +15,8 @@ import {
   ivMinusReal,
   ruleStatus,
   comboGrade,
+  rangeDirection,
+  touchPartsOk,
   comboGradeTone,
   longTone,
   isBaseName,
@@ -251,4 +253,13 @@ test("4시간 콤보 등급 — 양쪽 40건 이상·65% 이상이 안정형, �
   assert.equal(comboGradeTone("안정형"), "high");
   assert.equal(comboGradeTone("표본 작음"), "warn");
   assert.equal(comboGradeTone("참고"), "neutral");
+});
+
+test("시그마 레인지 방향 — 먼저 닿는 쪽 확률 차가 5%p 이상일 때만 방향을 부른다", () => {
+  assert.equal(rangeDirection(0.206, 0.282), "하단 먼저");
+  assert.equal(rangeDirection(0.214, 0.241), "중립", "3%p 차이는 방향이 아니다");
+  assert.equal(rangeDirection(0.33, 0.2), "상단 먼저");
+  assert.equal(rangeDirection(0.25, 0.25), "중립");
+  assert.equal(touchPartsOk(0.206, 0.282, 0.512), true);
+  assert.equal(touchPartsOk(0.2, 0.2, 0.4), false, "합이 1이 아니면 깨진 데이터");
 });

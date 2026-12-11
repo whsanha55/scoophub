@@ -249,3 +249,16 @@ export function comboGrade(e: { n: number; win: number } | null | undefined, v: 
 export function comboGradeTone(g: "안정형" | "표본 작음" | "참고"): Tone {
   return g === "안정형" ? "high" : g === "표본 작음" ? "warn" : "neutral";
 }
+
+// ── 시그마 레인지 방향 ─────────────────────────────────────────────────────
+/** 먼저 닿는 쪽 확률 차가 5%p 이상일 때만 방향을 부른다 — 그 밖은 "중립" */
+export function rangeDirection(fu: number, fd: number, gap = 0.05): "상단 먼저" | "하단 먼저" | "중립" {
+  if (fu - fd >= gap) return "상단 먼저";
+  if (fd - fu >= gap) return "하단 먼저";
+  return "중립";
+}
+
+/** 도달 확률 3개(상·하·없음)가 합이 1이 되는지 — 데이터가 깨졌는지 가린다 */
+export function touchPartsOk(fu: number, fd: number, fn: number): boolean {
+  return Math.abs(fu + fd + fn - 1) < 0.005 && fu >= 0 && fd >= 0 && fn >= 0;
+}
