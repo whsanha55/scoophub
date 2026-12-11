@@ -13,6 +13,7 @@ import {
   fmtSkill,
   hitOf,
   ivMinusReal,
+  longTone,
   isBaseName,
   matchRow,
   orderedCells,
@@ -212,4 +213,13 @@ test("옵션 시계판 — 기간 구조 판정(1 초과 = 역전), 내재−실
   assert.equal(ivMinusReal(0.304, 0.412).toFixed(3), "-0.108");
   assert.equal(ivMinusReal(0.3, null), null);
   assert.equal(ivMinusReal(undefined, 0.2), null);
+});
+
+test("장기 추세 판정 색 — 상승 계열은 초록, 약세 계열은 빨강, 그 밖은 보통", () => {
+  assert.equal(longTone("장기 상승"), "high");
+  assert.equal(longTone("장기 상승 · 약화(200일선 아래로 꺾이는 중)"), "high");
+  assert.equal(longTone("장기 약세 · 초기(200일선 기울기는 아직 상승)"), "bad");
+  assert.equal(longTone("장기 약세"), "bad");
+  assert.equal(longTone("중립"), "neutral");
+  assert.equal(longTone(undefined), "neutral");
 });
