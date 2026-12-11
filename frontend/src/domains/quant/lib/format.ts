@@ -1,5 +1,5 @@
 // 대시보드 순수 로직 — 서식·상태 칸 찾기·분포 막대 좌표 (node test 가 그대로 가져다 쓴다: @/ 별칭·enum 금지)
-import type { Cell, Dist, EvStat, FcRow, NowRow, RecoverRow, Regime } from "../types";
+import type { Cell, Dist, EvStat, FcRow, NowRow, RecoverRow, Regime, TodaySignal } from "../types";
 
 export type Tone = "high" | "neutral" | "warn" | "bad";
 
@@ -220,4 +220,20 @@ export function longTone(verdict: string | undefined | null): Tone {
   if (verdict.startsWith("장기 상승")) return "high";
   if (verdict.startsWith("장기 약세")) return "bad";
   return "neutral";
+}
+
+// ── 커뮤니티 전략: 오늘 발동 규칙 ────────────────────────────────────────────
+export type RuleStatus = { key: "rsi2" | "dip" | "ibs"; name: string; active: boolean; note: string };
+
+/** 오늘 값으로 규칙별 발동 여부. 조건은 community_strategies.py 와 같다 — RSI(2)·급락 매수는 200일선 위에서만, IBS 는 200일선 조건 없음 */
+export function ruleStatus(x: TodaySignal | null | undefined): RuleStatus[] {
+  if (!x) return [];
+  const up = x.above200;
+  const r2 = `RSI(2) ${x.rsi2.toFixed(1)}`;
+  const ib = `IBS ${x.ibs.toFixed(2)}`;
+  return [
+    { key: "rsi2", name: "커너스 RSI(2)", active: up && x.rsi2 < 10, note: up ? `${r2} · 발동 기준 10 미만` : `${r2} · 200일선 아래라 대기` },
+    { key: "dip", name: "급락 매수(3중 하나)", active: up && (x.rsi2 < 10 || x.ibs < 0.2 || x.down3), note: up ? `${r2} · ${ib} · 3일 연속 하락 ${x.down3 ? "예" : "아니오"}` : `200일선 아래라 대기` },
+    { key: "ibs", name: "IBS 평균회귀", active: x.ibs_entry, note: x.ibs_entry ? `${ib} · 종가가 10일 최고가 − 2.5×평균 범위 아래` : `${ib} · 대기` },
+  ];
 }
