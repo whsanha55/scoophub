@@ -12,6 +12,7 @@ import { ReportCards } from "@/domains/quant/components/quant-report";
 import { SignalsSection } from "@/domains/quant/components/quant-signals";
 import { OptionsSection, SizingSection } from "@/domains/quant/components/quant-risk";
 import { CommunitySection } from "@/domains/quant/components/quant-community";
+import { ComboSection } from "@/domains/quant/components/quant-combo";
 import {
   currentCell,
   dowLabel,
@@ -205,6 +206,12 @@ export default function QuantPage() {
             <CommunitySection cm={data.community} />
           ) : (
             <p className="text-sm text-muted-foreground">커뮤니티 전략 검증 결과가 아직 없습니다.</p>
+          )}
+
+          {data.combo4h ? (
+            <ComboSection cm={data.combo4h} />
+          ) : (
+            <p className="text-sm text-muted-foreground">4시간 콤보 결과가 아직 없습니다.</p>
           )}
 
           <details className="rounded-lg border border-border p-3">
