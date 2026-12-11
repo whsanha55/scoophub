@@ -16,6 +16,11 @@ import {
   ruleStatus,
   comboGrade,
   rangeDirection,
+  SIGMA_ADD_SRC,
+  sigmaAddNote,
+  sigmaDeltaWord,
+  sigmaSrcShort,
+  sigmaUsedList,
   touchPartsOk,
   comboGradeTone,
   longTone,
@@ -262,4 +267,35 @@ test("시그마 레인지 방향 — 먼저 닿는 쪽 확률 차가 5%p 이상�
   assert.equal(rangeDirection(0.25, 0.25), "중립");
   assert.equal(touchPartsOk(0.206, 0.282, 0.512), true);
   assert.equal(touchPartsOk(0.2, 0.2, 0.4), false, "합이 1이 아니면 깨진 데이터");
+});
+
+test("시그마 레인지 예측 근거 — src 가 가산 모형인 행만 가산으로 말하고, 오늘 3분위의 효과 방향을 짚는다", () => {
+  assert.equal(SIGMA_ADD_SRC, "가산(내재/실현 비율)", "sigma_range.py 의 ADD_SRC 와 글자가 같아야 한다");
+  assert.equal(sigmaSrcShort("가산(내재/실현 비율)"), "가산 모형");
+  assert.equal(sigmaSrcShort("모르는 후보"), "모르는 후보");
+  const rows = [
+    { N: 1, src: "가산(내재/실현 비율)", ref_n: 746 },
+    { N: 3, src: "변동성×추세", ref_n: 744 },
+    { N: 5, src: "변동성 구간", ref_n: 752 },
+    { N: 10, src: "무조건", ref_n: 6962 },
+  ];
+  assert.equal(sigmaUsedList(rows), "1일: 가산 모형 · 3일: 변동성×추세(n=744) · 5일: 변동성 구간(n=752) · 10일: 무조건(n=6962)");
+  assert.equal(sigmaDeltaWord(-0.44), "덜 닿음");
+  assert.equal(sigmaDeltaWord(0.02), "거의 그대로");
+  assert.equal(sigmaDeltaWord(0.35), "더 닿음");
+  const add = {
+    ratio: 0.402,
+    terc: 0,
+    delta_up: [-0.525, -0.035, 0.469],
+    delta_dn: [-0.35, 0.066, 0.237],
+    skill_add: [0.0416, 0.0179],
+    skill_cur: [0.014, 0.0058],
+  };
+  assert.equal(
+    sigmaAddNote(add),
+    "오늘 내재/실현 변동성 비율 0.40배(3분위 낮음) → 상단 덜 닿음 · 하단 덜 닿음 · 걸어가며 스킬 상/하 +4.2%/+1.8% vs 칸 빈도 +1.4%/+0.6%",
+  );
+  assert.equal(sigmaAddNote({ ...add, terc: 2 }).includes("3분위 높음) → 상단 더 닿음 · 하단 더 닿음"), true, "3분위를 바꾸면 오늘 효과도 바뀐다");
+  assert.equal(sigmaAddNote({ ...add, terc: 1 }).includes("상단 거의 그대로 · 하단 더 닿음"), true, "상·하 효과가 다르면 따로 말한다");
+  assert.equal(sigmaAddNote(null), null, "가산 모형을 쓰지 않은 행에는 설명이 없다");
 });

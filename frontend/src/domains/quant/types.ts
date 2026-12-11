@@ -401,6 +401,25 @@ export type ComboReport = {
   best_single: ComboRow | null;
 };
 
+/** 가산 모형(연구 로그 2026-12-11 회차 5·6) — 변동성 구간×200일선 칸 빈도에 내재/실현 변동성 비율 3분위의 로짓 이동을 더한 도달 확률. 1일 행에만 들어온다 */
+export type SigmaAdd = {
+  n: number;
+  n_train: number;
+  /** 이번 행의 p_up·p_dn 을 바꿔 썼는가 — 걸어가며 스킬이 상·하 모두 > 0 이고 칸 빈도보다 커야 한다 */
+  used: boolean;
+  p_up: number;
+  p_dn: number;
+  /** 걸어가며 Brier 스킬(0~1) 상/하 — 가산 모형 / 같은 날짜로 계산한 현재 상태 */
+  skill_add: [number, number];
+  skill_cur: [number, number];
+  /** 마지막 달에 추정된 3분위 효과(로짓) — 낮음·보통·높음 */
+  delta_up: number[];
+  delta_dn: number[];
+  /** 오늘의 내재변동성² ÷ 직전 20일 실현분산 */
+  ratio: number;
+  terc: number;
+};
+
 /** 시그마 레인지 방향 예측(sigma_range.py) — N일 ±1σ 밴드·도달 확률·실제 도달 */
 export type SigmaRow = {
   N: number;
@@ -429,6 +448,8 @@ export type SigmaRow = {
   wf: Record<string, { up: number; dn: number; n: number }>;
   call: string;
   call_gap: number;
+  /** 가산 모형 상세 — 1일(ADD_NS) 행에만 있고 나머지는 null */
+  add: SigmaAdd | null;
 };
 
 export type SigmaTrack = {
