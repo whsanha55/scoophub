@@ -14,6 +14,8 @@ import {
   hitOf,
   ivMinusReal,
   ruleStatus,
+  comboGrade,
+  comboGradeTone,
   longTone,
   isBaseName,
   matchRow,
@@ -239,4 +241,14 @@ test("오늘 신호 규칙 — RSI(2) 계열은 200일선 위에서만, IBS 는 
   const calm = { ...up, rsi2: 55, ibs: 0.5 };
   assert.equal(ruleStatus(calm).every((x) => !x.active), true, "조건이 하나도 없으면 모두 대기");
   assert.deepEqual(ruleStatus(null), []);
+});
+
+test("4시간 콤보 등급 — 양쪽 40건 이상·65% 이상이 안정형, 작으면 표본 작음", () => {
+  assert.equal(comboGrade({ n: 86, win: 0.651 }, { n: 88, win: 0.716 }), "안정형");
+  assert.equal(comboGrade({ n: 24, win: 0.833 }, { n: 23, win: 0.826 }), "표본 작음", "75%라도 표본이 작으면 등급을 못 준다");
+  assert.equal(comboGrade({ n: 92, win: 0.707 }, { n: 76, win: 0.5 }), "참고", "한쪽이 65% 미만이면 참고");
+  assert.equal(comboGrade(null, { n: 50, win: 0.7 }), "참고");
+  assert.equal(comboGradeTone("안정형"), "high");
+  assert.equal(comboGradeTone("표본 작음"), "warn");
+  assert.equal(comboGradeTone("참고"), "neutral");
 });

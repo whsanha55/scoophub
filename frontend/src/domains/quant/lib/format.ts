@@ -237,3 +237,15 @@ export function ruleStatus(x: TodaySignal | null | undefined): RuleStatus[] {
     { key: "ibs", name: "IBS 평균회귀", active: x.ibs_entry, note: x.ibs_entry ? `${ib} · 종가가 10일 최고가 − 2.5×평균 범위 아래` : `${ib} · 대기` },
   ];
 }
+
+// ── 4시간 콤보 등급 ────────────────────────────────────────────────────────
+/** 탐색·검증 양쪽 표본이 40건 이상이고 둘 다 65% 이상이면 "안정형", 표본이 작으면 "표본 작음", 그 밖은 "참고" */
+export function comboGrade(e: { n: number; win: number } | null | undefined, v: { n: number; win: number } | null | undefined): "안정형" | "표본 작음" | "참고" {
+  if (!e || !v) return "참고";
+  if (e.n < 40 || v.n < 40) return "표본 작음";
+  return Math.min(e.win, v.win) >= 0.65 ? "안정형" : "참고";
+}
+
+export function comboGradeTone(g: "안정형" | "표본 작음" | "참고"): Tone {
+  return g === "안정형" ? "high" : g === "표본 작음" ? "warn" : "neutral";
+}

@@ -347,6 +347,60 @@ export type CommunityReport = {
   sources: Record<string, string>;
 };
 
+/** 4시간 보유 승률 콤보(combo_search.py) — 1시간·4시간·일봉 조건의 AND */
+export type ComboHalf = { n: number; up: number; win: number; net: number; avg: number; med: number; cl: number; on: number; z: number | null } | null;
+
+export type ComboRow = {
+  name: string;
+  parts: string[];
+  keys: string[];
+  e: ComboHalf;
+  v: ComboHalf;
+  a: ComboHalf;
+  per: Record<string, { n: number; win: number | null }>;
+  tbase: { e: number; v: number };
+  lift_e: number | null;
+  lift_v: number | null;
+  now: Record<string, { active: boolean; parts: string[] }>;
+  tr: { n: number; win: number; avg: number; pf: number | null; worst: number } | null;
+};
+
+export type ComboTrack = {
+  name: string;
+  fired: number;
+  resolved: number;
+  hits: number;
+  hit: number | null;
+  avg: number | null;
+  f_fired: number;
+  f_res: number;
+  f_hits: number;
+  last: string;
+  today: { ticker: string; entry: string; ok: boolean }[];
+};
+
+export type ComboReport = {
+  generated_at: string;
+  as_of: Record<string, string>;
+  last_bar: Record<string, string>;
+  base: Record<string, number | { n: number; win: number }>;
+  hold_hours: number;
+  cost: number;
+  split: string;
+  target: number;
+  z_req: number;
+  tested: number;
+  timing: ComboRow[];
+  cands: ComboRow[];
+  passed: ComboRow[];
+  /** 표본은 작지만(양쪽 20건 미만~40건) 양쪽 구간 75% 이상 — "표본 작음" 등급 */
+  small: ComboRow[];
+  robust: ComboRow[];
+  track: ComboTrack[];
+  best_robust: ComboRow | null;
+  best_single: ComboRow | null;
+};
+
 /** 시간축별 이벤트 백테스트(signals_tf.py) */
 export type SignalState = {
   rsi14: number;
@@ -418,4 +472,5 @@ export type Dashboard = {
   options?: OptionsReport | null;
   sizing?: SizingBacktest | null;
   community?: CommunityReport | null;
+  combo4h?: ComboReport | null;
 };
