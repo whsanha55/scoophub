@@ -401,6 +401,63 @@ export type ComboReport = {
   best_single: ComboRow | null;
 };
 
+/** 시그마 레인지 방향 예측(sigma_range.py) — N일 ±1σ 밴드·도달 확률·실제 도달 */
+export type SigmaRow = {
+  N: number;
+  close: number;
+  sig: number;
+  upper: number;
+  lower: number;
+  up_pct: number;
+  dn_pct: number;
+  p_up: number;
+  p_dn: number;
+  src: string;
+  ref_n: number;
+  all_n: number;
+  all_tu: number;
+  all_td: number;
+  same_n: number;
+  same_tu: number | null;
+  same_td: number | null;
+  fu: number;
+  fd: number;
+  fn: number;
+  eu: number;
+  ei: number;
+  ed: number;
+  wf: Record<string, { up: number; dn: number; n: number }>;
+  call: string;
+  call_gap: number;
+};
+
+export type SigmaTrack = {
+  issued: number;
+  resolved: number;
+  pred_up?: number;
+  real_up?: number;
+  pred_dn?: number;
+  real_dn?: number;
+  by_N?: Record<string, { n: number; pred_up: number; real_up: number; pred_dn: number; real_dn: number }>;
+};
+
+export type SigmaReport = {
+  generated_at: string;
+  ns: number[];
+  theory_touch: number;
+  theory_end: number;
+  tickers: Record<string, {
+    as_of: string;
+    close: number;
+    sig: number;
+    vol_pct: number;
+    vol_bucket: number;
+    up200: boolean;
+    rows: SigmaRow[];
+    track: SigmaTrack;
+  }>;
+};
+
 /** 시간축별 이벤트 백테스트(signals_tf.py) */
 export type SignalState = {
   rsi14: number;
@@ -473,4 +530,5 @@ export type Dashboard = {
   sizing?: SizingBacktest | null;
   community?: CommunityReport | null;
   combo4h?: ComboReport | null;
+  sigrange?: SigmaReport | null;
 };
