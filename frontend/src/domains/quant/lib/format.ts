@@ -262,3 +262,41 @@ export function rangeDirection(fu: number, fd: number, gap = 0.05): "상단 먼�
 export function touchPartsOk(fu: number, fd: number, fn: number): boolean {
   return Math.abs(fu + fd + fn - 1) < 0.005 && fu >= 0 && fd >= 0 && fn >= 0;
 }
+
+/** 가산 모형의 예측 근거 이름 — `sigma_range.py` 의 ADD_SRC 와 글자까지 같아야 한다 */
+export const SIGMA_ADD_SRC = "가산(내재/실현 비율)";
+const SIGMA_SRC_SHORT: Record<string, string> = {
+  무조건: "무조건",
+  "변동성 구간": "변동성 구간",
+  "변동성×추세": "변동성×추세",
+  [SIGMA_ADD_SRC]: "가산 모형",
+};
+const SIGMA_TERC = ["낮음", "보통", "높음"];
+
+/** 예측 근거 이름 짧게 — 스킬 줄에서 자리를 아낀다 */
+export function sigmaSrcShort(src: string): string {
+  return SIGMA_SRC_SHORT[src] ?? src;
+}
+
+/** 행마다 실제로 쓴 예측 근거 — "1일: 가산 모형 · 3일: 변동성×추세(n=744)" (칸 빈도일 때만 참조 건수) */
+export function sigmaUsedList(rows: { N: number; src: string; ref_n: number }[]): string {
+  return rows.map((r) => (r.src === SIGMA_ADD_SRC ? `${r.N}일: 가산 모형` : `${r.N}일: ${sigmaSrcShort(r.src)}(n=${r.ref_n})`)).join(" · ");
+}
+
+/** 가산 효과(로짓) 하나를 말로 — ±0.05 안은 사실상 칸 빈도와 같다 */
+export function sigmaDeltaWord(d: number): string {
+  if (d <= -0.05) return "덜 닿음";
+  if (d >= 0.05) return "더 닿음";
+  return "거의 그대로";
+}
+
+/** 가산 모형 행의 오늘 상태 설명 — 비율·3분위·오늘 3분위의 효과 방향·걸어가며 스킬 비교. add 가 없으면 null */
+export function sigmaAddNote(
+  a: { ratio: number; terc: number; delta_up: number[]; delta_dn: number[]; skill_add: number[]; skill_cur: number[] } | null | undefined,
+): string | null {
+  if (!a) return null;
+  const du = a.delta_up?.[a.terc];
+  const dd = a.delta_dn?.[a.terc];
+  const shift = du == null || dd == null ? "" : ` → 상단 ${sigmaDeltaWord(du)} · 하단 ${sigmaDeltaWord(dd)}`;
+  return `오늘 내재/실현 변동성 비율 ${a.ratio.toFixed(2)}배(3분위 ${SIGMA_TERC[a.terc] ?? "?"})${shift} · 걸어가며 스킬 상/하 ${fmtSkill(a.skill_add[0])}/${fmtSkill(a.skill_add[1])} vs 칸 빈도 ${fmtSkill(a.skill_cur[0])}/${fmtSkill(a.skill_cur[1])}`;
+}

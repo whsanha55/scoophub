@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { SigmaReport, SigmaRow } from "../types";
-import { TONE_TEXT, fmtPrice, rangeDirection, touchPartsOk } from "../lib/format";
+import { SIGMA_ADD_SRC, TONE_TEXT, fmtPrice, rangeDirection, sigmaAddNote, sigmaSrcShort, sigmaUsedList, touchPartsOk } from "../lib/format";
 
 const pc = (v: number | null | undefined, d = 1) => (v == null || Number.isNaN(v) ? "-" : `${(v * 100).toFixed(d)}%`);
 const pp = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
@@ -19,6 +19,7 @@ export function SigmaSection({ sr }: { sr: SigmaReport }) {
   if (!R) return null;
   const tr = R.track;
   const byN = Object.entries(tr.by_N ?? {});
+  const addNote = sigmaAddNote(R.rows.find((r) => r.src === SIGMA_ADD_SRC)?.add);
   const toneOf = (r: SigmaRow) => (rangeDirection(r.fu, r.fd) === "하단 먼저" ? TONE_TEXT.bad : rangeDirection(r.fu, r.fd) === "상단 먼저" ? TONE_TEXT.high : "text-muted-foreground");
   return (
     <Card className="min-w-0" data-testid="sigma-section">
@@ -112,11 +113,13 @@ export function SigmaSection({ sr }: { sr: SigmaReport }) {
           <div className="rounded-lg border border-border p-3">
             <div className="font-medium">예측 근거</div>
             <p className="mt-1 text-muted-foreground">
-              예측치는 지금과 같은 상태(변동성 구간{R.rows[0]?.src === "변동성×추세" ? " × 200일선 위/아래" : ""})였던 {R.rows[0]?.ref_n ?? 0}번의 실제 빈도. 후보(무조건 / 변동성 구간 / 변동성×추세)를
-              매달 이전 데이터로 추정해 다음 달을 채점했을 때 Brier 개선이 0보다 큰 가장 구체적인 후보를 쓴다.
+              예측치는 지금과 같은 상태(변동성 구간 × 200일선 위/아래)였던 날들의 실제 빈도다. 후보(무조건 / 변동성 구간 / 변동성×추세)를 매달 이전 데이터로 추정해 다음 달을 채점했을 때 Brier 개선이 0보다
+              큰 가장 구체적인 후보를 행마다 쓴다. 1일에는 가산 모형(칸 빈도 + 내재/실현 변동성 비율)이 같은 날짜의 칸 빈도보다 나을 때만 그것으로 바꾼다.
             </p>
+            <p className="mt-1 text-xs text-muted-foreground tabular-nums">사용 근거 — {sigmaUsedList(R.rows)}</p>
+            {addNote && <p className="mt-1 text-xs tabular-nums">{addNote}</p>}
             <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-              {R.rows.map((r) => `${r.N}일 ${Object.entries(r.wf ?? {}).map(([k, v]) => `${k} ${(v.up * 100).toFixed(1)}/${(v.dn * 100).toFixed(1)}`).join(" · ")}`).join(" ｜ ")} (%p)
+              {R.rows.map((r) => `${r.N}일 ${Object.entries(r.wf ?? {}).map(([k, v]) => `${sigmaSrcShort(k)} ${(v.up * 100).toFixed(1)}/${(v.dn * 100).toFixed(1)}`).join(" · ")}`).join(" ｜ ")} (%p)
             </p>
           </div>
         </div>
