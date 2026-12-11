@@ -213,3 +213,11 @@ export function ivMinusReal(iv: number | null | undefined, real: number | null |
   if (iv == null || real == null || Number.isNaN(iv) || Number.isNaN(real)) return null;
   return iv - real;
 }
+
+/** 장기 추세 판정 문구의 색 — daily_report.py 의 4분류(장기 상승 / 장기 상승 · 약화 / 장기 약세 · 초기 / 장기 약세) */
+export function longTone(verdict: string | undefined | null): Tone {
+  if (!verdict) return "neutral";
+  if (verdict.startsWith("장기 상승")) return "high";
+  if (verdict.startsWith("장기 약세")) return "bad";
+  return "neutral";
+}

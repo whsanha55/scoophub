@@ -2,7 +2,8 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import type { DailyReport, ReportTicker } from "../types";
-import { fmtPrice, fmtPct, fmtProb, verdictOf } from "../lib/format";
+import type { Horizon } from "../types";
+import { TONE_TEXT, fmtPrice, fmtPct, fmtProb, longTone, verdictOf } from "../lib/format";
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "target" | "stop" }) {
   return (
@@ -16,10 +17,39 @@ function Tile({ label, value, sub, tone }: { label: string; value: string; sub: 
   );
 }
 
+function HorizonBox({ h, mark, tone, show }: { h: Horizon; mark: string; tone: "long" | "mid" | "near"; show: "full" | "short" }) {
+  const color = tone === "long" ? TONE_TEXT[longTone(h.verdict)] : "text-foreground";
+  const lines = show === "full" ? h.lines : [h.summary ?? "", h.detail ?? ""].filter(Boolean);
+  return (
+    <div className="min-w-0 rounded-lg border border-border p-3">
+      <div className="text-xs font-semibold text-muted-foreground">
+        {mark} {h.title}
+      </div>
+      <div className={`mt-1 break-keep text-sm font-semibold ${color}`}>{h.verdict}</div>
+      <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+        {lines.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+      {h.levels.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {h.levels.map((lv) => (
+            <span key={lv.label} title={lv.note ?? undefined} className="rounded-md border border-border px-1.5 py-0.5 text-[11px]">
+              <span className="text-muted-foreground">{lv.label} </span>
+              <span className="font-medium tabular-nums">{lv.value}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReportBody({ ticker, r }: { ticker: string; r: ReportTicker }) {
   const v = verdictOf(r.score);
   const tg = r.target;
   const f63 = tg?.reach?.["63"] ?? null;
+  const H = r.horizons;
   return (
     <CardContent className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -30,20 +60,13 @@ function ReportBody({ ticker, r }: { ticker: string; r: ReportTicker }) {
         </span>
       </div>
 
-      <ul className="grid gap-1 text-sm sm:grid-cols-2">
-        {r.checks.map((c) => (
-          <li key={c.name} className={c.ok ? "" : "text-muted-foreground"}>
-            <span className={c.ok ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>{c.ok ? "✓" : "✗"}</span> {c.name}
-            {c.ok && <span className="font-medium"> · {c.value}</span>}
-          </li>
-        ))}
-      </ul>
-
-      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-        {r.reasons.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
+      {H && (
+        <div className="grid gap-2 lg:grid-cols-3">
+          <HorizonBox h={H.long} mark="🔭" tone="long" show="short" />
+          <HorizonBox h={H.mid} mark="📅" tone="mid" show="short" />
+          <HorizonBox h={H.near} mark="⚡" tone="near" show="short" />
+        </div>
+      )}
 
       {tg ? (
         <>
@@ -70,7 +93,32 @@ function ReportBody({ ticker, r }: { ticker: string; r: ReportTicker }) {
       <p className="text-sm">
         <span className="font-semibold">한 줄:</span> {r.conclusion}
       </p>
-      <p className="text-xs text-muted-foreground">4개 시간축 신호: {r.signals_line || "-"}</p>
+
+      <details className="rounded-lg border border-border p-3 text-sm">
+        <summary className="cursor-pointer font-medium">근거·상세 (저평가 4조건 · 지평별 전체 문장 · 시간축 신호 · 옵션 시계판)</summary>
+        <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+          {r.checks.map((c) => (
+            <li key={c.name} className={c.ok ? "" : "text-muted-foreground"}>
+              <span className={c.ok ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>{c.ok ? "✓" : "✗"}</span> {c.name}
+              {c.ok && <span className="font-medium"> · {c.value}</span>}
+            </li>
+          ))}
+        </ul>
+        {H && (
+          <div className="mt-3 grid gap-2 lg:grid-cols-3">
+            <HorizonBox h={H.long} mark="🔭" tone="long" show="full" />
+            <HorizonBox h={H.mid} mark="📅" tone="mid" show="full" />
+            <HorizonBox h={H.near} mark="⚡" tone="near" show="full" />
+          </div>
+        )}
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
+          {r.reasons.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-muted-foreground">4개 시간축 신호: {r.signals_line || "-"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">옵션 시계판: {r.options_line || "-"}</p>
+      </details>
     </CardContent>
   );
 }

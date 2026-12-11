@@ -152,6 +152,17 @@ export type ReportDist = { n: number; mean: number; median: number; p10: number;
 /** 같은 상태 날들의 실제 경로에서 목표·손절에 닿은 비율 */
 export type Reach = { n: number; target_any: number; stop_any: number; target_first: number; stop_first: number } | null;
 
+/** 지평별 보기 한 장 — 장기 추세 · 중기 · 근시일 */
+export type Horizon = {
+  title: string;
+  verdict: string;
+  lines: string[];
+  levels: { label: string; value: string; note?: string }[];
+  summary?: string;
+  detail?: string;
+  levels_short?: string;
+};
+
 export type ReportTicker = {
   close: number;
   as_of: string;
@@ -192,6 +203,7 @@ export type ReportTicker = {
   options?: Record<string, unknown> | null;
   options_line?: string;
   sizing?: unknown;
+  horizons?: { long: Horizon; mid: Horizon; near: Horizon };
 };
 
 export type DailyReport = {
