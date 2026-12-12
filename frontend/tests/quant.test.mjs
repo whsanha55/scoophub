@@ -18,6 +18,8 @@ import {
   rangeDirection,
   SIGMA_ADD_SRC,
   sigmaAddNote,
+  sigmaAhNote,
+  sigmaLogitShift,
   sigmaDeltaWord,
   sigmaSrcShort,
   sigmaUsedList,
@@ -298,4 +300,52 @@ test("시그마 레인지 예측 근거 — src 가 가산 모형인 행만 가�
   assert.equal(sigmaAddNote({ ...add, terc: 2 }).includes("3분위 높음) → 상단 더 닿음 · 하단 더 닿음"), true, "3분위를 바꾸면 오늘 효과도 바뀐다");
   assert.equal(sigmaAddNote({ ...add, terc: 1 }).includes("상단 거의 그대로 · 하단 더 닿음"), true, "상·하 효과가 다르면 따로 말한다");
   assert.equal(sigmaAddNote(null), null, "가산 모형을 쓰지 않은 행에는 설명이 없다");
+});
+
+test("시간외 층(그림자) 설명 — 실제 페이로드(QQQ 2026-12-11) 숫자로 반영 시 확률을 미리 계산하고, 자격 있는 날은 백엔드 값을 그대로 쓴다", () => {
+  assert.equal(sigmaAhNote(null, 0.2, 0.2), null, "ah 가 없는 행(옛 페이로드·1일 외)에는 설명이 없다");
+  assert.equal(sigmaLogitShift(0.5, 0, 1), 0.5, "β=0 이면 확률 그대로");
+  // sigma_range.json → tickers.QQQ.rows[0] (2026-12-13 01:31 생성분): 발행 17.53/21.54% · x +0.0242σ · β +2.350/−1.307
+  const qqq = {
+    bar: "18:00",
+    x: 0.02420864416697683,
+    ah: 0.0006400435098325996,
+    why: "",
+    live: false,
+    new: false,
+    n: 648,
+    n_pairs: 721,
+    skill_ah: [0.14121324789448098, 0.034010416870235094],
+    skill_add: [0.059178405350844066, 0.002881600393798811],
+    beta: [2.3504288864161196, -1.3073370440631524],
+    eligible: false,
+    applied: false,
+  };
+  assert.equal(
+    sigmaAhNote(qqq, 0.1752677423976023, 0.21538907360269888),
+    "시간외 층(그림자 — 아직 발행 확률에 반영하지 않음): 18:00 ET 봉 시간외 수익률 +0.06% = x +0.02σ → 반영 시 1일 상단 17.5% → 18.4% · 하단 21.5% → 21.0% · 걸어가며 스킬 상/하 +14.1%/+3.4% vs 가산 모형 +5.9%/+0.3% · 이미 발행된 날이라 확률 고정",
+    "회차 49 검증의 미리보기(상 17.53 → 18.36% · 하 21.54 → 21.01%)와 같아야 한다",
+  );
+  // 자격 있는 새 발행일 — 백엔드가 낸 확률을 그대로 보여준다(화면 계산 아님)
+  const eligible = sigmaAhNote({ ...qqq, new: true, eligible: true, p_up: 0.25, p_dn: 0.19 }, 0.1752677423976023, 0.21538907360269888);
+  assert.equal(eligible?.includes("반영 시 1일 상단 17.5% → 25.0% · 하단 21.5% → 19.0%"), true);
+  assert.equal(eligible?.endsWith("vs 가산 모형 +5.9%/+0.3%"), true, "새 발행일이고 자격이 있으면 이유 문구가 없다");
+  const noGate = sigmaAhNote({ ...qqq, new: true, eligible: false }, 0.2, 0.2);
+  assert.equal(noGate?.endsWith("자격 없음(게이트 미통과)"), true, "새 발행일인데 게이트를 못 넘으면 그렇게 말한다");
+  // live — 반영된 날은 화살표 없이 반영된 값만
+  const applied = sigmaAhNote({ ...qqq, live: true, new: true, eligible: true, applied: true, p_up: 0.25, p_dn: 0.19 }, 0.25, 0.19);
+  assert.equal(applied?.startsWith("시간외 층(사용 중): 18:00 ET 봉"), true);
+  assert.equal(applied?.includes("→ 1일 상단 25.0% · 하단 19.0%(층 반영) ·"), true, "반영된 날은 '반영 시' 미리보기가 아니다");
+  // x 가 없거나 자료가 없으면 이유만
+  assert.equal(sigmaAhNote({ ...qqq, bar: "", x: null, ah: null, why: "당일 시간외 봉 없음" }, 0.2, 0.2), "시간외 층 — 미적용: 당일 시간외 봉 없음");
+  assert.equal(sigmaAhNote({ ...qqq, x: null, ah: null, why: "" }, 0.2, 0.2), "시간외 층 — 미적용: 당일 시간외 봉 없음", "이유가 비어도 기본 문구");
+  assert.equal(
+    sigmaAhNote({ ...qqq, error: "시간외 봉 자료 없음" }, 0.2, 0.2),
+    "시간외 층 — 미적용: 시간외 봉 자료 없음",
+    "자료 오류는 error 문구를 그대로",
+  );
+  // SOXX 2026-12-11: x 0 → 확률 그대로
+  const soxx = sigmaAhNote({ ...qqq, x: 0.0, ah: 0.0, skill_ah: [0.09071524682422094, 0.06769860713735565], skill_add: [0.012141282383171137, -0.0003282536474011888], beta: [2.251251621105582, -2.182609895770978] }, 0.2071135993112689, 0.20581775836596908);
+  assert.equal(soxx?.includes("시간외 수익률 +0.00% = x +0.00σ → 반영 시 1일 상단 20.7% → 20.7% · 하단 20.6% → 20.6%"), true);
+  assert.equal(soxx?.includes("걸어가며 스킬 상/하 +9.1%/+6.8% vs 가산 모형 +1.2%/0.0%"), true, "-0.03%p 는 fmtSkill 이 0.0% 로 보인다");
 });

@@ -300,3 +300,41 @@ export function sigmaAddNote(
   const shift = du == null || dd == null ? "" : ` → 상단 ${sigmaDeltaWord(du)} · 하단 ${sigmaDeltaWord(dd)}`;
   return `오늘 내재/실현 변동성 비율 ${a.ratio.toFixed(2)}배(3분위 ${SIGMA_TERC[a.terc] ?? "?"})${shift} · 걸어가며 스킬 상/하 ${fmtSkill(a.skill_add[0])}/${fmtSkill(a.skill_add[1])} vs 칸 빈도 ${fmtSkill(a.skill_cur[0])}/${fmtSkill(a.skill_cur[1])}`;
 }
+
+/** 로짓에 β·x 만큼 더한 확률 — `sigma_range.py` 의 `_sigmoid(_logit(p) + β·x)` 와 같은 식 */
+export function sigmaLogitShift(p: number, beta: number, x: number): number {
+  return 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + beta * x)));
+}
+
+type SigmaAhLike = {
+  bar: string;
+  x: number | null;
+  ah: number | null;
+  why: string;
+  live: boolean;
+  new: boolean;
+  skill_ah: number[];
+  skill_add: number[];
+  beta: number[];
+  eligible: boolean;
+  applied: boolean;
+  p_up?: number;
+  p_dn?: number;
+  error?: string;
+};
+
+/** 시간외 층(1일 행)의 설명 — 쓴 봉·시간외 수익률·x·(반영 시) 상·하단 확률·걸어가며 스킬 비교·상태.
+ * 발행 확률은 백엔드가 낸 `ah.p_up/p_dn` 을 쓰고, 없으면(이미 발행된 날처럼 자격이 없어 내지 않은 경우) 같은 식으로 미리보기를 계산해 '반영 시'라고 밝힌다. ah 가 없으면 null */
+export function sigmaAhNote(a: SigmaAhLike | null | undefined, pUp: number, pDn: number): string | null {
+  if (!a) return null;
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+  if (a.error) return `시간외 층 — 미적용: ${a.error}`;
+  if (a.x == null) return `시간외 층 — 미적용: ${a.why || "당일 시간외 봉 없음"}`;
+  const pu = a.p_up ?? sigmaLogitShift(pUp, a.beta?.[0] ?? 0, a.x);
+  const pd = a.p_dn ?? sigmaLogitShift(pDn, a.beta?.[1] ?? 0, a.x);
+  const state = a.applied ? "사용 중" : a.live ? "미적용" : "그림자 — 아직 발행 확률에 반영하지 않음";
+  const why = a.applied ? "" : a.new ? (a.eligible ? "" : " · 자격 없음(게이트 미통과)") : " · 이미 발행된 날이라 확률 고정";
+  const prob = a.applied ? `1일 상단 ${pct(pu)} · 하단 ${pct(pd)}(층 반영)` : `반영 시 1일 상단 ${pct(pUp)} → ${pct(pu)} · 하단 ${pct(pDn)} → ${pct(pd)}`;
+  const ret = a.ah == null ? "" : `시간외 수익률 ${a.ah >= 0 ? "+" : ""}${(a.ah * 100).toFixed(2)}% = `;
+  return `시간외 층(${state}): ${a.bar} ET 봉 ${ret}x ${a.x >= 0 ? "+" : ""}${a.x.toFixed(2)}σ → ${prob} · 걸어가며 스킬 상/하 ${fmtSkill(a.skill_ah?.[0])}/${fmtSkill(a.skill_ah?.[1])} vs 가산 모형 ${fmtSkill(a.skill_add?.[0])}/${fmtSkill(a.skill_add?.[1])}${why}`;
+}
