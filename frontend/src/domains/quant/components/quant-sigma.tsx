@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { SigmaReport, SigmaRow } from "../types";
-import { SIGMA_ADD_SRC, TONE_TEXT, fmtPrice, rangeDirection, sigmaAddNote, sigmaSrcShort, sigmaUsedList, touchPartsOk } from "../lib/format";
+import { SIGMA_ADD_SRC, TONE_TEXT, fmtPrice, rangeDirection, sigmaAddNote, sigmaAhNote, sigmaSrcShort, sigmaUsedList, touchPartsOk } from "../lib/format";
 
 const pc = (v: number | null | undefined, d = 1) => (v == null || Number.isNaN(v) ? "-" : `${(v * 100).toFixed(d)}%`);
 const pp = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
@@ -20,6 +20,8 @@ export function SigmaSection({ sr }: { sr: SigmaReport }) {
   const tr = R.track;
   const byN = Object.entries(tr.by_N ?? {});
   const addNote = sigmaAddNote(R.rows.find((r) => r.src === SIGMA_ADD_SRC)?.add);
+  const ahRow = R.rows.find((r) => r.ah);
+  const ahNote = ahRow ? sigmaAhNote(ahRow.ah, ahRow.p_up, ahRow.p_dn) : null;
   const toneOf = (r: SigmaRow) => (rangeDirection(r.fu, r.fd) === "하단 먼저" ? TONE_TEXT.bad : rangeDirection(r.fu, r.fd) === "상단 먼저" ? TONE_TEXT.high : "text-muted-foreground");
   return (
     <Card className="min-w-0" data-testid="sigma-section">
@@ -118,6 +120,11 @@ export function SigmaSection({ sr }: { sr: SigmaReport }) {
             </p>
             <p className="mt-1 text-xs text-muted-foreground tabular-nums">사용 근거 — {sigmaUsedList(R.rows)}</p>
             {addNote && <p className="mt-1 text-xs tabular-nums">{addNote}</p>}
+            {ahNote && (
+              <p className="mt-1 text-xs tabular-nums" data-testid="sigma-ah-note">
+                {ahNote}
+              </p>
+            )}
             <p className="mt-1 text-xs text-muted-foreground tabular-nums">
               {R.rows.map((r) => `${r.N}일 ${Object.entries(r.wf ?? {}).map(([k, v]) => `${sigmaSrcShort(k)} ${(v.up * 100).toFixed(1)}/${(v.dn * 100).toFixed(1)}`).join(" · ")}`).join(" ｜ ")} (%p)
             </p>

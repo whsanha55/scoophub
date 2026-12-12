@@ -420,6 +420,36 @@ export type SigmaAdd = {
   terc: number;
 };
 
+/** 시간외 층(연구 로그 2026-12-13 회차 48·49) — 미국 정규장 종가 뒤 애프터마켓 수익률을 1일 가산 모형의 로짓에 더한 층. 1일 행에만 들어오고 나머지는 null.
+ * live=false(그림자)인 동안 발행 확률은 바뀌지 않고 기록만 한다 */
+export type SigmaAh = {
+  /** 쓴 애프터마켓 60분 봉의 시작 시각(동부시) — 온전한 날 "18:00", 반일 "16:00" */
+  bar: string;
+  /** (애프터마켓 봉 종가 ÷ 조정 전 일봉 종가 − 1) ÷ 1일 밴드 폭, ±3으로 자름 — 없으면 null */
+  x: number | null;
+  /** 애프터마켓 수익률 자체(소수) */
+  ah: number | null;
+  /** x 가 없는 이유 */
+  why: string;
+  /** 참이면 자격 있는 날의 발행 확률에 층을 더한다 */
+  live: boolean;
+  /** 새 발행일인가 — 이미 발행된 날은 확률을 바꾸지 않는다 */
+  new: boolean;
+  n: number;
+  n_pairs: number;
+  /** 걸어가며 Brier 스킬(0~1) 상/하 — 시간외 층 / 같은 날짜의 가산 모형 */
+  skill_ah: [number, number];
+  skill_add: [number, number];
+  /** 마지막 달에 추정된 β 상/하 */
+  beta: [number, number];
+  eligible: boolean;
+  applied: boolean;
+  /** 층을 더한 뒤의 확률 — 자격 있는 날에만 백엔드가 넣는다 */
+  p_up?: number;
+  p_dn?: number;
+  error?: string;
+};
+
 /** 시그마 레인지 방향 예측(sigma_range.py) — N일 ±1σ 밴드·도달 확률·실제 도달 */
 export type SigmaRow = {
   N: number;
@@ -450,6 +480,8 @@ export type SigmaRow = {
   call_gap: number;
   /** 가산 모형 상세 — 1일(ADD_NS) 행에만 있고 나머지는 null */
   add: SigmaAdd | null;
+  /** 시간외 층 상세 — 1일 행에만 있고 나머지는 null (옛 페이로드에는 키가 없다) */
+  ah?: SigmaAh | null;
 };
 
 export type SigmaTrack = {
