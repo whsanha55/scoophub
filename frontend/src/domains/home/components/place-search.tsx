@@ -1,27 +1,63 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MIN_PLACE_QUERY_LENGTH, usePlaceSearch } from "../hooks/use-place-search";
+import { usePlaceMap } from "../hooks/use-place-map";
+import type { PlaceMapStatus } from "../hooks/use-place-map";
+import { kakaoSdkUrlFor } from "../lib/kakao-map";
+import type { KakaoMapProps, PlaceSource } from "../lib/kakao-map";
 import type { Place } from "../types";
 
-interface PlaceSearchProps {
+interface PlaceSearchProps extends KakaoMapProps {
   label: string;
   selected: Place | null;
-  onSelect: (place: Place) => void;
+  // source: 검색 결과(목록·Enter·마커)인지 지도(클릭·핀 드래그)인지
+  onSelect: (place: Place, source: PlaceSource) => void;
   onClear: () => void;
 }
 
+// 지도 영역 아래 한 줄. 지도를 불러오지 못해도 검색은 그대로 쓸 수 있다고 알린다.
+function mapNotice(status: Exclude<PlaceMapStatus, "off">, outOfKorea: boolean): string {
+  switch (status) {
+    case "loading":
+      return "지도 불러오는 중…";
+    case "failed":
+      return "지도를 불러오지 못해 검색으로만 위치를 선택할 수 있습니다";
+    case "ready":
+      return outOfKorea
+        ? "한국 안의 위치만 선택할 수 있습니다"
+        : "지도를 클릭하거나 핀을 끌어서 위치를 조정할 수 있습니다";
+  }
+}
+
 // 장소 검색(회사명·주소·단지명). 검색어가 2글자 이상이고 입력이 멈추면 찾고, 결과에서 고르면 위치가 정해진다.
-export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchProps) {
+// JavaScript 키가 있으면 검색칸 아래에 카카오 지도가 붙어 검색 결과가 마커로 보이고, 지도 클릭·핀 드래그로도 위치를 정한다.
+// 키가 없거나 지도를 불러오지 못하면 지도 없이 검색만으로 동작한다.
+export function PlaceSearch({ label, selected, onSelect, onClear, kakaoJsKey, kakaoJsSdkUrl }: PlaceSearchProps) {
   const inputId = useId();
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   const { query, setQuery, places, loading, error } = usePlaceSearch();
+  const map = usePlaceMap({
+    containerRef: mapContainerRef,
+    sdkUrl: kakaoSdkUrlFor(kakaoJsKey, kakaoJsSdkUrl),
+    places,
+    selected,
+    onSelect,
+  });
   // 검색어가 짧을 때는 "결과 없음"을 보이지 않는다.
   const searched = query.trim().length >= MIN_PLACE_QUERY_LENGTH;
   const empty = searched && !loading && error === null && places.length === 0;
+  // 지도에서 고른 위치는 주소로 보인다(장소 이름은 주소이거나 "지도에서 선택한 위치"다). 검색 결과는 장소 이름 그대로.
+  const chosen =
+    selected === null
+      ? ""
+      : map.pickedOnMap
+        ? `지도에서 선택: ${map.geocoding ? "주소 찾는 중…" : (selected.road_address_name || selected.address_name || selected.place_name)}`
+        : `위치: ${selected.place_name}`;
 
   return (
     <div className="min-w-0 space-y-1.5">
@@ -36,17 +72,19 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
           if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
           e.preventDefault();
           const first = places[0];
-          if (first !== undefined) onSelect(first);
+          if (first !== undefined) map.select(first, "search");
         }}
         placeholder="회사명·주소·단지명 (2글자 이상)"
         autoComplete="off"
       />
       <p className="sr-only" aria-live="polite">
-        {!searched
-          ? `검색어는 ${MIN_PLACE_QUERY_LENGTH}글자 이상 입력하세요`
-          : loading
-            ? "검색 중"
-            : error ?? (empty ? "검색 결과가 없습니다" : `검색 결과 ${places.length}건`)}
+        {map.geocoding
+          ? "주소 찾는 중"
+          : !searched
+            ? `검색어는 ${MIN_PLACE_QUERY_LENGTH}글자 이상 입력하세요`
+            : loading
+              ? "검색 중"
+              : error ?? (empty ? "검색 결과가 없습니다" : `검색 결과 ${places.length}건`)}
       </p>
       {loading && <p className="text-xs text-muted-foreground">검색 중…</p>}
       {error !== null && <p className="text-xs text-destructive">{error}</p>}
@@ -57,7 +95,7 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
             <li key={`${place.lng},${place.lat},${index}`}>
               <button
                 type="button"
-                onClick={() => onSelect(place)}
+                onClick={() => map.select(place, "search")}
                 className="flex w-full cursor-pointer flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
@@ -80,12 +118,30 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
           ))}
         </ul>
       )}
+      {/* JavaScript 키가 있을 때만 지도 영역이 있다. 지도는 SDK 가 준비된 뒤 클라이언트에서 이 영역 안에 그려진다
+          (relative: SDK 가 절대 위치로 넣는 노드가 영역 안에만 놓이게). */}
+      {map.status !== "off" && (
+        <div className="min-w-0 space-y-1">
+          {map.status !== "failed" && (
+            <div
+              ref={mapContainerRef}
+              className="relative h-64 w-full overflow-hidden rounded-lg border border-border bg-muted"
+            />
+          )}
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {mapNotice(map.status, map.outOfKorea)}
+          </p>
+        </div>
+      )}
       {selected !== null && (
         <span className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-4xl bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-          <span className="[overflow-wrap:anywhere]">위치: {selected.place_name}</span>
+          <span className="[overflow-wrap:anywhere]">{chosen}</span>
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => {
+              map.resetPick();
+              onClear();
+            }}
             aria-label="선택한 장소 지우기"
             className="cursor-pointer rounded-sm p-0.5 hover:bg-muted"
           >

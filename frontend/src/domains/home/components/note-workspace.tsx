@@ -6,6 +6,7 @@ import { useHomeAdjust } from "../hooks/use-home-adjust";
 import { useHomeNote } from "../hooks/use-home-note";
 import { useHomeScore } from "../hooks/use-home-score";
 import { candidatePatchFrom, destinationPatchFrom } from "../lib/forms";
+import type { KakaoMapProps } from "../lib/kakao-map";
 import type { Candidate, Destination } from "../types";
 import { AdjustmentPanel } from "./adjustment-panel";
 import { CandidateDetail } from "./candidate-detail";
@@ -22,7 +23,7 @@ interface DialogState<T> {
 }
 
 // 비교 노트 하나의 화면: 헤더 · 목적지 · 평점 기준 · 순위표 · 상세. 노트 id 가 바뀌면 새로 띄운다(key).
-export function NoteWorkspace({ noteId }: { noteId: number }) {
+export function NoteWorkspace({ noteId, kakaoJsKey, kakaoJsSdkUrl }: { noteId: number } & KakaoMapProps) {
   const noteState = useHomeNote(noteId);
   const adjust = useHomeAdjust(noteState.note, noteState.applySavedSettings);
   const score = useHomeScore(noteState.note, noteState.stats, adjust.values);
@@ -135,6 +136,8 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
             destinationTarget === null ? null : () => noteState.deleteDestination(destinationTarget.id)
           }
           error={noteState.error}
+          kakaoJsKey={kakaoJsKey}
+          kakaoJsSdkUrl={kakaoJsSdkUrl}
         />
       )}
 
@@ -154,6 +157,8 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
           }
           onDelete={candidateTarget === null ? null : () => noteState.deleteCandidate(candidateTarget.id)}
           error={noteState.error}
+          kakaoJsKey={kakaoJsKey}
+          kakaoJsSdkUrl={kakaoJsSdkUrl}
         />
       )}
     </div>

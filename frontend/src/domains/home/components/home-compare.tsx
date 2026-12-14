@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHomeNotes } from "../hooks/use-home-notes";
+import type { KakaoMapProps } from "../lib/kakao-map";
 import { NotePicker } from "./note-picker";
 import { NoteWorkspace } from "./note-workspace";
 
 // 사는곳 비교 화면: 비교 노트 고르기·만들기와, 고른 노트의 내용.
-export function HomeCompare() {
+export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const { notes, loading, error, fetchNotes, createNote, deleteNote } = useHomeNotes();
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -53,7 +54,7 @@ export function HomeCompare() {
           </p>
         )
       ) : (
-        <NoteWorkspace key={activeId} noteId={activeId} />
+        <NoteWorkspace key={activeId} noteId={activeId} kakaoJsKey={kakaoJsKey} kakaoJsSdkUrl={kakaoJsSdkUrl} />
       )}
     </div>
   );
