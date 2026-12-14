@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   TrendingUp,
   Tag,
+  Home,
   Cloud,
   Wrench,
   Gamepad2,
@@ -34,6 +35,7 @@ const navItems = [
   { title: "주식", href: "/stock", icon: TrendingUp },
   { title: "퀀트", href: "/quant", icon: Activity },
   { title: "핫딜", href: "/hotdeal", icon: Tag },
+  { title: "사는곳", href: "/home", icon: Home },
   { title: "날씨", href: "/weather", icon: Cloud },
   { title: "게임", href: "/game", icon: Gamepad2 },
   { title: "계산기", href: "/calculators", icon: Calculator },
@@ -42,11 +44,13 @@ const navItems = [
 
 function AppSidebar() {
   const pathname = usePathname();
-  // 비로그인(user=null)은 '시스템 관리'를 숨김. '핫딜'은 개인 추천 피드라 관리자에게만 노출.
+  // 비로그인(user=null)은 '시스템 관리'를 숨김. '핫딜'은 개인 추천 피드라, '사는곳'은 개인 비교 노트라
+  // 관리자에게만 노출.
   const { user } = useAuth();
   const visibleNavItems = navItems.filter((item) => {
     if (item.href === "/system") return Boolean(user);
     if (item.href === "/hotdeal") return Boolean(user?.is_super);
+    if (item.href === "/home") return Boolean(user?.is_super);
     return true;
   });
 
