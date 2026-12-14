@@ -199,7 +199,8 @@ function valueLeg(
   };
 }
 
-// 방문 1회 비용(원) = 편도 요금 × 2 + 주차비(자차 목적지만, 방문 1회당 한 번)
+// 방문 1회 비용(원) = 편도 요금 × 2 + 주차비(자차 목적지만, 방문 1회당 한 번).
+// 요금을 재지 못한 구간(fareWon null)은 비용 없음(0원)으로 두고 상세에 "요금 미측정"으로 알린다.
 function costPerVisit(leg: ValueLeg): number {
   const parking = leg.destination.mode === "CAR" ? leg.destination.parking_won ?? 0 : 0;
   return (leg.fareWon ?? 0) * 2 + parking;

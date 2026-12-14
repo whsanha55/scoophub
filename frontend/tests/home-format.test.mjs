@@ -22,6 +22,7 @@ const {
   formatWan,
   kakaoMapHref,
   kindLabel,
+  legFareLabel,
   legTimeLabel,
   legWarnings,
   modeLabel,
@@ -78,6 +79,12 @@ test("원은 쉼표를 넣어 정수 원으로, 예산 대비 비율은 정수 %
   assert.equal(formatWon(null), "-");
   assert.equal(formatPercent(0.889), "89%");
   assert.equal(formatPercent(1.17770009199632), "118%");
+});
+
+test("구간 요금: 재면 '1,250원', 요금을 재지 못한 구간(fare_won null)은 '요금 미측정'", () => {
+  assert.equal(legFareLabel(1250), "1,250원");
+  assert.equal(legFareLabel(0), "0원");
+  assert.equal(legFareLabel(null), "요금 미측정");
 });
 
 test("측정 신뢰도: 10개 이상 안정, 4~9개 보통, 3개 이하 측정 중(서버 값이 없으면 표본 수로 정한다)", () => {

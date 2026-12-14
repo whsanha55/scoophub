@@ -70,6 +70,12 @@ export function formatWon(won: number | null): string {
   return won === null ? "-" : `${Math.round(won).toLocaleString("ko-KR")}원`;
 }
 
+// 점수에 쓴 구간의 편도 요금 "1,250원". 요금을 재지 못한 구간(fare_won null)은 비용에 0 으로 들어가니
+// 비어 있는 채로 두지 않고 "요금 미측정"으로 알린다.
+export function legFareLabel(fareWon: number | null): string {
+  return fareWon === null ? "요금 미측정" : formatWon(fareWon);
+}
+
 // 비율 "89%" — 정수 %.
 export function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;

@@ -16,9 +16,9 @@ import {
   formatLegMinutes,
   formatMinutes,
   formatScore,
-  formatWon,
   kakaoMapHref,
   kindLabel,
+  legFareLabel,
   legTimeLabel,
   modeLabel,
   tempLegLabel,
@@ -105,7 +105,12 @@ function LegDetail({ leg, onRecordTemp }: { leg: ScoredLeg; onRecordTemp: (text:
           : legTimeLabel(leg)}
     </strong>,
   ];
-  if (leg.fareWon !== null) parts.push(<span key="fare">{formatWon(leg.fareWon)}</span>);
+  // 점수에 쓴 구간은 요금이 없어도(비용 0 으로 계산) 칸을 비우지 않고 "요금 미측정"으로 알린다.
+  parts.push(
+    <span key="fare" className={leg.fareWon === null ? "text-muted-foreground" : undefined}>
+      {legFareLabel(leg.fareWon)}
+    </span>,
+  );
   if (prediction !== null && prediction.distance_m !== null) {
     parts.push(<span key="distance">{formatKilometers(prediction.distance_m)}</span>);
   }
