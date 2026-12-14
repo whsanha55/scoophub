@@ -1,0 +1,142 @@
+// 사는곳 비교 표시 규칙(기획서 4.2·5.7). 서버 값·점수 결과를 화면 글자로 바꾼다.
+// ±는 구간 통상 시간과 하루 왕복에만 붙이고 평점에는 붙이지 않는다.
+import type { Candidate, CandidateKind, Confidence, Destination, MeasureNowResult, TravelMode } from "../types";
+
+const KIND_LABELS: Record<CandidateKind, string> = {
+  APARTMENT: "아파트",
+  VILLA: "빌라·다세대",
+  OFFICETEL: "오피스텔",
+  DETACHED: "단독주택",
+  TOWN: "동네",
+};
+
+const MODE_LABELS: Record<TravelMode, string> = {
+  TRANSIT: "대중교통",
+  CAR: "자차",
+};
+
+const CONFIDENCE_LABELS: Record<Confidence, string> = {
+  STABLE: "안정",
+  NORMAL: "보통",
+  MEASURING: "측정 중",
+};
+
+// 슬롯 판정·측정 시각은 모두 KST 다(기획서 5.7절).
+const KST = "Asia/Seoul";
+const KST_DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: KST,
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const KST_WEEKDAY = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, weekday: "short" });
+
+// 분: 정수면 그대로, 아니면 소수 1자리까지(짝수 개 표본의 중앙값은 .5일 수 있다).
+export function formatMinutes(minutes: number): string {
+  return Number.isInteger(minutes) ? String(minutes) : minutes.toFixed(1);
+}
+
+// 구간 통상 시간 "22±2분". 오차가 없으면(임시값·예측) ±를 붙이지 않는다.
+export function formatLegMinutes(minutes: number, errorMinutes: number | null): string {
+  return `${formatMinutes(minutes)}${errorMinutes === null ? "" : `±${Math.round(errorMinutes)}`}분`;
+}
+
+// 하루 왕복 평균 "50±4분". 분은 정수로 반올림하고, 오차가 0이면 ±를 붙이지 않는다.
+export function formatDailyRoundTrip(minutes: number, errorMinutes: number): string {
+  return `${Math.round(minutes)}${errorMinutes > 0 ? `±${Math.round(errorMinutes)}` : ""}분`;
+}
+
+// 십진 반올림. 이진 부동소수점을 그대로 toFixed 하면 133.35 가 "133.3" 처럼 어긋난다.
+function roundHalfUp(value: number, digits: number): number {
+  return Math.round(Number(`${value}e${digits}`)) / 10 ** digits;
+}
+
+// 만원 "133.4만" — 소수 1자리.
+export function formatWan(wan: number): string {
+  return `${roundHalfUp(wan, 1).toFixed(1)}만`;
+}
+
+// 평점 "4.2" — 소수 1자리, ± 없음.
+export function formatScore(score: number): string {
+  return roundHalfUp(score, 1).toFixed(1);
+}
+
+// 원 "1,250원". 값이 없으면 "-".
+export function formatWon(won: number | null): string {
+  return won === null ? "-" : `${Math.round(won).toLocaleString("ko-KR")}원`;
+}
+
+// 비율 "89%" — 정수 %.
+export function formatPercent(ratio: number): string {
+  return `${Math.round(ratio * 100)}%`;
+}
+
+// 측정 신뢰도 안내. 서버가 신뢰도를 비워 두면 표본 수로 정한다(10개 이상·4개 이상·그 미만).
+export function confidenceLabel(confidence: Confidence | null, sampleCount: number): string {
+  const value = confidence ?? (sampleCount >= 10 ? "STABLE" : sampleCount >= 4 ? "NORMAL" : "MEASURING");
+  return CONFIDENCE_LABELS[value] ?? value;
+}
+
+export function kindLabel(kind: CandidateKind): string {
+  return KIND_LABELS[kind] ?? kind;
+}
+
+export function modeLabel(mode: TravelMode): string {
+  return MODE_LABELS[mode] ?? mode;
+}
+
+// KST 날짜·시각 "12/12 토 11:12". 파싱에 실패하면 빈 문자열.
+export function formatKstShort(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = Object.fromEntries(KST_DATE_TIME.formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts.month}/${parts.day} ${KST_WEEKDAY.format(date)} ${parts.hour}:${parts.minute}`;
+}
+
+// 보증금: 억 단위면 "3억", 아니면 "5,000만".
+function formatDeposit(depositWan: number): string {
+  return depositWan % 10_000 === 0
+    ? `${depositWan / 10_000}억`
+    : `${depositWan.toLocaleString("ko-KR")}만`;
+}
+
+// 후보지 짧은 비용 줄 "전세 3억·관리비 15만" / "보증 5,000만·월세 60만·관리비 10만".
+export function formatHousingLine(candidate: Pick<Candidate, "deposit_wan" | "rent_wan" | "fee_wan">): string {
+  const parts: string[] = [];
+  if (candidate.deposit_wan > 0) {
+    parts.push(`${candidate.rent_wan === 0 ? "전세" : "보증"} ${formatDeposit(candidate.deposit_wan)}`);
+  }
+  if (candidate.rent_wan > 0) parts.push(`월세 ${candidate.rent_wan.toLocaleString("ko-KR")}만`);
+  if (candidate.fee_wan > 0) parts.push(`관리비 ${candidate.fee_wan.toLocaleString("ko-KR")}만`);
+  return parts.length > 0 ? parts.join("·") : "주거 비용 미입력";
+}
+
+// 목적지 요약 "회사 A · 판교테크노밸리 · 주4회 · 08:30 도착 · 60분 이내".
+export function formatDestinationLine(destination: Destination): string {
+  const parts = [destination.name];
+  if (destination.place_name !== "" && destination.place_name !== destination.name) {
+    parts.push(destination.place_name);
+  }
+  parts.push(`주${destination.visits_per_week}회`, `${destination.arrive_time} 도착`);
+  if (destination.max_minutes !== null) parts.push(`${destination.max_minutes}분 이내`);
+  if (destination.mode === "CAR") parts.push(modeLabel("CAR"));
+  return parts.join(" · ");
+}
+
+// "지금 측정" 결과 "4건 측정, 실패 1건".
+export function formatMeasureResult(result: Pick<MeasureNowResult, "succeeded" | "failed">): string {
+  return `${result.succeeded}건 측정, 실패 ${result.failed.length}건`;
+}
+
+// 비용 점수 근거. 예산을 안 넣었으면 기준액(최저가 × 1.25) 대비 비율이다.
+export function costScoreReason(budgetRatio: number, budgetIsDefault: boolean): string {
+  return `${budgetIsDefault ? "기준액" : "예산"}의 ${formatPercent(budgetRatio)}`;
+}
+
+// 기준 예산 안내 "예산 150.0만" / "최저가 × 1.25 = 113.2만" / "예산 없음".
+export function budgetLabel(result: { budgetWan: number | null; budgetIsDefault: boolean }): string {
+  if (result.budgetWan === null) return "예산 없음";
+  return result.budgetIsDefault ? `최저가 × 1.25 = ${formatWan(result.budgetWan)}` : `예산 ${formatWan(result.budgetWan)}`;
+}
