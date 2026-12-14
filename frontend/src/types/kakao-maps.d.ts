@@ -36,6 +36,8 @@ export interface KakaoMarkerOptions {
   draggable?: boolean;
   // 마커를 눌렀을 때 지도의 click 을 막는다(마커 click 만 불린다).
   clickable?: boolean;
+  // 마커에 걸리는 이름(접근성·툴팁).
+  title?: string;
   zIndex?: number;
 }
 

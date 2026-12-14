@@ -36,6 +36,8 @@ interface PlaceMapOptions {
 
 // 핀을 검색 결과 마커 위에 둔다 — 결과를 고른 자리에는 마커와 핀이 겹치는데, 핀이 위에 있어야 드래그할 수 있다.
 const PIN_Z_INDEX = 1;
+// 핀의 이름. 결과 마커와 구분되게(마커에 걸리는 툴팁·접근성 이름).
+const PIN_TITLE = "선택한 위치";
 
 // SDK 의 처음 상태. 주소가 없으면 대기, 이 페이지에서 이미 그 주소로 끝난 결과가 있으면 그 결과(다시 열어도 지도가 바로
 // 보인다), 아니면 불러오는 중.
@@ -131,6 +133,7 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
       position: new maps.LatLng(view.lat, view.lng),
       draggable: true,
       clickable: true,
+      title: PIN_TITLE,
       zIndex: PIN_Z_INDEX,
     });
     const geocoder = new maps.services.Geocoder();

@@ -125,6 +125,8 @@ export function PlaceSearch({ label, selected, onSelect, onClear, kakaoJsKey, ka
           {map.status !== "failed" && (
             <div
               ref={mapContainerRef}
+              role="application"
+              aria-label="지도 — 검색 결과 마커를 누르거나 핀을 끌어 위치를 선택"
               className="relative h-64 w-full overflow-hidden rounded-lg border border-border bg-muted"
             />
           )}
