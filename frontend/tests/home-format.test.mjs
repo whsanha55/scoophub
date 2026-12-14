@@ -20,6 +20,7 @@ const {
   formatScore,
   formatWon,
   formatWan,
+  kakaoMapHref,
   kindLabel,
   legTimeLabel,
   legWarnings,
@@ -130,6 +131,26 @@ test("지금 측정 결과는 'N건 측정, 실패 N건'", () => {
   const failure = { candidate_id: 1, destination_id: 2, reason: "NO_RESULTS" };
   assert.equal(formatMeasureResult({ requested: 5, succeeded: 4, failed: [failure] }), "4건 측정, 실패 1건");
   assert.equal(formatMeasureResult({ requested: 6, succeeded: 6, failed: [] }), "6건 측정, 실패 0건");
+});
+
+test("카카오맵 링크: https://map.kakao.com 주소만 걸고 그 밖(다른 호스트·http·스키마 없음)은 걸지 않는다", () => {
+  const link = "https://map.kakao.com/link/by/popup/ToMap.do?by=kakao&app=web";
+  assert.equal(kakaoMapHref(link), link);
+  assert.equal(kakaoMapHref("HTTPS://MAP.KAKAO.COM/link/x"), "https://map.kakao.com/link/x");
+  assert.equal(kakaoMapHref(null), null);
+  for (const bad of [
+    "http://map.kakao.com/link/x",
+    "https://map.kakao.com.evil.example/link/x",
+    "https://evil.example/map.kakao.com/link",
+    "https://evil.example/?u=https://map.kakao.com/link",
+    "https://map.kakao.com:8443/link/x",
+    "map.kakao.com/link/x",
+    "javascript:alert(1)",
+    "",
+    "not a url",
+  ]) {
+    assert.equal(kakaoMapHref(bad), null, bad);
+  }
 });
 
 test("비용 점수 근거: 예산이 있으면 '예산의 89%', 없으면(최저가 × 1.25) '기준액의 80%'", () => {

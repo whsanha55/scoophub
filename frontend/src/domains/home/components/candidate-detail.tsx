@@ -17,6 +17,7 @@ import {
   formatMinutes,
   formatScore,
   formatWon,
+  kakaoMapHref,
   kindLabel,
   legTimeLabel,
   modeLabel,
@@ -49,12 +50,13 @@ function withSeparators(parts: ReactNode[]): ReactNode[] {
   );
 }
 
-// 카카오맵 길찾기 화면(새 탭). 서버가 준 주소가 http(s) 가 아니면 걸지 않는다.
+// 카카오맵 길찾기 화면(새 탭). 서버가 준 주소가 https://map.kakao.com 이 아니면 걸지 않는다(lib/format kakaoMapHref).
 function KakaoMapLink({ href }: { href: string | null }) {
-  if (href === null || !/^https?:\/\//.test(href)) return null;
+  const url = kakaoMapHref(href);
+  if (url === null) return null;
   return (
     <a
-      href={href}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 rounded-sm text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

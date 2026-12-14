@@ -81,6 +81,22 @@ export function formatKilometers(distanceM: number): string {
   return `${Number.isInteger(km) ? km : km.toFixed(1)}km`;
 }
 
+const KAKAO_MAP_HOST = "map.kakao.com";
+
+// "카카오맵으로 열기"에 걸 주소. 서버(카카오 응답)가 준 값은 외부 입력이라 https://map.kakao.com 주소일 때만 걸고,
+// 그 밖(다른 호스트·http·포트·스키마 없음·읽을 수 없는 값)은 null 로 걸지 않는다.
+export function kakaoMapHref(href: string | null): string | null {
+  if (href === null) return null;
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.hostname !== KAKAO_MAP_HOST || url.port !== "") return null;
+  return url.href;
+}
+
 // 구간의 유효 신뢰도. 서버가 신뢰도를 비워 두면 표본 수로 정한다(10개 이상·4개 이상·그 미만).
 function effectiveConfidence(confidence: Confidence | null, sampleCount: number): Confidence {
   return confidence ?? (sampleCount >= 10 ? "STABLE" : sampleCount >= 4 ? "NORMAL" : "MEASURING");
