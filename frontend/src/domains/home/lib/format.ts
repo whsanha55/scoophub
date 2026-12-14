@@ -1,6 +1,7 @@
 // 사는곳 비교 표시 규칙(기획서 4.2·5.7). 서버 값·점수 결과를 화면 글자로 바꾼다.
 // ±는 구간 통상 시간과 하루 왕복에만 붙이고 평점에는 붙이지 않는다.
 import type { Candidate, CandidateKind, Confidence, Destination, MeasureNowResult, TravelMode } from "../types";
+import type { ValueLeg } from "./score";
 
 const KIND_LABELS: Record<CandidateKind, string> = {
   APARTMENT: "아파트",
@@ -73,6 +74,12 @@ export function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
+// 거리 "24.2km" — 소수 1자리(정수면 소수 자리를 붙이지 않는다).
+export function formatKilometers(distanceM: number): string {
+  const km = distanceM / 1000;
+  return `${Number.isInteger(km) ? km : km.toFixed(1)}km`;
+}
+
 // 측정 신뢰도 안내. 서버가 신뢰도를 비워 두면 표본 수로 정한다(10개 이상·4개 이상·그 미만).
 export function confidenceLabel(confidence: Confidence | null, sampleCount: number): string {
   const value = confidence ?? (sampleCount >= 10 ? "STABLE" : sampleCount >= 4 ? "NORMAL" : "MEASURING");
@@ -139,4 +146,36 @@ export function costScoreReason(budgetRatio: number, budgetIsDefault: boolean): 
 export function budgetLabel(result: { budgetWan: number | null; budgetIsDefault: boolean }): string {
   if (result.budgetWan === null) return "예산 없음";
   return result.budgetIsDefault ? `최저가 × 1.25 = ${formatWan(result.budgetWan)}` : `예산 ${formatWan(result.budgetWan)}`;
+}
+
+// 순위표 구간 칸에 쓸 구간 값의 종류와 시간.
+export type LegTimeSource =
+  | { kind: "missing" }
+  | { kind: "typical"; minutes: number; errorMinutes: number | null }
+  | { kind: "temp" | "prediction"; minutes: number };
+
+// 구간 칸 글자. 임시값은 "측정 중(참고값)", 자차는 "예측", 값이 없으면 "미측정".
+export function legTimeLabel(leg: LegTimeSource): string {
+  switch (leg.kind) {
+    case "missing":
+      return "미측정";
+    case "typical":
+      return formatLegMinutes(leg.minutes, leg.errorMinutes);
+    case "temp":
+      return `측정 중(참고값) ${formatMinutes(leg.minutes)}분`;
+    case "prediction":
+      return `예측 ${formatMinutes(leg.minutes)}분`;
+  }
+}
+
+// 구간 경고 글자. 색만으로 알리지 않고 글자로 함께 보인다.
+export function legWarnings(
+  leg: Pick<ValueLeg, "arrivalOver" | "limitExceeded"> & { destination: Pick<Destination, "max_minutes"> },
+): string[] {
+  const warnings: string[] = [];
+  if (leg.arrivalOver) warnings.push("도착 시각 초과");
+  if (leg.limitExceeded && leg.destination.max_minutes !== null) {
+    warnings.push(`한계 초과(${leg.destination.max_minutes}분)`);
+  }
+  return warnings;
 }

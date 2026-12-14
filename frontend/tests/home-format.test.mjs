@@ -7,6 +7,7 @@ import {
   formatDailyRoundTrip,
   formatDestinationLine,
   formatHousingLine,
+  formatKilometers,
   formatKstShort,
   formatLegMinutes,
   formatMeasureResult,
@@ -16,6 +17,8 @@ import {
   formatWon,
   formatWan,
   kindLabel,
+  legTimeLabel,
+  legWarnings,
   modeLabel,
 } from "../src/domains/home/lib/format.ts";
 
@@ -133,4 +136,29 @@ test("기준 예산 안내: 예산은 '예산 150.0만', 없으면 '최저가 ×
   assert.equal(budgetLabel({ budgetWan: 150, budgetIsDefault: false }), "예산 150.0만");
   assert.equal(budgetLabel({ budgetWan: 113.22916666666667, budgetIsDefault: true }), "최저가 × 1.25 = 113.2만");
   assert.equal(budgetLabel({ budgetWan: null, budgetIsDefault: true }), "예산 없음");
+});
+
+test("자차 예측 거리는 km 소수 1자리 — 24200m → 24.2km, 900m → 0.9km, 0m → 0km", () => {
+  assert.equal(formatKilometers(24200), "24.2km");
+  assert.equal(formatKilometers(900), "0.9km");
+  assert.equal(formatKilometers(0), "0km");
+});
+
+test("구간 칸 글자: 통상 '22±2분', 임시값 '측정 중(참고값) 21분', 자차 '예측 24분', 없으면 '미측정'", () => {
+  assert.equal(legTimeLabel({ kind: "typical", minutes: 22, errorMinutes: 2 }), "22±2분");
+  assert.equal(legTimeLabel({ kind: "typical", minutes: 41.5, errorMinutes: null }), "41.5분");
+  assert.equal(legTimeLabel({ kind: "temp", minutes: 21 }), "측정 중(참고값) 21분");
+  assert.equal(legTimeLabel({ kind: "prediction", minutes: 24 }), "예측 24분");
+  assert.equal(legTimeLabel({ kind: "missing" }), "미측정");
+});
+
+test("구간 경고: 도착 시각 초과와 한계 초과를 글자로 알린다(둘 다이면 둘 다)", () => {
+  const leg = { kind: "typical", arrivalOver: false, limitExceeded: false, destination: { max_minutes: 60 } };
+  assert.deepEqual(legWarnings(leg), []);
+  assert.deepEqual(legWarnings({ ...leg, arrivalOver: true }), ["도착 시각 초과"]);
+  assert.deepEqual(legWarnings({ ...leg, limitExceeded: true }), ["한계 초과(60분)"]);
+  assert.deepEqual(
+    legWarnings({ ...leg, arrivalOver: true, limitExceeded: true }),
+    ["도착 시각 초과", "한계 초과(60분)"],
+  );
 });
