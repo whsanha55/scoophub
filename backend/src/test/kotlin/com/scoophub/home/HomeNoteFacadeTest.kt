@@ -7,6 +7,7 @@ import com.scoophub.external.kakao.KakaoLocalClient
 import com.scoophub.external.kakao.KakaoNaviClient
 import com.scoophub.external.kakao.KakaoTransitClient
 import com.scoophub.external.kakao.dto.KakaoCarPrediction
+import com.scoophub.external.kakao.dto.KakaoPlace
 import com.scoophub.external.kakao.dto.KakaoTransitRoute
 import com.scoophub.home.dto.HomeCandidateRequest
 import com.scoophub.home.dto.HomeDestinationRequest
@@ -20,13 +21,16 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.core.task.TaskExecutor
+import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
 import java.time.LocalTime
 import java.util.concurrent.CountDownLatch
@@ -113,6 +117,39 @@ class HomeNoteFacadeTest @Autowired constructor(
 
     /** 자차 예측(PRED) 표본의 구간 */
     private fun predictionIds(): List<Pair<Long, Long>> = legsOf("PRED")
+
+    // ── 장소 검색 ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `장소 검색은 2자 미만을 거르고 카카오 실패는 502 로, 성공은 응답 DTO 로 돌려준다`() {
+        // given
+        every { localClient.searchPlaces("판교테크노밸리") } returns
+            listOf(
+                KakaoPlace(
+                    placeName = "판교테크노밸리",
+                    addressName = "경기 성남시 분당구 삼평동 681",
+                    roadAddressName = "경기 성남시 분당구 판교역로 146",
+                    categoryName = "기관,단체 > 기업",
+                    categoryGroupName = null,
+                    phone = "031-000-0000",
+                    lng = 127.1095,
+                    lat = 37.4012,
+                ),
+            )
+
+        // when / then
+        val places = facade.searchPlaces(" 판교테크노밸리 ")
+        assertThat(places.single().placeName).isEqualTo("판교테크노밸리")
+        assertThat(places.single().addressName).isEqualTo("경기 성남시 분당구 삼평동 681")
+        assertStatus(HttpStatus.BAD_REQUEST) { facade.searchPlaces(" 강 ") }
+        every { localClient.searchPlaces("판교역") } throws KakaoApiException(429, "HTTP 429")
+        assertStatus(HttpStatus.BAD_GATEWAY) { facade.searchPlaces("판교역") }
+    }
+
+    private fun assertStatus(status: HttpStatus, block: () -> Unit) {
+        val exception = assertThrows<ResponseStatusException> { block() }
+        assertThat(exception.statusCode).isEqualTo(status)
+    }
 
     @Test
     fun `자차 목적지를 등록하면 모든 후보지와 그 목적지의 자차 예측을 받는다`() {

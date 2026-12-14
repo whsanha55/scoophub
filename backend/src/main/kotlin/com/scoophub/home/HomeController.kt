@@ -1,7 +1,5 @@
 package com.scoophub.home
 
-import com.scoophub.external.kakao.KakaoApiException
-import com.scoophub.external.kakao.KakaoLocalClient
 import com.scoophub.global.api.ApiResponse
 import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
@@ -18,7 +16,6 @@ import com.scoophub.home.dto.HomePlaceResponse
 import com.scoophub.home.facade.HomeNoteFacade
 import com.scoophub.home.service.HomeLegMeasureService
 import com.scoophub.home.service.HomeNoteService
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -40,16 +37,14 @@ import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import io.swagger.v3.oas.annotations.parameters.RequestBody as SwaggerRequestBody
 
-private val log = KotlinLogging.logger {}
-
 /**
  * 사는곳 비교 API — 사용자는 super 한 명이라 노트마다 소유자를 두지 않고 [SuperOnly] 로 막는다.
- * 노트를 열 때는 저장된 통상 시간만 읽고(외부 호출 없음), 측정은 "지금 측정"과 출근 슬롯 잡이 한다
+ * 노트를 열 때는 저장된 통상 시간만 읽고(외부 호출 없음), 측정은 "지금 측정"과 출근 슬롯 잡이 한다.
+ * 카카오 호출(장소 검색·변경 뒤 갱신)은 모두 [HomeNoteFacade] 를 거친다 — 여기서는 HTTP 입출력만 한다
  */
 @RestController
 @RequestMapping("/api/home")
 class HomeController(
-    private val localClient: KakaoLocalClient,
     private val noteService: HomeNoteService,
     private val noteFacade: HomeNoteFacade,
     private val measureService: HomeLegMeasureService,
@@ -61,19 +56,8 @@ class HomeController(
     @SuperOnly
     @GetMapping("/places")
     fun searchPlaces(@RequestParam query: String): ApiResponse<List<HomePlaceResponse>> {
-        val keyword = query.trim()
-        if (keyword.length < MIN_QUERY_LENGTH) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, SHORT_QUERY_MESSAGE)
-        }
-        val places = try {
-            localClient.searchPlaces(keyword)
-        } catch (e: KakaoApiException) {
-            // 예외 메시지 대신 타입만 — 요청 주소에 검색어가 들어 있다
-            log.warn { "home place search failed. reason=${e.javaClass.simpleName}, status=${e.statusCode}" }
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, PLACE_SEARCH_FAILED_MESSAGE)
-        }
-        val responses = places.map { HomePlaceResponse.from(it) }
-        return ApiResponse.ok(responses, ResponseMeta(clock.instant(), total = responses.size))
+        val places = noteFacade.searchPlaces(query)
+        return ApiResponse.ok(places, ResponseMeta(clock.instant(), total = places.size))
     }
 
     // ── 노트 ──────────────────────────────────────────────────────────────
@@ -261,9 +245,6 @@ class HomeController(
     }
 
     companion object {
-        private const val MIN_QUERY_LENGTH = 2
-        private const val SHORT_QUERY_MESSAGE = "검색어는 2자 이상 입력해주세요"
-        private const val PLACE_SEARCH_FAILED_MESSAGE = "장소 검색에 실패했습니다"
         private const val UNREADABLE_BODY_MESSAGE = "요청 본문을 읽을 수 없습니다"
     }
 }
