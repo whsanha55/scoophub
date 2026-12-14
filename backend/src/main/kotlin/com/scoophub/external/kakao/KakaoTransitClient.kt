@@ -68,21 +68,17 @@ class KakaoTransitClient(restClient: RestClient, props: ScoophubProperties) {
             .build(mapOf("sName" to startName.orEmpty(), "eName" to endName.orEmpty()))
     }
 
-    /** 탄 노선명(순서대로, 중복 없이)·환승 횟수·도보 시간 — 예: "7호선 → 관악01, 환승 2회, 도보 6분" */
+    /** 탄 노선명(순서대로, 중복 없이)·환승 횟수 — 예: "7호선 → 관악01, 환승 2회".
+     *  도보 시간은 넣지 않는다 — 실제 응답의 단계에는 소요 시간이 없고, 출입 도보는 단계 없이 totalTime 에만 포함된다 */
     private fun summarize(route: JsonNode, transfers: Int?): String {
-        val steps = route["steps"].elements().mapNotNull { it["properties"] }
-        val lineNames = steps
+        val lineNames = route["steps"].elements()
+            .mapNotNull { it["properties"] }
             .flatMap { it["vehicles"].elements() }
             .mapNotNull { it.text("name") }
             .distinct()
-        // 도보는 구간마다 반올림하지 않고 다 더한 뒤에 한 번만 반올림한다
-        val walkSeconds = steps
-            .filter { it.text("type") == WALKING }
-            .sumOf { it.int("duration") ?: 0 }
         return buildList {
             if (lineNames.isNotEmpty()) add(lineNames.joinToString(" → "))
             transfers?.let { add("환승 ${it}회") }
-            add("도보 ${toMinutes(walkSeconds)}분")
         }.joinToString(", ")
     }
 
@@ -107,6 +103,5 @@ class KakaoTransitClient(restClient: RestClient, props: ScoophubProperties) {
         private const val LANDING_URL = "https://map.kakao.com/link/by/traffic"
         private const val NO_ROUTE_MESSAGE = "대중교통 경로 없음"
         private const val WGS84 = "WGS84"
-        private const val WALKING = "WALKING"
     }
 }

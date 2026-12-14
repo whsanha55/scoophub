@@ -66,21 +66,21 @@ class KakaoTransitClientTest @Autowired constructor(
     }
 
     @Test
-    fun `요약은 중복 없는 노선명과 환승 횟수 도보 시간을 담는다`() {
+    fun `요약은 중복 없는 노선명과 환승 횟수를 담는다`() {
         // given
         server.expectTransit(TRANSIT_RESPONSE)
 
         // when
         val route = findRoute()
 
-        // then — 관악01 을 두 번 타지만 노선명은 한 번만. 도보 200+130=330초는 6분이다 (구간마다 반올림하면 3+2=5분)
-        assertThat(route.summary).isEqualTo("7호선 → 관악01, 환승 2회, 도보 6분")
+        // then — 관악01 을 두 번 타지만 노선명은 한 번만. 도보 시간은 넣지 않는다(실제 응답의 단계에는 소요 시간이 없다)
+        assertThat(route.summary).isEqualTo("7호선 → 관악01, 환승 2회")
         server.verify()
     }
 
     @Test
-    fun `요금 환승 거리가 없으면 비우고 요약은 도보 시간만 남긴다`() {
-        // given — 걷기만 있는 경로. 선택 필드(fare, transfers, totalDistance)는 응답에 없다
+    fun `요금 환승 거리가 없으면 비우고 노선이 없는 요약은 비워 둔다`() {
+        // given — 걷기만 있는 경로(노선 없음). 선택 필드(fare, transfers, totalDistance)는 응답에 없다
         server.expectTransit(
             """
             {
@@ -105,7 +105,7 @@ class KakaoTransitClientTest @Autowired constructor(
         assertThat(route.fareWon).isNull()
         assertThat(route.transfers).isNull()
         assertThat(route.distanceM).isNull()
-        assertThat(route.summary).isEqualTo("도보 12분")
+        assertThat(route.summary).isEmpty()
         server.verify()
     }
 
