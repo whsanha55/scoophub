@@ -92,6 +92,7 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
         score={score}
         saving={adjust.saving}
         error={adjust.error}
+        canClearBudget={note.budget_monthly_wan === null}
         onChange={adjust.change}
       />
 

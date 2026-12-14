@@ -56,7 +56,11 @@ export function DestinationDialog({
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const problem = validateDestinationForm(form);
+    // 이미 저장된 선택 값은 비울 수 없다(서버가 PATCH 의 null 을 변경 없음으로 받는다).
+    const problem = validateDestinationForm(form, {
+      maxMinutesSaved: destination !== null && destination.max_minutes !== null,
+      parkingWonSaved: destination !== null && destination.parking_won !== null,
+    });
     if (problem !== null) {
       setFormError(problem);
       return;
@@ -92,6 +96,7 @@ export function DestinationDialog({
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="예: 회사 A"
+              maxLength={100}
             />
           </div>
           <PlaceSearch

@@ -34,7 +34,11 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
         autoComplete="off"
       />
       <p className="sr-only" aria-live="polite">
-        {loading ? "검색 중" : error ?? (empty ? "검색 결과가 없습니다" : `검색 결과 ${places.length}건`)}
+        {!searched
+          ? `검색어는 ${MIN_PLACE_QUERY_LENGTH}글자 이상 입력하세요`
+          : loading
+            ? "검색 중"
+            : error ?? (empty ? "검색 결과가 없습니다" : `검색 결과 ${places.length}건`)}
       </p>
       {loading && <p className="text-xs text-muted-foreground">검색 중…</p>}
       {error !== null && <p className="text-xs text-destructive">{error}</p>}
@@ -50,8 +54,9 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
               >
                 <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                   <span className="[overflow-wrap:anywhere]">{place.place_name}</span>
-                  {place.category_group_name !== null && (
-                    <Badge variant="outline">{place.category_group_name}</Badge>
+                  {/* 카테고리 그룹(회사·지하철역·학교…)이 비어 있으면 상위·하위 카테고리를 보여 준다 */}
+                  {(place.category_group_name ?? place.category_name) !== null && (
+                    <Badge variant="outline">{place.category_group_name ?? place.category_name}</Badge>
                   )}
                 </span>
                 <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">

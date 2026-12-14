@@ -64,7 +64,8 @@ export function CandidateDialog({
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const problem = validateCandidateForm(form);
+    // 이미 저장된 주거 평점은 비울 수 없다(서버가 PATCH 의 null 을 변경 없음으로 받는다).
+    const problem = validateCandidateForm(form, { homeScoreSaved: candidate !== null && candidate.home_score !== null });
     if (problem !== null) {
       setFormError(problem);
       return;
@@ -118,6 +119,7 @@ export function CandidateDialog({
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="예: 판교 백현동 아파트"
+              maxLength={100}
             />
           </div>
           <PlaceSearch
@@ -178,6 +180,7 @@ export function CandidateDialog({
               value={form.memo}
               onChange={(e) => setForm({ ...form, memo: e.target.value })}
               rows={3}
+              maxLength={2000}
               placeholder="남향, 2024년 준공, 주차 2대 가능…"
               className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />

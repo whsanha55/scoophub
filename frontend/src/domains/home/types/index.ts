@@ -1,43 +1,43 @@
-// /api/home/* 계약(v1). 응답은 snake_case JSON이고 ApiResponse로 래핑된다(lib/api.ts가 언랩한다).
-// 필드 이름·모양이 바뀌면 이 파일과 lib/api.ts만 고치면 된다.
+// /api/home/* 요청·응답 모양(snake_case JSON). 응답은 ApiResponse { success, data, error, meta } 로 싸여 있고
+// lib/api.ts 가 언랩한다. 필드 이름·모양은 백엔드 HomeController·dto(feat/home-measure)와 맞춘다 —
+// 바뀌면 이 파일과 lib/api.ts만 고치면 된다.
 
 export type TravelMode = "TRANSIT" | "CAR";
 export type CandidateKind = "APARTMENT" | "VILLA" | "OFFICETEL" | "DETACHED" | "TOWN";
 // 측정 신뢰도: 10개 이상 "안정", 4~9개 "보통", 3개 이하 "측정 중"
 export type Confidence = "STABLE" | "NORMAL" | "MEASURING";
 
+// GET /places?query= 의 한 줄. 도로명 주소가 없으면 빈 문자열이거나 null이다.
 export interface Place {
   place_name: string;
+  // 지번 주소
   address_name: string;
   road_address_name: string | null;
+  // 카테고리 (상위 > 하위)
+  category_name: string | null;
   category_group_name: string | null;
+  phone: string | null;
   lng: number;
   lat: number;
 }
 
+// 노트 설정의 유효값. 서버가 저장되지 않은 키는 기본값으로 채워 준다.
 export interface NoteSettings {
-  fuel_efficiency: number | null;
-  fuel_price: number | null;
-  // 전월세 전환율(연 %). 서버가 비워 두면 기본값을 쓴다(lib/score.ts DEFAULT_CONVERSION_RATE)
-  conversion_rate: number | null;
+  fuel_efficiency: number;
+  fuel_price: number;
+  // 전월세 전환율(연 %)
+  conversion_rate: number;
 }
 
+// PATCH /notes/{id} 의 settings — 보낸 키만 바꾼다.
 export interface NoteSettingsPatch {
   fuel_efficiency?: number;
   fuel_price?: number;
   conversion_rate?: number;
 }
 
+// 노트의 기준값. GET /notes 의 한 줄이자 PATCH /notes/{id} 의 응답이다.
 export interface NoteSummary {
-  id: number;
-  title: string;
-  destination_count: number;
-  candidate_count: number;
-  last_opened_at: string | null;
-  updated_at: string;
-}
-
-export interface NoteDetail {
   id: number;
   title: string;
   weight_time: number;
@@ -45,11 +45,25 @@ export interface NoteDetail {
   weight_home: number;
   budget_monthly_wan: number | null;
   settings: NoteSettings;
+  // 노트를 연 가장 최근 시각. 한 번도 안 열었으면 null
   last_opened_at: string | null;
-  created_at: string;
-  updated_at: string;
+  destination_count: number;
+  candidate_count: number;
+}
+
+// 화면이 쓰는 노트 상태: 상세 응답의 note 를 펼쳐 놓고 목적지·후보지를 붙인 것(lib/api.ts getNote).
+export type NoteDetail = Omit<NoteSummary, "destination_count" | "candidate_count"> & {
   destinations: Destination[];
   candidates: Candidate[];
+};
+
+// GET /notes/{id} 의 응답 그대로. 구간 통계(후보지 × 켜진 목적지)가 같이 온다.
+export interface NoteDetailResponse {
+  note: NoteSummary;
+  // id 순
+  destinations: Destination[];
+  candidates: Candidate[];
+  stats: LegStat[];
 }
 
 export interface NoteCreateInput {
@@ -57,28 +71,32 @@ export interface NoteCreateInput {
   weight_time?: number;
   weight_cost?: number;
   weight_home?: number;
-  budget_monthly_wan?: number | null;
+  budget_monthly_wan?: number;
   settings?: NoteSettingsPatch;
 }
 
+// 바꾸려는 키만 보낸다. 백엔드는 null 을 "변경 없음"으로 받아서(HomeNoteService.patch) 값 지우기는 안 된다 —
+// 저장된 예산은 화면에서 비울 수 없게 했다. settings 는 보낸 키만 바뀐다.
 export interface NotePatchInput {
   title?: string;
   weight_time?: number;
   weight_cost?: number;
   weight_home?: number;
-  budget_monthly_wan?: number | null;
+  budget_monthly_wan?: number;
   settings?: NoteSettingsPatch;
 }
 
 export interface Destination {
   id: number;
+  note_id: number;
   name: string;
+  // 장소 검색에서 고른 이름·주소. 직접 넣었으면 빈 문자열
   place_name: string;
   address: string;
   lat: number;
   lng: number;
   visits_per_week: number;
-  // "08:30"
+  // "08:30" (KST)
   arrive_time: string;
   max_minutes: number | null;
   mode: TravelMode;
@@ -88,6 +106,9 @@ export interface Destination {
   sort_order: number;
 }
 
+// POST 는 name·lat·lng·arrive_time 가 필요하고 나머지는 생략하면 기본값이다.
+// max_minutes·parking_won 의 null 은 "없음"이다 — 다만 PATCH 에서는 백엔드가 null 을 "변경 없음"으로 받아
+// (HomeNoteService) 빈칸으로 값을 지우지 못한다. 화면은 지울 때 null 을 보내고, 서버가 지우지 않으면 응답 값이 그대로 남는다.
 export interface DestinationInput {
   name: string;
   place_name?: string;
@@ -107,6 +128,7 @@ export type DestinationPatch = Partial<DestinationInput>;
 
 export interface Candidate {
   id: number;
+  note_id: number;
   name: string;
   kind: CandidateKind;
   place_name: string;
@@ -121,6 +143,9 @@ export interface Candidate {
   sort_order: number;
 }
 
+// POST 는 name·kind·lat·lng·deposit_wan·rent_wan 이 필요하고 나머지는 생략하면 기본값이다.
+// home_score 의 null 은 "없음"(주거 항목을 빼고 가중치를 재정규화)이지만, PATCH 에서는 백엔드가 null 을
+// "변경 없음"으로 받아 입력해 둔 주거 평점을 빼지는 못한다.
 export interface CandidateInput {
   kind: CandidateKind;
   name: string;
@@ -138,16 +163,27 @@ export interface CandidateInput {
 
 export type CandidatePatch = Partial<CandidateInput>;
 
-interface LegStatBase {
-  candidate_id: number;
-  destination_id: number;
+// 자차 구간의 최신 예측 한 건 — 다음 평일 5일 예측의 중앙값. 요금은 유류비 + 통행료다.
+export interface CarPrediction {
+  minutes: number;
+  fare_won: number | null;
+  distance_m: number | null;
+  summary: string;
+  // 예측을 받은 시각(ISO-8601)
+  measured_at: string;
+  // 목표 평일 중 첫째 날 (YYYY-MM-DD, KST)
+  measured_date: string;
 }
 
-// 대중교통 구간의 통상 시간 집계. 표본이 없어도 행은 있다(통상 시간은 null).
-export interface TransitLegStat extends LegStatBase {
-  mode: "TRANSIT";
-  // 통상 시간(분) = 출근 슬롯 표본의 중앙값. 표본이 없으면 null
+// 구간 하나의 통계 — 후보지 × 켜진 목적지마다 한 행.
+// 대중교통 구간은 통상 시간·임시값이 있고, 자차 구간은 그 필드가 비어 있고 prediction 만 있다.
+export interface LegStat {
+  candidate_id: number;
+  destination_id: number;
+  mode: TravelMode;
+  // 통상 시간(분) = 출근 슬롯 표본(최근 30일)의 중앙값. 표본이 없으면 null
   minutes: number | null;
+  // 오차 = ±(75백분위 − 25백분위) ÷ 2, 최소 ±2분
   error_minutes: number | null;
   sample_count: number;
   confidence: Confidence | null;
@@ -158,31 +194,19 @@ export interface TransitLegStat extends LegStatBase {
   fare_won: number | null;
   summary: string | null;
   landing_url: string | null;
-  // 표본 0개 구간의 임시값 — 가장 최근 "지금 측정"
+  // 표본이 없는 구간의 임시값 — 가장 최근 "지금 측정"
   temp_minutes: number | null;
   temp_fare_won: number | null;
   temp_summary: string | null;
   temp_landing_url: string | null;
   temp_measured_at: string | null;
+  prediction: CarPrediction | null;
 }
-
-// 자차 구간의 예측(미래 운행 길찾기 1회). 예측이 없으면 분·요금이 null이다.
-export interface CarLegStat extends LegStatBase {
-  mode: "CAR";
-  minutes: number | null;
-  fare_won: number | null;
-  distance_m: number | null;
-  summary: string | null;
-  landing_url: string | null;
-  measured_at: string | null;
-  measured_date: string | null;
-}
-
-export type LegStat = TransitLegStat | CarLegStat;
 
 export interface MeasureFailure {
   candidate_id: number;
   destination_id: number;
+  // 실패 종류 — 일일 상한 도달 | 경로 없음 | HTTP 상태 코드 | 호출 실패
   reason: string;
 }
 

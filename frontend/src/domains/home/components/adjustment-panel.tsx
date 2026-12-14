@@ -8,10 +8,11 @@ import {
   WEIGHT_MAX,
   WEIGHT_MIN,
   WEIGHT_STEP,
+  numberFieldText,
   parseBudgetWan,
   parseConversionRate,
 } from "../lib/adjust";
-import type { AdjustmentValues } from "../lib/adjust";
+import type { AdjustmentValues, NumberDraft } from "../lib/adjust";
 import { budgetLabel } from "../lib/format";
 import type { ScoreResult } from "../lib/score";
 
@@ -20,6 +21,8 @@ interface AdjustmentPanelProps {
   score: ScoreResult | null;
   saving: boolean;
   error: string | null;
+  // 노트에 저장된 예산이 없는가. 저장된 예산은 비울 수 없다(서버가 PATCH 의 null 을 변경 없음으로 받는다).
+  canClearBudget: boolean;
   onChange: (patch: Partial<AdjustmentValues>) => void;
 }
 
@@ -61,16 +64,27 @@ interface NumberFieldProps {
   placeholder: string;
   invalidMessage: string;
   parse: (text: string) => number | null | undefined;
+  // 비워도 되는 칸인가. 저장된 예산은 서버가 지우지 못하니(PATCH 의 null 은 변경 없음) 비우지 못한다.
+  allowEmpty: boolean;
   onChange: (value: number | null) => void;
 }
 
 // 숫자 입력 칸. 입력 중인 글자는 칸이 갖고 있고(중간 글자 "4." 도 허용), 값이 정해질 때만 위에 알린다.
-// 서버 응답은 value 로 오지만 입력 중인 글자를 덮어쓰지 않아 저장 중에도 포커스·캐럿이 유지된다.
-function NumberField({ label, value, unit, placeholder, invalidMessage, parse, onChange }: NumberFieldProps) {
+// 서버 응답은 value 로 오는데, 보낸 값 그대로면 입력 중인 글자를 건드리지 않아 저장 중에도 포커스·캐럿이 유지된다.
+// 서버가 다른 값을 돌려주면(예: null 로 보낸 예산을 "변경 없음"으로 받으면) 글자를 내려놓고 저장된 값을 보여 준다(lib/adjust numberFieldText).
+function NumberField({
+  label,
+  value,
+  unit,
+  placeholder,
+  invalidMessage,
+  parse,
+  allowEmpty,
+  onChange,
+}: NumberFieldProps) {
   const id = useId();
-  const [editing, setEditing] = useState<string | null>(null);
-  const text = editing ?? (value === null ? "" : String(value));
-  const invalid = editing !== null && parse(editing) === undefined;
+  const [draft, setDraft] = useState<NumberDraft | null>(null);
+  const { text, invalid } = numberFieldText(draft, value, parse, allowEmpty);
   return (
     <div className="min-w-0 space-y-1">
       <Label htmlFor={id}>{label}</Label>
@@ -84,11 +98,13 @@ function NumberField({ label, value, unit, placeholder, invalidMessage, parse, o
           aria-describedby={invalid ? `${id}-error` : undefined}
           onChange={(e) => {
             const next = e.target.value;
-            setEditing(next);
             const parsed = parse(next);
-            if (parsed !== undefined) onChange(parsed);
+            // 비우면 안 되는 칸을 비운 글자는 무효로 두고 값으로 올리지 않는다
+            const accepted = parsed !== undefined && (parsed !== null || allowEmpty);
+            setDraft({ text: next, value: accepted && parsed !== null ? parsed : value });
+            if (accepted) onChange(parsed);
           }}
-          onBlur={() => setEditing(null)}
+          onBlur={() => setDraft(null)}
           className="w-24 min-w-0"
         />
         <span className="shrink-0 text-sm text-muted-foreground">{unit}</span>
@@ -114,7 +130,7 @@ function BudgetHint({ score }: { score: ScoreResult | null }) {
 }
 
 // 평점 기준 조정: 가중치·예산·전환율. 바꾸면 바로 재점수되고 잠시 뒤 노트에 저장된다.
-export function AdjustmentPanel({ values, score, saving, error, onChange }: AdjustmentPanelProps) {
+export function AdjustmentPanel({ values, score, saving, error, canClearBudget, onChange }: AdjustmentPanelProps) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="@container space-y-3">
@@ -147,8 +163,13 @@ export function AdjustmentPanel({ values, score, saving, error, onChange }: Adju
           value={values.budgetMonthlyWan}
           unit="만원"
           placeholder="예: 150"
-          invalidMessage="예산은 1 이상의 정수(만원)로 입력하거나 비워 두세요"
+          invalidMessage={
+            canClearBudget
+              ? "예산은 1 이상의 정수(만원)로 입력하거나 비워 두세요"
+              : "저장된 예산은 비울 수 없습니다 — 1 이상의 정수(만원)로 입력하세요"
+          }
           parse={parseBudgetWan}
+          allowEmpty={canClearBudget}
           onChange={(budgetMonthlyWan) => onChange({ budgetMonthlyWan })}
         />
         <NumberField
@@ -158,6 +179,7 @@ export function AdjustmentPanel({ values, score, saving, error, onChange }: Adju
           placeholder="4.5"
           invalidMessage={`전환율은 0~${CONVERSION_RATE_MAX} 사이의 숫자(연 %)로 입력하세요`}
           parse={parseConversionRate}
+          allowEmpty={false}
           onChange={(conversionRate) => {
             if (conversionRate !== null) onChange({ conversionRate });
           }}

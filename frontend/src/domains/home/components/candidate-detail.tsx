@@ -21,7 +21,7 @@ import {
   modeLabel,
 } from "../lib/format";
 import type { HeldCandidate, ScoreResult, ScoredCandidate, ScoredLeg } from "../lib/score";
-import type { Candidate, TransitLegStat } from "../types";
+import type { Candidate, LegStat } from "../types";
 import { ConfidenceBadge } from "./leg-cell";
 
 interface CandidateDetailProps {
@@ -82,14 +82,15 @@ function LegDetail({ leg, onRecordTemp }: { leg: ScoredLeg; onRecordTemp: (text:
       </li>
     );
   }
-  const transit: TransitLegStat | undefined =
-    leg.stat !== undefined && leg.stat.mode === "TRANSIT" ? leg.stat : undefined;
-  const car = leg.stat !== undefined && leg.stat.mode === "CAR" ? leg.stat : undefined;
+  const stat: LegStat | undefined = leg.stat;
+  // 자차 구간의 예측. 예측에는 카카오맵 길찾기 주소가 없어서 링크는 비어 있다.
+  const prediction = leg.kind === "prediction" ? (stat?.prediction ?? null) : null;
   // 임시값 구간은 임시값의 경로 요약·링크를, 그 밖에는 통상 시간의 것을 쓴다.
-  const summary = leg.kind === "temp" ? transit?.temp_summary : leg.stat?.summary;
-  const landingUrl = leg.kind === "temp" ? transit?.temp_landing_url : leg.stat?.landing_url;
-  const tempMinutes = leg.kind === "typical" ? (transit?.temp_minutes ?? null) : null;
-  const tempMeasuredAt = transit?.temp_measured_at ?? null;
+  const summary =
+    leg.kind === "temp" ? stat?.temp_summary : leg.kind === "prediction" ? (prediction?.summary ?? null) : stat?.summary;
+  const landingUrl = leg.kind === "temp" ? stat?.temp_landing_url : stat?.landing_url;
+  const tempMinutes = leg.kind === "typical" ? (stat?.temp_minutes ?? null) : null;
+  const tempMeasuredAt = stat?.temp_measured_at ?? null;
 
   const parts: ReactNode[] = [
     <strong key="time">
@@ -99,11 +100,11 @@ function LegDetail({ leg, onRecordTemp }: { leg: ScoredLeg; onRecordTemp: (text:
     </strong>,
   ];
   if (leg.fareWon !== null) parts.push(<span key="fare">{formatWon(leg.fareWon)}</span>);
-  if (car !== undefined && car.distance_m !== null) {
-    parts.push(<span key="distance">{formatKilometers(car.distance_m)}</span>);
+  if (prediction !== null && prediction.distance_m !== null) {
+    parts.push(<span key="distance">{formatKilometers(prediction.distance_m)}</span>);
   }
-  if (car !== undefined && car.measured_date !== null) {
-    parts.push(<span key="date">{car.measured_date} 기준</span>);
+  if (prediction !== null) {
+    parts.push(<span key="date">{prediction.measured_date} 기준</span>);
   }
   if (summary !== null && summary !== undefined && summary !== "") {
     parts.push(<span key="summary">{summary}</span>);
@@ -114,10 +115,10 @@ function LegDetail({ leg, onRecordTemp }: { leg: ScoredLeg; onRecordTemp: (text:
         n={leg.sampleCount} <ConfidenceBadge confidence={leg.confidence} sampleCount={leg.sampleCount} />
       </span>,
     );
-    if (transit !== undefined && transit.min_minutes !== null && transit.max_minutes !== null) {
+    if (stat !== undefined && stat.min_minutes !== null && stat.max_minutes !== null) {
       parts.push(
         <span key="range">
-          {formatMinutes(transit.min_minutes)}~{formatMinutes(transit.max_minutes)}분
+          {formatMinutes(stat.min_minutes)}~{formatMinutes(stat.max_minutes)}분
         </span>,
       );
     }
@@ -266,6 +267,7 @@ export function CandidateDetail({ scored, score, onSaveMemo, onEdit }: Candidate
           value={memo}
           onChange={(e) => setMemo(e.target.value)}
           rows={3}
+          maxLength={2000}
           placeholder="남향, 2024년 준공, 주차 2대 가능…"
           className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />

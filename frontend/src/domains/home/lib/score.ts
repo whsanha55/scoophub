@@ -1,6 +1,6 @@
 // 사는곳 비교 점수(기획서 5.2~5.3). 통계는 서버가 내주고 여기서는 점수만 낸다(외부 호출 없음).
 // 계산 순서는 참조 구현(plans/scoophub-home-compare-score-model.py)과 같다 — 테스트가 같은 값을 기대한다.
-import type { Candidate, Confidence, Destination, LegStat, TransitLegStat } from "../types";
+import type { Candidate, Confidence, Destination, LegStat } from "../types";
 
 const TIME_FULL_MINUTES = 30; // 하루 왕복 30분까지는 5.0
 const TIME_STEP_MINUTES = 30; // 30분마다
@@ -147,36 +147,32 @@ function legKey(candidateId: number, destinationId: number): string {
   return `${candidateId}:${destinationId}`;
 }
 
-function transitStat(stat: LegStat | undefined): TransitLegStat | undefined {
-  return stat?.mode === "TRANSIT" ? stat : undefined;
-}
-
 // 구간 값: 대중교통은 통상 시간(표본) → 임시값("지금 측정") 순, 자차는 예측. 그 밖에는 값이 없다.
 function resolveLeg(destination: Destination, stat: LegStat | undefined): ScoredLeg {
   if (destination.mode === "CAR") {
-    const car = stat?.mode === "CAR" ? stat : undefined;
-    if (car === undefined || car.minutes === null) return { destination, kind: "missing", stat };
-    return valueLeg(destination, stat, "prediction", car.minutes, car.fare_won);
+    // 자차 구간 행은 대중교통 집계가 비어 있고 예측(prediction)만 담고 있다. 예측이 아직 없으면 null 이다.
+    const prediction = stat?.prediction ?? null;
+    if (prediction === null) return { destination, kind: "missing", stat };
+    return valueLeg(destination, stat, "prediction", prediction.minutes, prediction.fare_won);
   }
-  const transit = transitStat(stat);
-  if (transit === undefined) return { destination, kind: "missing", stat };
-  if (transit.sample_count > 0 && transit.minutes !== null) {
+  if (stat === undefined) return { destination, kind: "missing", stat };
+  if (stat.sample_count > 0 && stat.minutes !== null) {
     return {
       destination,
       kind: "typical",
       stat,
-      minutes: transit.minutes,
-      fareWon: transit.fare_won,
-      errorMinutes: transit.error_minutes,
-      sampleCount: transit.sample_count,
-      confidence: transit.confidence,
-      arrivalOver: transit.arrival_over,
-      limitExceeded: destination.max_minutes !== null && transit.minutes > destination.max_minutes,
+      minutes: stat.minutes,
+      fareWon: stat.fare_won,
+      errorMinutes: stat.error_minutes,
+      sampleCount: stat.sample_count,
+      confidence: stat.confidence,
+      arrivalOver: stat.arrival_over,
+      limitExceeded: destination.max_minutes !== null && stat.minutes > destination.max_minutes,
     };
   }
   // 표본이 없는 첫날에는 "지금 측정" 값을 임시로 쓴다(통상 시간 계산에는 넣지 않는다).
-  if (transit.temp_minutes !== null) {
-    return valueLeg(destination, stat, "temp", transit.temp_minutes, transit.temp_fare_won);
+  if (stat.temp_minutes !== null) {
+    return valueLeg(destination, stat, "temp", stat.temp_minutes, stat.temp_fare_won);
   }
   return { destination, kind: "missing", stat };
 }

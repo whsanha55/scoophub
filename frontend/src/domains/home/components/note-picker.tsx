@@ -81,6 +81,7 @@ export function NotePicker({ notes, selectedId, onSelect, onCreate, onDelete }: 
           onChange={(e) => setTitle(e.target.value)}
           placeholder="새 비교 노트 제목"
           aria-label="새 비교 노트 제목"
+          maxLength={100}
           className="w-44 min-w-0"
         />
         <Button

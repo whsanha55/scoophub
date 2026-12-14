@@ -44,6 +44,7 @@ test("목적지 폼 검증: 이름·장소는 필수, 주 횟수는 1~7 정수, 
   assert.match(validateDestinationForm({ ...valid, visits_per_week: "0" }), /주 횟수/);
   assert.match(validateDestinationForm({ ...valid, visits_per_week: "8" }), /주 횟수/);
   assert.match(validateDestinationForm({ ...valid, visits_per_week: "4.5" }), /주 횟수/);
+  assert.match(validateDestinationForm({ ...valid, arrive_time: "" }), /도착 시각/);
   assert.match(validateDestinationForm({ ...valid, max_minutes: "-1" }), /최대 허용 시간/);
   assert.match(validateDestinationForm({ ...valid, max_minutes: "0" }), /최대 허용 시간/);
   assert.match(validateDestinationForm({ ...valid, max_minutes: "1.5" }), /최대 허용 시간/);
@@ -60,7 +61,7 @@ test("목적지 폼 검증: 자차일 때만 주차비를 검사한다(0 이상�
   assert.equal(validateDestinationForm({ ...car, mode: "TRANSIT", parking_won: "5천원" }), null);
 });
 
-test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우고, 대중교통이면 주차비를 null 로 보낸다", () => {
+test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우고, 주차비는 자차일 때만 보낸다", () => {
   const form = {
     ...emptyDestinationForm(),
     name: " 회사 A ",
@@ -70,7 +71,8 @@ test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우
     max_minutes: "60",
     parking_won: "5000",
   };
-  assert.deepEqual(destinationInputFrom(form), {
+  const transit = destinationInputFrom(form);
+  assert.deepEqual(transit, {
     name: "회사 A",
     place_name: "판교테크노밸리",
     address: "경기 성남시 분당구 판교로 242",
@@ -80,14 +82,35 @@ test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우
     arrive_time: "09:00",
     max_minutes: 60,
     mode: "TRANSIT",
-    parking_won: null,
   });
+  assert.equal("parking_won" in transit, false);
   assert.equal(destinationInputFrom({ ...form, mode: "CAR" }).parking_won, 5000);
-  // 비운 선택 값은 null 로 보내 삭제한다
+  // 아직 값이 없는 선택 항목을 비우면 null(없음)이다 — 추가에서는 그대로, 변경에서는 서버가 "변경 없음"으로 받는다
   assert.equal(destinationInputFrom({ ...form, max_minutes: "" }).max_minutes, null);
   // 도로명 주소가 없는 장소는 지번 주소를 쓴다
   const noRoad = { ...place, road_address_name: null };
   assert.equal(destinationInputFrom({ ...form, place: noRoad }).address, "경기 성남시 분당구 삼평동 690");
+});
+
+test("수정 검증: 이미 저장된 선택 값(최대 허용 시간·주차비·주거 평점)은 비울 수 없다 — 서버가 null 을 변경 없음으로 받는다", () => {
+  const form = { ...emptyDestinationForm(), name: "회사", place, max_minutes: "60" };
+  const saved = { maxMinutesSaved: true, parkingWonSaved: true };
+  assert.equal(validateDestinationForm(form, saved), null);
+  assert.match(validateDestinationForm({ ...form, max_minutes: "" }, saved), /최대 허용 시간/);
+  // 저장된 값이 없으면(추가할 때) 비워도 된다
+  assert.equal(validateDestinationForm({ ...form, max_minutes: "" }), null);
+  const car = { ...form, mode: "CAR", parking_won: "5000" };
+  assert.equal(validateDestinationForm(car, saved), null);
+  assert.match(validateDestinationForm({ ...car, parking_won: "" }, saved), /주차비/);
+  // 대중교통에는 주차비 칸이 없다
+  assert.equal(validateDestinationForm({ ...car, mode: "TRANSIT", parking_won: "" }, saved), null);
+
+  const candidate = {
+    ...emptyCandidateForm(), kind: "APARTMENT", name: "판교 백현동 아파트", place, deposit_wan: "30000", rent_wan: "0", home_score: "",
+  };
+  assert.match(validateCandidateForm(candidate, { homeScoreSaved: true }), /주거 평점/);
+  assert.equal(validateCandidateForm(candidate), null);
+  assert.equal(validateCandidateForm({ ...candidate, home_score: "4.5" }, { homeScoreSaved: true }), null);
 });
 
 test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 저장된 이름·주소·좌표)", () => {
@@ -113,11 +136,14 @@ test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 �
   assert.equal(form.max_minutes, "");
   assert.equal(form.mode, "CAR");
   assert.equal(form.parking_won, "5000");
+  // 저장된 목적지에는 카테고리·전화번호가 없어서 비워 둔다
   assert.deepEqual(form.place, {
     place_name: "강남역",
     address_name: "서울특별시 강남구 역삼동 826",
     road_address_name: null,
+    category_name: null,
     category_group_name: null,
+    phone: null,
     lat: 37.0,
     lng: 127.0,
   });

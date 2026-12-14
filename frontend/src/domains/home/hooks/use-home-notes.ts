@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { homeApi } from "../lib/api";
 import { recentFirst } from "../lib/notes";
-import type { NoteDetail, NoteSummary } from "../types";
+import type { NoteSummary } from "../types";
 
 // 비교 노트 목록·생성·삭제. 노트 안 내용은 useHomeNote 가 맡는다.
 export function useHomeNotes() {
@@ -25,7 +25,7 @@ export function useHomeNotes() {
 
   // 성공하면 만든 노트, 실패하면 null(오류 메시지는 error).
   const createNote = useCallback(
-    async (title: string): Promise<NoteDetail | null> => {
+    async (title: string): Promise<NoteSummary | null> => {
       try {
         const created = await homeApi.createNote({ title });
         await fetchNotes();

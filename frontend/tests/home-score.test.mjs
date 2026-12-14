@@ -15,16 +15,17 @@ const destination = (d) => ({
 const candidate = (c) => ({
   kind: "APARTMENT", place_name: "", address: "", lat: 0, lng: 0, home_score: null, memo: "", sort_order: 0, ...c,
 });
-// 대중교통 구간: 표본이 없는 구간은 분·표본 값이 모두 비어 있다(서버는 표본이 없어도 행을 만든다).
+// 구간 통계의 빈 값. 서버는 모든 구간(후보지 × 켜진 목적지)에 행을 만들고, 표본이 없으면 분·표본 값이 비어 있다.
 const NO_SAMPLE = {
   minutes: null, error_minutes: null, sample_count: 0, confidence: null, arrival_over: false, min_minutes: null,
   max_minutes: null, fare_won: null, summary: null, landing_url: null, temp_minutes: null, temp_fare_won: null,
-  temp_summary: null, temp_landing_url: null, temp_measured_at: null,
+  temp_summary: null, temp_landing_url: null, temp_measured_at: null, prediction: null,
 };
 const transit = (leg) => ({ ...NO_SAMPLE, mode: "TRANSIT", ...leg });
-const car = (leg) => ({
-  mode: "CAR", minutes: null, fare_won: null, distance_m: null, summary: "", landing_url: "",
-  measured_at: null, measured_date: null, ...leg,
+// 자차 구간은 대중교통 집계가 비어 있고 prediction(예측 한 건)만 있다. 예측이 없으면 prediction 이 null이다.
+const car = (leg) => ({ ...NO_SAMPLE, mode: "CAR", ...leg });
+const prediction = (minutes, fare_won) => ({
+  minutes, fare_won, distance_m: 24200, summary: "자차 주행 24.2km", measured_at: "2026-12-14T23:30:00Z", measured_date: "2026-12-16",
 });
 
 // 기획서 5.4 예시. 목적지 1(회사, 주 4회·60분 이내)·2(본사, 주 1회), 구간은 모두 표본 8개의 통상 시간이다.
@@ -72,7 +73,7 @@ const CAR_PARKING = {
   destinations: [destination({ id: 1, visits_per_week: 4, max_minutes: 60, mode: "CAR", parking_won: 5000 }), destination({ id: 2, visits_per_week: 1 })],
   candidates: [candidate({ id: 1, deposit_wan: 10000, rent_wan: 0, fee_wan: 0 })],
   legs: [
-    car({ candidate_id: 1, destination_id: 1, minutes: 24, fare_won: 3529 }),
+    car({ candidate_id: 1, destination_id: 1, prediction: prediction(24, 3529) }),
     transit({ candidate_id: 1, destination_id: 2, temp_minutes: 40, temp_fare_won: 1550 }),
   ],
 };
@@ -81,7 +82,7 @@ const CAR_MISSING = {
   settings: { ...SETTINGS, budgetMonthlyWan: null },
   destinations: [destination({ id: 1, visits_per_week: 5, mode: "CAR", parking_won: 5000 })],
   candidates: [candidate({ id: 1, deposit_wan: 10000, rent_wan: 0, fee_wan: 0 }), candidate({ id: 2, deposit_wan: 5000, rent_wan: 50, fee_wan: 5 })],
-  legs: [car({ candidate_id: 1, destination_id: 1 }), car({ candidate_id: 2, destination_id: 1, minutes: 31, fare_won: 3000 })],
+  legs: [car({ candidate_id: 1, destination_id: 1 }), car({ candidate_id: 2, destination_id: 1, prediction: prediction(31, 3000) })],
 };
 // 목적지 1~4는 한계(10분) 초과, 목적지 5는 한계와 같은 30분(초과 아님). 감점은 4 × 0.5 → 상한 1.5.
 const stable = (leg) => transit({ ...leg, error_minutes: 2, sample_count: 10, confidence: "STABLE", fare_won: 0 });
