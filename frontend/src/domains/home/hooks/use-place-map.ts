@@ -5,6 +5,7 @@ import type { RefObject } from "react";
 import type { KakaoLatLng, KakaoListener, KakaoMap, KakaoMaps, KakaoMarker } from "@/types/kakao-maps";
 import { loadKakaoSdk, loadedKakaoSdk } from "../lib/kakao-sdk-loader";
 import {
+  GEOCODE_TIMEOUT_MS,
   PICK_MAP_LEVEL,
   initialMapView,
   isInKorea,
@@ -12,7 +13,7 @@ import {
   mapClickGuardUntil,
   mapPlaceWithoutAddress,
   markerPositionsFor,
-  placeFromCoord2Address,
+  placeForGeocodedPick,
   shouldIgnoreMapClick,
 } from "../lib/kakao-map";
 import type { KakaoSdkState, PlaceSource } from "../lib/kakao-map";
@@ -135,6 +136,8 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     const geocoder = new maps.services.Geocoder();
     mapRef.current = map;
     pinRef.current = pin;
+    // 좌표→주소 시간 초과 타이머. 응답이 오면 지우고, 창이 닫히면 남은 것을 모두 지운다.
+    const geocodeTimers = new Set<ReturnType<typeof setTimeout>>();
 
     // 지도 클릭·핀 드래그: 좌표를 바로 폼에 넣고, 그 자리의 주소는 좌표→주소 변환으로 채운다.
     const pick = (lat: number, lng: number) => {
@@ -157,13 +160,32 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
       select(mapPlaceWithoutAddress(lat, lng), "map");
       const request = geocodeRequests.next();
       setGeocoding(true);
-      geocoder.coord2Address(lng, lat, (found, resultStatus) => {
-        // 그 사이에 다른 자리를 골랐으면 이 응답은 지난 자리의 것이다 — 버린다.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // 응답·실패·시간 초과가 모이는 자리. 이 요청이 최신일 때만 폼에 넣는다 — 그 사이에 다른 자리를 골랐거나 지웠으면
+      // 이 응답은 지난 자리의 것이다.
+      const settle = (place: Place) => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          geocodeTimers.delete(timer);
+          timer = undefined;
+        }
         if (!geocodeRequests.isCurrent(request)) return;
         setGeocoding(false);
-        const entry = resultStatus === maps.services.Status.OK ? (found?.[0] ?? null) : null;
-        select(placeFromCoord2Address(entry, lat, lng, picked) ?? mapPlaceWithoutAddress(lat, lng), "map");
-      });
+        select(place, "map");
+      };
+      timer = setTimeout(() => settle(mapPlaceWithoutAddress(lat, lng)), GEOCODE_TIMEOUT_MS);
+      geocodeTimers.add(timer);
+      try {
+        geocoder.coord2Address(lng, lat, (found, resultStatus) => {
+          try {
+            settle(placeForGeocodedPick(found, resultStatus === maps.services.Status.OK, lat, lng, picked));
+          } catch {
+            settle(mapPlaceWithoutAddress(lat, lng));
+          }
+        });
+      } catch {
+        settle(mapPlaceWithoutAddress(lat, lng));
+      }
     };
     const onMapClick: KakaoListener = (event) => {
       // 마커·핀을 누른 직후에 온 지도 클릭은 마커 클릭이 새어 온 것으로 보고 받지 않는다.
@@ -185,6 +207,8 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     maps.event.addListener(pin, "dragend", onPinDragEnd);
 
     return () => {
+      for (const timer of geocodeTimers) clearTimeout(timer);
+      geocodeTimers.clear();
       maps.event.removeListener(map, "click", onMapClick);
       maps.event.removeListener(pin, "click", onPinClick);
       maps.event.removeListener(pin, "dragend", onPinDragEnd);

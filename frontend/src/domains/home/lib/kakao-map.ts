@@ -1,7 +1,7 @@
 // 카카오 지도로 위치를 고를 때 쓰는 순수 로직: SDK 주소, 한국 범위, 좌표→Place 변환, 마커 위치, SDK 로딩 상태.
 // 지도 객체 만들기·스크립트 주입은 브라우저에서만 도는 일이라 여기 두지 않는다(hooks/use-place-map, lib/kakao-sdk-loader).
 // 훅의 효과·상태는 node:test 로 돌릴 수 없어서, 판단은 되도록 이 파일에 두고 훅은 결과를 지도와 폼에 옮기기만 한다.
-import type { KakaoCoord2AddressEntry, KakaoMaps } from "@/types/kakao-maps";
+import type { KakaoAddress, KakaoCoord2AddressEntry, KakaoMaps } from "@/types/kakao-maps";
 import type { Place } from "../types";
 
 // Kakao Maps Javascript SDK 를 내려주는 주소. E2E 은 KAKAO_JS_SDK_URL 로 스텁 주소로 바꾼다(운영에서는 비워 둔다).
@@ -16,6 +16,10 @@ export const SAME_PLACE_RADIUS_M = 30;
 
 // 지도에서 골랐는데 주소를 못 찾았을 때 장소 이름 대신 쓰는 말.
 export const MAP_PICK_NO_ADDRESS = "지도에서 선택한 위치";
+
+// 좌표→주소가 이 시간 안에 응답하지 않으면 주소 없이 좌표만 남기고 끝낸다 — 주소를 찾는 동안은 저장이 막히므로,
+// 응답이 영영 오지 않아서 저장이 계속 막히면 안 된다.
+export const GEOCODE_TIMEOUT_MS = 5_000;
 
 export function isInKorea(lat: number, lng: number): boolean {
   return lat >= KOREA_BOUNDS.minLat && lat <= KOREA_BOUNDS.maxLat && lng >= KOREA_BOUNDS.minLng && lng <= KOREA_BOUNDS.maxLng;
@@ -67,6 +71,12 @@ export function mapPlaceWithoutAddress(lat: number, lng: number): Place {
   };
 }
 
+// 응답 한 건의 주소 이름. 문자열이 아니면(응답 모양이 기대와 다를 때) 없는 주소로 본다.
+function addressText(address: KakaoAddress | null | undefined): string {
+  const name = address?.address_name;
+  return typeof name === "string" ? name.trim() : "";
+}
+
 // coord2Address 가 준 문서 한 건을 지도에서 고른 좌표의 Place 로 바꾼다. 주소는 도로명이 있으면 도로명을, 없으면 지번을
 // 쓴다(저장 본문의 address 도 그 규칙이다, lib/forms). 검색으로 고른 장소의 30m 안이면 장소 이름은 그 장소 이름을
 // 그대로 두고("단지 정문 vs 동 위치"처럼 핀을 조금 옮긴 경우), 아니면 주소를 장소 이름으로 쓴다.
@@ -77,8 +87,8 @@ export function placeFromCoord2Address(
   lng: number,
   picked: Place | null,
 ): Place | null {
-  const road = found?.road_address?.address_name.trim() ?? "";
-  const jibun = found?.address?.address_name.trim() ?? "";
+  const road = addressText(found?.road_address);
+  const jibun = addressText(found?.address);
   const address = road !== "" ? road : jibun;
   if (address === "") return null;
   const samePlace = picked !== null && distanceMeters(lat, lng, picked.lat, picked.lng) <= SAME_PLACE_RADIUS_M;
@@ -93,6 +103,19 @@ export function placeFromCoord2Address(
     lng,
     lat,
   };
+}
+
+// coord2Address 콜백의 결과를 지도에서 고른 좌표의 Place 로. 상태가 OK 이고 주소가 있으면 주소를 채우고, 아니면(실패·빈
+// 응답·주소 없는 자리) 주소 없이 좌표만 남긴다.
+export function placeForGeocodedPick(
+  found: KakaoCoord2AddressEntry[] | null | undefined,
+  ok: boolean,
+  lat: number,
+  lng: number,
+  picked: Place | null,
+): Place {
+  const resolved = ok ? placeFromCoord2Address(found?.[0], lat, lng, picked) : null;
+  return resolved ?? mapPlaceWithoutAddress(lat, lng);
 }
 
 // ---- 지도 화면·마커 ----

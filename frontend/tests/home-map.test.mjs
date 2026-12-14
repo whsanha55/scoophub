@@ -16,6 +16,7 @@ const {
   mapClickGuardUntil,
   mapPlaceWithoutAddress,
   markerPositionsFor,
+  placeForGeocodedPick,
   placeFromCoord2Address,
   shouldIgnoreMapClick,
 } = await import("../src/domains/home/lib/kakao-map.ts");
@@ -133,6 +134,35 @@ test("좌표→Place: 주소가 비어 있거나 문서가 없으면(바다 위�
   assert.equal(placeFromCoord2Address(entry("", "  "), 37.4, 127.1, PICKED), null);
   assert.equal(placeFromCoord2Address(null, 37.4, 127.1, PICKED), null);
   assert.equal(placeFromCoord2Address(undefined, 37.4, 127.1, PICKED), null);
+});
+
+test("좌표→Place: address_name 이 문자열이 아니면(숫자·없음·객체) 없는 주소로 본다", () => {
+  const odd = (road, jibun) => ({ road_address: { address_name: road }, address: { address_name: jibun } });
+  // 도로명이 숫자면 지번 주소를 쓴다
+  const jibunOnly = placeFromCoord2Address(odd(146, "경기 성남시 분당구 삼평동 681"), 37.4005, 127.1088, null);
+  assert.equal(jibunOnly.place_name, "경기 성남시 분당구 삼평동 681");
+  assert.equal(jibunOnly.road_address_name, null);
+  // 지번이 없으면(undefined) 도로명 주소를 쓴다
+  const roadOnly = placeFromCoord2Address(odd("경기 성남시 분당구 판교역로 146", undefined), 37.4005, 127.1088, null);
+  assert.equal(roadOnly.place_name, "경기 성남시 분당구 판교역로 146");
+  assert.equal(roadOnly.address_name, "경기 성남시 분당구 판교역로 146");
+  // 둘 다 문자열이 아니면 주소를 못 찾은 것
+  assert.equal(placeFromCoord2Address(odd({}, []), 37.4005, 127.1088, null), null);
+});
+
+test("좌표→주소 응답 → Place: 성공이면 주소를, 실패·빈 응답이면 주소 없이 좌표만 남긴다", () => {
+  const docs = [entry("경기 성남시 분당구 테스트로 123", "경기 성남시 분당구 삼평동 123-4")];
+  const resolved = placeForGeocodedPick(docs, true, 37.4005, 127.1088, PICKED);
+  assert.equal(resolved.road_address_name, "경기 성남시 분당구 테스트로 123");
+  assert.equal(resolved.lat, 37.4005);
+  // 검색으로 고른 장소의 30m 안이면 그 장소 이름을 그대로 쓴다(lib/placeFromCoord2Address 과 같다)
+  assert.equal(placeForGeocodedPick(docs, true, PICKED.lat + 0.00018, PICKED.lng, PICKED).place_name, "판교테크노밸리");
+  // 실패(문서가 있어도 상태가 OK 가 아니다)·문서 없음·주소 없음 → 좌표만
+  const noAddress = mapPlaceWithoutAddress(37.4005, 127.1088);
+  assert.deepEqual(placeForGeocodedPick(docs, false, 37.4005, 127.1088, PICKED), noAddress);
+  assert.deepEqual(placeForGeocodedPick([], true, 37.4005, 127.1088, PICKED), noAddress);
+  assert.deepEqual(placeForGeocodedPick(null, true, 37.4005, 127.1088, PICKED), noAddress);
+  assert.deepEqual(placeForGeocodedPick([entry(null, null)], true, 37.4005, 127.1088, PICKED), noAddress);
 });
 
 test("장소 이름: 검색으로 고른 장소의 30m 안이면 그 장소 이름을 그대로 쓰고, 더 멀면 주소를 쓴다", () => {
