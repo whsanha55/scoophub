@@ -96,18 +96,32 @@ test("삭제는 { deleted: id } 을 돌려주고, 래핑은 성공인데 data �
   );
 });
 
-test("오류 메시지는 서버의 detail 을 쓰고, 로그인·권한 오류는 우리말로 바꾼다", async () => {
+test("오류 메시지: 401·403 은 본문과 무관하게 우리말로, 그 밖에는 서버의 detail 을 쓴다", async () => {
   await assert.rejects(
     withFetch(respond(400, { detail: "검색어는 2자 이상 입력해주세요" }), () => homeApi.searchPlaces("판")),
     (err) => err.message === "검색어는 2자 이상 입력해주세요",
   );
   await assert.rejects(withFetch(respond(401, {}), () => homeApi.listNotes()), (err) => err.message === "로그인이 필요합니다");
+  // 본문에 다른 글자가 있어도(인증 프록시의 영문 메시지 등) 로그인·권한 안내는 우리말 그대로다
+  await assert.rejects(
+    withFetch(respond(401, { detail: "Unauthorized" }), () => homeApi.listNotes()),
+    (err) => err.message === "로그인이 필요합니다",
+  );
   await assert.rejects(
     withFetch(respond(403, { detail: "관리자만 사용할 수 있습니다" }), () => homeApi.getStats(7)),
-    (err) => err.message === "관리자만 사용할 수 있습니다",
+    (err) => err.message === "사는곳 비교는 관리자만 사용할 수 있습니다",
+  );
+  await assert.rejects(
+    withFetch(respond(403, { success: false, error: { message: "Forbidden" } }), () => homeApi.getStats(7)),
+    (err) => err.message === "사는곳 비교는 관리자만 사용할 수 있습니다",
   );
   await assert.rejects(
     withFetch(respond(502, { detail: "장소 검색에 실패했습니다" }), () => homeApi.searchPlaces("판교")),
     (err) => err.message === "장소 검색에 실패했습니다",
+  );
+  // 본문이 없으면 요청별 기본 문구에 상태 코드를 붙인다
+  await assert.rejects(
+    withFetch(respond(500, {}), () => homeApi.getNote(7)),
+    (err) => err.message === "비교 노트 조회 실패 (HTTP 500)",
   );
 });

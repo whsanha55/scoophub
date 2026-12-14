@@ -23,11 +23,13 @@ const BASE = "/api/home";
 // 에러 응답은 legacy 호환 {"detail": "..."} 라서 ApiResponse 의 error 와 함께 둘 다 본다.
 type Envelope<T> = Partial<ApiResponse<T>> & { detail?: unknown };
 
+// 로그인(401)·권한(403) 오류는 본문과 무관하게 우리말 안내로 바꾼다 — 서버나 인증 프록시가 영문 본문을 보내도
+// 사용자에게는 같은 안내가 보여야 한다. 그 밖에는 응답 본문의 메시지(ApiResponse.error.message, legacy 호환 detail)를 쓴다.
 function errorMessage(status: number, body: Envelope<unknown> | null, fallback: string): string {
-  if (body?.error?.message) return body.error.message;
-  if (typeof body?.detail === "string") return body.detail;
   if (status === 401) return "로그인이 필요합니다";
   if (status === 403) return "사는곳 비교는 관리자만 사용할 수 있습니다";
+  if (body?.error?.message) return body.error.message;
+  if (typeof body?.detail === "string") return body.detail;
   return `${fallback} (HTTP ${status})`;
 }
 
