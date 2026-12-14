@@ -66,6 +66,17 @@ class HomeNoteService(
         }
     }
 
+    /** 노트 한 건의 목록 항목 — 등록·변경 뒤 응답에 쓴다 */
+    fun findSummary(noteId: Long): HomeNoteSummary {
+        val note = getNote(noteId)
+        val noteIds = listOf(noteId)
+        return HomeNoteSummary(
+            note = note,
+            destinationCount = noteQueryRepository.countDestinationsByNoteId(noteIds)[noteId] ?: 0,
+            candidateCount = noteQueryRepository.countCandidatesByNoteId(noteIds)[noteId] ?: 0,
+        )
+    }
+
     @Transactional
     fun create(request: HomeNoteRequest): HomeNoteEntity {
         val weights = validWeights(
