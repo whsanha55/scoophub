@@ -23,14 +23,23 @@ class HomeNoteFacade(private val noteService: HomeNoteService, private val measu
     fun addDestination(noteId: Long, request: HomeDestinationRequest): HomeDestinationEntity =
         applyDestinationChange(noteService.addDestination(noteId, request))
 
-    fun patchDestination(noteId: Long, destinationId: Long, request: HomeDestinationRequest): HomeDestinationEntity =
-        applyDestinationChange(noteService.patchDestination(noteId, destinationId, request))
+    fun patchDestination(
+        noteId: Long,
+        destinationId: Long,
+        request: HomeDestinationRequest,
+        present: Set<String>,
+    ): HomeDestinationEntity =
+        applyDestinationChange(noteService.patchDestination(noteId, destinationId, request, present))
 
     fun addCandidate(noteId: Long, request: HomeCandidateRequest): HomeCandidateEntity =
         applyCandidateChange(noteService.addCandidate(noteId, request))
 
-    fun patchCandidate(noteId: Long, candidateId: Long, request: HomeCandidateRequest): HomeCandidateEntity =
-        applyCandidateChange(noteService.patchCandidate(noteId, candidateId, request))
+    fun patchCandidate(
+        noteId: Long,
+        candidateId: Long,
+        request: HomeCandidateRequest,
+        present: Set<String>,
+    ): HomeCandidateEntity = applyCandidateChange(noteService.patchCandidate(noteId, candidateId, request, present))
 
     private fun applyDestinationChange(change: HomeDestinationChange): HomeDestinationEntity {
         if (change.carPredictionStale) {

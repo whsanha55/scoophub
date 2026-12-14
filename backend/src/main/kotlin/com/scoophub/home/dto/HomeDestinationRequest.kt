@@ -5,7 +5,8 @@ import java.time.LocalTime
 
 /**
  * 목적지 등록·변경 요청.
- * POST: name·lat·lng·arrive_time 필수, 나머지는 생략하면 기본값. PATCH: null 인 필드는 바꾸지 않는다
+ * POST: name·lat·lng·arrive_time 필수, 나머지는 생략하면 기본값.
+ * PATCH: 보내지 않은 키는 바꾸지 않는다. 키를 null 로 보내면 선택 입력(max_minutes·parking_won)은 지우고, 없을 수 없는 값은 400 이다
  */
 data class HomeDestinationRequest(
     @field:Schema(description = "이름 (1~100자)", example = "회사")

@@ -1,5 +1,6 @@
 package com.scoophub.home.dto
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.scoophub.home.entity.HomeNoteEntity
 import com.scoophub.home.vo.HomeNoteDetail
 import com.scoophub.home.vo.HomeNoteSummary
@@ -25,6 +26,8 @@ data class HomeSettingsResponse(
     }
 }
 
+/** 응답의 선택 필드(예산·last_opened_at)는 값이 없어도 키를 null 로 실어 준다 — PATCH 로 지웠을 때 사라지지 않게 */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 data class HomeNoteResponse(
     @field:Schema(description = "노트 ID", example = "1")
     val id: Long,

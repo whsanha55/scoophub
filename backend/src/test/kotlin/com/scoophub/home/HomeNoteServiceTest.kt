@@ -260,6 +260,8 @@ class HomeNoteServiceTest @Autowired constructor(
                 budgetMonthlyWan = 200,
                 settings = HomeSettingsRequest(fuelEfficiency = 10.0),
             ),
+            // PATCH 본문에 있던 키 (snake_case) — settings 안의 키는 "settings.<키>" 다
+            setOf("title", "budget_monthly_wan", "settings", "settings.fuel_efficiency"),
         )
 
         // then — 가중치와 유류비는 그대로다
@@ -273,6 +275,37 @@ class HomeNoteServiceTest @Autowired constructor(
         assertThat(settings.fuelEfficiency).isEqualTo(10.0)
         assertThat(settings.fuelPrice).isEqualTo(2000)
         assertThat(settings.conversionRate).isEqualTo(4.5)
+    }
+
+    @Test
+    fun `노트 PATCH 에 null 이 실린 키를 보내면 그 값을 지운다 — 없을 수 없는 값은 거절한다`() {
+        // given
+        val noteId = requireNotNull(
+            noteService.create(
+                HomeNoteRequest(
+                    title = "A",
+                    budgetMonthlyWan = 150,
+                    settings = HomeSettingsRequest(conversionRate = 3.0),
+                ),
+            ).id,
+        )
+
+        // when — 예산과 전환율만 null 로 보낸다 (가중치 등 다른 키는 보내지 않았다)
+        noteService.patch(
+            noteId,
+            HomeNoteRequest(budgetMonthlyWan = null, settings = HomeSettingsRequest(conversionRate = null)),
+            setOf("budget_monthly_wan", "settings", "settings.conversion_rate"),
+        )
+
+        // then — 예산은 비고 전환율만 기본값으로 돌아간다
+        val saved = noteRow(noteId)
+        assertThat(saved.budgetMonthlyWan).isNull()
+        assertThat(saved.weightTime).isEqualTo(0.4)
+        assertThat(HomeSettings.from(saved.settings).conversionRate).isEqualTo(4.5)
+
+        // 없을 수 없는 값에 null 을 보내면 현재 값으로 덮지 않고 거절한다
+        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(title = null), setOf("title")) }
+        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(weightCost = null), setOf("weight_cost")) }
     }
 
     @Test
@@ -296,7 +329,7 @@ class HomeNoteServiceTest @Autowired constructor(
     @Test
     fun `없는 노트는 404 다`() {
         assertStatus(HttpStatus.NOT_FOUND) { noteService.getDetail(999L) }
-        assertStatus(HttpStatus.NOT_FOUND) { noteService.patch(999L, HomeNoteRequest(title = "바꿈")) }
+        assertStatus(HttpStatus.NOT_FOUND) { noteService.patch(999L, HomeNoteRequest(title = "바꿈"), setOf("title")) }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.delete(999L) }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.findStats(999L) }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.addDestination(999L, destinationRequest()) }
@@ -360,12 +393,14 @@ class HomeNoteServiceTest @Autowired constructor(
             )
 
         // when — 시간만 0.2 로 줄인다 (합 1.1 도 정상)
-        noteService.patch(noteId, HomeNoteRequest(weightTime = 0.2))
+        noteService.patch(noteId, HomeNoteRequest(weightTime = 0.2), setOf("weight_time"))
 
         // then — 범위 밖 값만 거른다
         assertThat(noteRow(noteId).weightTime).isEqualTo(0.2)
-        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(weightHome = 2.0)) }
-        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(budgetMonthlyWan = -5)) }
+        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(weightHome = 2.0), setOf("weight_home")) }
+        assertBadRequest {
+            noteService.patch(noteId, HomeNoteRequest(budgetMonthlyWan = -5), setOf("budget_monthly_wan"))
+        }
     }
 
     @Test
@@ -429,6 +464,7 @@ class HomeNoteServiceTest @Autowired constructor(
             noteId,
             destinationId,
             HomeDestinationRequest(visitsPerWeek = 4, parkingWon = 5000, enabled = true),
+            setOf("visits_per_week", "parking_won", "enabled"),
         )
 
         // then — 나머지는 그대로다
@@ -458,6 +494,48 @@ class HomeNoteServiceTest @Autowired constructor(
             .single()
         assertThat(saved).containsExactly("회사", "판교테크노밸리", 37.3948, 127.1116, 4, "09:00", "CAR", 5000, null, true, 0)
     }
+
+    @Test
+    fun `목적지 PATCH 에 null 이 실린 키를 보내면 선택 입력을 지운다 — 없을 수 없는 값은 거절한다`() {
+        // given — 최대 허용 시간·주차비를 넣어 둔다
+        val noteId = createNote()
+        val destinationId = createDestination(noteId, destinationRequest())
+        noteService.patchDestination(
+            noteId,
+            destinationId,
+            HomeDestinationRequest(maxMinutes = 60, parkingWon = 3000),
+            setOf("max_minutes", "parking_won"),
+        )
+
+        // when — 최대 허용 시간만 null 로 보낸다
+        noteService.patchDestination(
+            noteId,
+            destinationId,
+            HomeDestinationRequest(maxMinutes = null),
+            setOf("max_minutes"),
+        )
+
+        // then — 그 값만 비고 주차비는 남는다
+        assertThat(destinationOptionalValues(destinationId)).containsExactly(null, 3000)
+
+        // 없을 수 없는 값에 null 을 보내면 현재 값으로 덮지 않고 거절한다
+        assertBadRequest {
+            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(name = null), setOf("name"))
+        }
+        assertBadRequest {
+            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(lat = null), setOf("lat"))
+        }
+        assertBadRequest {
+            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = null), setOf("mode"))
+        }
+    }
+
+    private fun destinationOptionalValues(destinationId: Long): List<Any?> = jdbcClient.sql(
+        "SELECT max_minutes, parking_won FROM home_destination WHERE id = :id",
+    )
+        .param("id", destinationId)
+        .query { rs, _ -> listOf(rs.getObject("max_minutes"), rs.getObject("parking_won")) }
+        .single()
 
     @Test
     fun `목적지를 지우면 그 구간의 표본도 지워진다`() {
@@ -492,7 +570,13 @@ class HomeNoteServiceTest @Autowired constructor(
         fixtures.insertSample(c2, d1, slot = "0730", date = today, minutes = 25)
 
         // when — D1 의 좌표를 옮긴다 (대중교통 목적지라 자차 예측은 다시 받지 않는다)
-        val change = noteService.patchDestination(noteId, d1, HomeDestinationRequest(lat = 37.5, lng = 127.1))
+        val change =
+            noteService.patchDestination(
+                noteId,
+                d1,
+                HomeDestinationRequest(lat = 37.5, lng = 127.1),
+                setOf("lat", "lng"),
+            )
 
         // then — 다른 장소의 값이 된 D1 구간의 표본만 지워진다
         assertThat(fixtures.countSamples()).isEqualTo(1)
@@ -516,6 +600,7 @@ class HomeNoteServiceTest @Autowired constructor(
             noteId,
             destinationId,
             HomeDestinationRequest(name = "본사", visitsPerWeek = 3),
+            setOf("name", "visits_per_week"),
         )
 
         // then — 같은 좌표라 같은 장소의 값이다
@@ -539,6 +624,7 @@ class HomeNoteServiceTest @Autowired constructor(
             noteId,
             destinationId,
             HomeDestinationRequest(mode = "CAR", parkingWon = 3000),
+            setOf("mode", "parking_won"),
         )
 
         // then — 좌표는 그대로지만 다른 측정이 된다. 자차 구간이라 예측을 다시 받아야 한다
@@ -572,7 +658,8 @@ class HomeNoteServiceTest @Autowired constructor(
         )
 
         // when
-        val change = noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "TRANSIT"))
+        val change =
+            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "TRANSIT"), setOf("mode"))
 
         // then
         assertThat(fixtures.countSamples()).isZero()
@@ -608,6 +695,7 @@ class HomeNoteServiceTest @Autowired constructor(
             noteId,
             destinationId,
             HomeDestinationRequest(arriveTime = LocalTime.of(9, 0)),
+            setOf("arrive_time"),
         )
 
         // then
@@ -629,7 +717,12 @@ class HomeNoteServiceTest @Autowired constructor(
         fixtures.insertSample(c2, d1, slot = "0730", date = today, minutes = 25)
 
         // when — C1 의 좌표를 옮긴다
-        val change = noteService.patchCandidate(noteId, c1, HomeCandidateRequest(lat = 37.5, lng = 127.1))
+        val change = noteService.patchCandidate(
+            noteId,
+            c1,
+            HomeCandidateRequest(lat = 37.5, lng = 127.1),
+            setOf("lat", "lng"),
+        )
 
         // then
         assertThat(fixtures.countSamples()).isEqualTo(1)
@@ -649,7 +742,12 @@ class HomeNoteServiceTest @Autowired constructor(
         fixtures.insertSample(candidateId, destinationId, slot = "0730", date = HomeTestFixtures.TODAY, minutes = 22)
 
         // when
-        val change = noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(name = "바꾼 이름", rentWan = 80))
+        val change = noteService.patchCandidate(
+            noteId,
+            candidateId,
+            HomeCandidateRequest(name = "바꾼 이름", rentWan = 80),
+            setOf("name", "rent_wan"),
+        )
 
         // then
         assertThat(fixtures.countSamples()).isEqualTo(1)
@@ -667,10 +765,12 @@ class HomeNoteServiceTest @Autowired constructor(
 
         // when / then
         assertStatus(HttpStatus.NOT_FOUND) {
-            noteService.patchDestination(noteA, destinationOfB, destinationRequest("바꿈"))
+            noteService.patchDestination(noteA, destinationOfB, destinationRequest("바꿈"), setOf("name"))
         }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.deleteDestination(noteA, destinationOfB) }
-        assertStatus(HttpStatus.NOT_FOUND) { noteService.patchDestination(noteA, 999L, destinationRequest("바꿈")) }
+        assertStatus(HttpStatus.NOT_FOUND) {
+            noteService.patchDestination(noteA, 999L, destinationRequest("바꿈"), setOf("name"))
+        }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.deleteDestination(noteA, 999L) }
     }
 
@@ -730,11 +830,20 @@ class HomeNoteServiceTest @Autowired constructor(
 
         // when / then — 좌표를 한국 밖으로 옮기려 하면 400
         assertBadRequest {
-            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(lat = 35.0, lng = 140.0))
+            noteService.patchDestination(
+                noteId,
+                destinationId,
+                HomeDestinationRequest(lat = 35.0, lng = 140.0),
+                setOf("lat", "lng"),
+            )
         }
         // 경도만 바꿔도 위도는 기존값(정상)과 합쳐 검증한다
-        assertBadRequest { noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(lng = 140.0)) }
-        assertBadRequest { noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "BIKE")) }
+        assertBadRequest {
+            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(lng = 140.0), setOf("lng"))
+        }
+        assertBadRequest {
+            noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "BIKE"), setOf("mode"))
+        }
     }
 
     // ── 후보지 ────────────────────────────────────────────────────────────
@@ -786,6 +895,7 @@ class HomeNoteServiceTest @Autowired constructor(
             noteId,
             candidateId,
             HomeCandidateRequest(memo = "남향, 2024년 준공", feeWan = 15, homeScore = 4.0),
+            setOf("memo", "fee_wan", "home_score"),
         )
 
         // then
@@ -819,6 +929,34 @@ class HomeNoteServiceTest @Autowired constructor(
     }
 
     @Test
+    fun `후보지 PATCH 에 home_score null 을 보내면 지운다 — 없을 수 없는 값은 거절한다`() {
+        // given
+        val noteId = createNote()
+        val candidateId = createCandidate(noteId, candidateRequest().copy(homeScore = 3.5))
+
+        // when
+        noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(homeScore = null), setOf("home_score"))
+
+        // then — 주거 점수만 비고 나머지는 그대로다
+        assertThat(candidateOptionalValues(candidateId)).containsExactly(null, 50)
+
+        // 없을 수 없는 값에 null 을 보내면 현재 값으로 덮지 않고 거절한다
+        assertBadRequest {
+            noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(kind = null), setOf("kind"))
+        }
+        assertBadRequest {
+            noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(rentWan = null), setOf("rent_wan"))
+        }
+    }
+
+    private fun candidateOptionalValues(candidateId: Long): List<Any?> = jdbcClient.sql(
+        "SELECT home_score, rent_wan FROM home_candidate WHERE id = :id",
+    )
+        .param("id", candidateId)
+        .query { rs, _ -> listOf(rs.getObject("home_score"), rs.getInt("rent_wan")) }
+        .single()
+
+    @Test
     fun `후보지를 지우면 그 구간의 표본도 지워진다`() {
         // given
         val noteId = createNote()
@@ -843,9 +981,13 @@ class HomeNoteServiceTest @Autowired constructor(
         val candidateOfB = createCandidate(noteB, candidateRequest())
 
         // when / then
-        assertStatus(HttpStatus.NOT_FOUND) { noteService.patchCandidate(noteA, candidateOfB, candidateRequest("바꿈")) }
+        assertStatus(HttpStatus.NOT_FOUND) {
+            noteService.patchCandidate(noteA, candidateOfB, candidateRequest("바꿈"), setOf("name"))
+        }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.deleteCandidate(noteA, candidateOfB) }
-        assertStatus(HttpStatus.NOT_FOUND) { noteService.patchCandidate(noteA, 999L, candidateRequest("바꿈")) }
+        assertStatus(HttpStatus.NOT_FOUND) {
+            noteService.patchCandidate(noteA, 999L, candidateRequest("바꿈"), setOf("name"))
+        }
         assertStatus(HttpStatus.NOT_FOUND) { noteService.deleteCandidate(noteA, 999L) }
     }
 

@@ -2,7 +2,7 @@ package com.scoophub.home.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
 
-/** 노트 설정 변경 — 보낸 키만 바꾼다 (PATCH 에서 null 은 "변경 없음") */
+/** 노트 설정 — PATCH 는 보낸 키만 바꾼다. 키를 null 로 보내면 지워 그 값은 기본값으로 돌아간다 */
 data class HomeSettingsRequest(
     @field:Schema(description = "자차 연비 (km/L, 0보다 커야 한다). 생략하면 기본값 12.0", example = "12.0")
     val fuelEfficiency: Double? = null,
@@ -14,7 +14,9 @@ data class HomeSettingsRequest(
 
 /**
  * 비교 노트 등록·변경 요청.
- * POST: title 필수, 나머지는 생략하면 기본값. PATCH: null 인 필드는 바꾸지 않는다
+ * POST: title 필수, 나머지는 생략하면 기본값.
+ * PATCH: 보내지 않은 키는 바꾸지 않고, 키를 null 로 보내면 지운다(없을 수 없는 값은 400) — DTO 에서는 둘 다 null 이라
+ * 컨트롤러가 본문에 있는 키를 따로 서비스에 넘긴다
  */
 data class HomeNoteRequest(
     @field:Schema(description = "제목 (1~100자)", example = "2026년 겨울 이사")
@@ -27,6 +29,9 @@ data class HomeNoteRequest(
     val weightHome: Double? = null,
     @field:Schema(description = "월 총비용 예산 (만원, 0 이상). 없으면 비용 점수가 후보 중 최저가 기준", example = "150")
     val budgetMonthlyWan: Int? = null,
-    @field:Schema(description = "자차 연비·유류비, 전월세 전환율 — 보낸 키만 바꾼다", example = "{\"fuel_efficiency\": 12.0}")
+    @field:Schema(
+        description = "자차 연비·유류비, 전월세 전환율 — 보낸 키만 바꾼다. 키를 null 로 보내면 기본값으로 되돌린다",
+        example = "{\"fuel_efficiency\": 12.0}",
+    )
     val settings: HomeSettingsRequest? = null,
 )

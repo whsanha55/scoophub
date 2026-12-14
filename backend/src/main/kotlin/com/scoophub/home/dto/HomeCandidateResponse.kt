@@ -1,8 +1,11 @@
 package com.scoophub.home.dto
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.scoophub.home.entity.HomeCandidateEntity
 import io.swagger.v3.oas.annotations.media.Schema
 
+/** 응답의 선택 필드(주거 점수)는 값이 없어도 키를 null 로 실어 준다 — PATCH 로 지웠을 때 사라지지 않게 */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 data class HomeCandidateResponse(
     @field:Schema(description = "후보지 ID", example = "1")
     val id: Long,

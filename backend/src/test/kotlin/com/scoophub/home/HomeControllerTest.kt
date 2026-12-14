@@ -105,6 +105,26 @@ class HomeControllerTest @Autowired constructor(
 
     private fun MockMvcResultMatchersDsl.detail(text: String) = jsonPath("$.detail") { value(text) }
 
+    /** 응답의 data 객체. jsonPath 의 doesNotExist 는 값이 null 인 키도 통과시키므로 "키가 null 로 실렸는지"는 Map 으로 본다 */
+    private fun data(result: ResultActionsDsl): Map<String, Any?> {
+        val response = result.andReturn().response
+        assertThat(response.status).isEqualTo(200)
+        return JsonPath.parse(response.contentAsString).read<Map<String, Any?>>("$.data")
+    }
+
+    private fun assertNullFields(data: Map<String, Any?>, vararg fields: String) {
+        fields.forEach {
+            assertThat(data).containsKey(it)
+            assertThat(data[it]).isNull()
+        }
+    }
+
+    /** 응답 안의 객체(노트 상세의 note·destinations[0] 같은 값) — 파서가 만든 Map 이다 */
+    @Suppress("UNCHECKED_CAST")
+    private fun mapOf(value: Any?): Map<String, Any?> = value as Map<String, Any?>
+
+    private fun singleMap(list: Any?): Map<String, Any?> = mapOf((list as List<*>).single())
+
     // ── 인증 ──────────────────────────────────────────────────────────────
 
     @Test
@@ -298,6 +318,91 @@ class HomeControllerTest @Autowired constructor(
             status { isOk() }
             jsonPath("$.data.settings.conversion_rate") { value(5.0) }
             jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
+            // 보내지 않은 budget_monthly_wan 은 그대로다
+            jsonPath("$.data.budget_monthly_wan") { value(200) }
+        }
+    }
+
+    @Test
+    fun `노트 PATCH 에 null 을 보내면 예산을 지우고 응답에도 null 을 실어 준다`() {
+        // given
+        val noteId = createNote("""{"title": "A", "budget_monthly_wan": 150}""")
+
+        // when — 키를 null 로 보내면 지운다
+        val cleared = data(jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": null}"""))
+
+        // then — 키는 남고 값이 null 이다 (없어지지 않는다)
+        assertNullFields(cleared, "budget_monthly_wan")
+        // 노트 상세에도 키가 null 로 실린다
+        val detail = data(mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) })
+        assertNullFields(mapOf(detail["note"]), "budget_monthly_wan")
+
+        // 다시 넣은 뒤 다른 키만 바꾸면 그대로 남는다
+        jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": 150}""").andExpect {
+            jsonPath("$.data.budget_monthly_wan") { value(150) }
+        }
+        jsonPatch("/api/home/notes/$noteId", """{"title": "바꾼 제목"}""").andExpect {
+            jsonPath("$.data.title") { value("바꾼 제목") }
+            jsonPath("$.data.budget_monthly_wan") { value(150) }
+        }
+    }
+
+    @Test
+    fun `settings 는 보낸 키만 바꾸고 null 인 키는 지워 기본값으로 돌아간다`() {
+        // given
+        val noteId = createNote("""{"title": "A"}""")
+
+        // when — 두 키를 바꾼 뒤 하나만 null 로 보낸다
+        jsonPatch(
+            "/api/home/notes/$noteId",
+            """{"settings": {"conversion_rate": 3.0, "fuel_price": 2000}}""",
+        ).andExpect {
+            jsonPath("$.data.settings.conversion_rate") { value(3.0) }
+            jsonPath("$.data.settings.fuel_price") { value(2000) }
+        }
+        jsonPatch("/api/home/notes/$noteId", """{"settings": {"conversion_rate": null}}""").andExpect {
+            // then — 지운 키만 기본값(4.5)으로 돌아가고 다른 키는 남는다
+            jsonPath("$.data.settings.conversion_rate") { value(4.5) }
+            jsonPath("$.data.settings.fuel_price") { value(2000) }
+            jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
+        }
+    }
+
+    @Test
+    fun `settings 를 null 로 보내면 모든 설정을 기본값으로 되돌린다`() {
+        // given
+        val noteId = createNote("""{"title": "A", "settings": {"fuel_price": 2000, "conversion_rate": 3.0}}""")
+
+        // when / then
+        jsonPatch("/api/home/notes/$noteId", """{"settings": null}""").andExpect {
+            status { isOk() }
+            jsonPath("$.data.settings.fuel_price") { value(1750) }
+            jsonPath("$.data.settings.conversion_rate") { value(4.5) }
+            jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
+        }
+    }
+
+    @Test
+    fun `노트 PATCH 에 없을 수 없는 필드의 null 이나 맞지 않는 타입을 보내면 400`() {
+        // given
+        val noteId = createNote()
+
+        // when / then — 제목·가중치는 비울 수 없고, 타입이 맞지 않는 값은 읽지 못한다
+        jsonPatch("/api/home/notes/$noteId", """{"title": null}""").andExpect {
+            status { isBadRequest() }
+            detail("제목은 1~100자로 입력해주세요")
+        }
+        jsonPatch("/api/home/notes/$noteId", """{"weight_time": null}""").andExpect {
+            status { isBadRequest() }
+            detail("가중치는 0~1 사이의 값이어야 합니다")
+        }
+        jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": "많이"}""").andExpect { status { isBadRequest() } }
+        jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": -1}""").andExpect {
+            status { isBadRequest() }
+            detail("값은 0 이상이어야 합니다")
+        }
+        mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) }.andExpect {
+            jsonPath("$.data.note.title") { value("2026년 겨울 이사") }
         }
     }
 
@@ -347,24 +452,21 @@ class HomeControllerTest @Autowired constructor(
         // given
         val noteId = createNote()
 
-        // when / then
-        jsonPost("/api/home/notes/$noteId/destinations", destinationBody).andExpect {
-            status { isOk() }
-            jsonPath("$.data.id") { isNumber() }
-            jsonPath("$.data.note_id") { value(noteId) }
-            jsonPath("$.data.name") { value("회사") }
-            jsonPath("$.data.place_name") { value("판교테크노밸리") }
-            jsonPath("$.data.address") { value("경기 성남시 분당구 판교역로 166") }
-            jsonPath("$.data.lat") { value(37.3948) }
-            jsonPath("$.data.lng") { value(127.1116) }
-            jsonPath("$.data.visits_per_week") { value(5) }
-            jsonPath("$.data.arrive_time") { value("08:30") }
-            jsonPath("$.data.max_minutes") { doesNotExist() }
-            jsonPath("$.data.mode") { value("TRANSIT") }
-            jsonPath("$.data.parking_won") { doesNotExist() }
-            jsonPath("$.data.enabled") { value(true) }
-            jsonPath("$.data.sort_order") { value(0) }
-        }
+        // when / then — 선택 입력(최대 허용 시간·주차비)은 키가 null 로 실린다
+        val created = data(jsonPost("/api/home/notes/$noteId/destinations", destinationBody))
+        assertThat(created["id"]).isNotNull
+        assertThat(created["note_id"]).isEqualTo(noteId.toInt())
+        assertThat(created["name"]).isEqualTo("회사")
+        assertThat(created["place_name"]).isEqualTo("판교테크노밸리")
+        assertThat(created["address"]).isEqualTo("경기 성남시 분당구 판교역로 166")
+        assertThat(created["lat"]).isEqualTo(37.3948)
+        assertThat(created["lng"]).isEqualTo(127.1116)
+        assertThat(created["visits_per_week"]).isEqualTo(5)
+        assertThat(created["arrive_time"]).isEqualTo("08:30")
+        assertThat(created["mode"]).isEqualTo("TRANSIT")
+        assertThat(created["enabled"]).isEqualTo(true)
+        assertThat(created["sort_order"]).isEqualTo(0)
+        assertNullFields(created, "max_minutes", "parking_won")
     }
 
     @Test
@@ -390,6 +492,36 @@ class HomeControllerTest @Autowired constructor(
         mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) }.andExpect {
             jsonPath("$.data.destinations.length()") { value(0) }
         }
+    }
+
+    @Test
+    fun `목적지 PATCH 에 null 을 보내면 최대 허용 시간·주차비를 지우고 응답에도 null 을 실어 준다`() {
+        // given
+        val noteId = createNote()
+        val destinationId = createDestination(noteId, destinationBody)
+        jsonPatch(
+            "/api/home/notes/$noteId/destinations/$destinationId",
+            """{"max_minutes": 60, "parking_won": 3000}""",
+        ).andExpect {
+            jsonPath("$.data.max_minutes") { value(60) }
+            jsonPath("$.data.parking_won") { value(3000) }
+        }
+
+        // when — 최대 허용 시간만 null 로 보낸다
+        val path = "/api/home/notes/$noteId/destinations/$destinationId"
+        val cleared = data(jsonPatch(path, """{"max_minutes": null}"""))
+
+        // then — 지운 키는 null, 보내지 않은 주차비는 그대로
+        assertNullFields(cleared, "max_minutes")
+        assertThat(cleared["parking_won"]).isEqualTo(3000)
+
+        // 다른 필드만 바꾸면 주차비는 남고, null 을 보내면 지워진다 — 저장된 값도 같다
+        assertThat(data(jsonPatch(path, """{"name": "본사"}"""))["parking_won"]).isEqualTo(3000)
+        assertNullFields(data(jsonPatch(path, """{"parking_won": null}""")), "parking_won")
+        val detail = data(mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) })
+        assertThat(
+            singleMap(detail["destinations"]),
+        ).containsEntry("max_minutes", null).containsEntry("parking_won", null)
     }
 
     @Test
@@ -457,22 +589,20 @@ class HomeControllerTest @Autowired constructor(
         // given
         val noteId = createNote()
 
-        // when / then
-        jsonPost("/api/home/notes/$noteId/candidates", candidateBody).andExpect {
-            status { isOk() }
-            jsonPath("$.data.id") { isNumber() }
-            jsonPath("$.data.note_id") { value(noteId) }
-            jsonPath("$.data.name") { value("판교 백현동 아파트") }
-            jsonPath("$.data.kind") { value("APARTMENT") }
-            jsonPath("$.data.place_name") { value("") }
-            jsonPath("$.data.address") { value("") }
-            jsonPath("$.data.deposit_wan") { value(30000) }
-            jsonPath("$.data.rent_wan") { value(0) }
-            jsonPath("$.data.fee_wan") { value(0) }
-            jsonPath("$.data.home_score") { doesNotExist() }
-            jsonPath("$.data.memo") { value("") }
-            jsonPath("$.data.sort_order") { value(0) }
-        }
+        // when / then — 선택 입력(주거 점수)은 키가 null 로 실린다
+        val created = data(jsonPost("/api/home/notes/$noteId/candidates", candidateBody))
+        assertThat(created["id"]).isNotNull
+        assertThat(created["note_id"]).isEqualTo(noteId.toInt())
+        assertThat(created["name"]).isEqualTo("판교 백현동 아파트")
+        assertThat(created["kind"]).isEqualTo("APARTMENT")
+        assertThat(created["place_name"]).isEqualTo("")
+        assertThat(created["address"]).isEqualTo("")
+        assertThat(created["deposit_wan"]).isEqualTo(30000)
+        assertThat(created["rent_wan"]).isEqualTo(0)
+        assertThat(created["fee_wan"]).isEqualTo(0)
+        assertThat(created["memo"]).isEqualTo("")
+        assertThat(created["sort_order"]).isEqualTo(0)
+        assertNullFields(created, "home_score")
     }
 
     @Test
@@ -492,6 +622,27 @@ class HomeControllerTest @Autowired constructor(
             jsonPath("$.data.fee_wan") { value(15) }
             jsonPath("$.data.home_score") { value(4.0) }
         }
+    }
+
+    @Test
+    fun `후보지 PATCH 에 home_score null 을 보내면 지우고 응답에도 null 을 실어 준다`() {
+        // given
+        val noteId = createNote()
+        val candidateId = createCandidate(noteId, candidateBody)
+        val path = "/api/home/notes/$noteId/candidates/$candidateId"
+        jsonPatch(path, """{"home_score": 4.0}""").andExpect {
+            jsonPath("$.data.home_score") { value(4.0) }
+        }
+
+        // when — 보내지 않으면 그대로, null 을 보내면 지운다
+        assertThat(data(jsonPatch(path, """{"memo": "남향"}"""))["home_score"]).isEqualTo(4.0)
+        val cleared = data(jsonPatch(path, """{"home_score": null}"""))
+
+        // then — 응답과 저장된 값 모두 키가 null 이다
+        assertNullFields(cleared, "home_score")
+        assertThat(cleared["memo"]).isEqualTo("남향")
+        val detail = data(mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) })
+        assertThat(singleMap(detail["candidates"])).containsEntry("home_score", null)
     }
 
     @Test

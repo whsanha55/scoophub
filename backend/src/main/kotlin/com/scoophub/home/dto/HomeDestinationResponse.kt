@@ -1,10 +1,13 @@
 package com.scoophub.home.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.scoophub.home.entity.HomeDestinationEntity
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalTime
 
+/** 응답의 선택 필드(최대 허용 시간·주차비)는 값이 없어도 키를 null 로 실어 준다 — PATCH 로 지웠을 때 사라지지 않게 */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 data class HomeDestinationResponse(
     @field:Schema(description = "목적지 ID", example = "1")
     val id: Long,

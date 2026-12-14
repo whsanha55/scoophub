@@ -20,6 +20,8 @@ import com.scoophub.home.service.HomeLegMeasureService
 import com.scoophub.home.service.HomeNoteService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -32,7 +34,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
+import io.swagger.v3.oas.annotations.parameters.RequestBody as SwaggerRequestBody
 
 private val log = KotlinLogging.logger {}
 
@@ -47,6 +53,7 @@ class HomeController(
     private val noteService: HomeNoteService,
     private val noteFacade: HomeNoteFacade,
     private val measureService: HomeLegMeasureService,
+    private val jsonMapper: JsonMapper,
     private val clock: Clock,
 ) {
     @Tag(name = "Home")
@@ -95,14 +102,22 @@ class HomeController(
         ApiResponse.ok(HomeNoteDetailResponse.from(noteService.getDetail(noteId)), ResponseMeta(clock.instant()))
 
     @Tag(name = "Home")
-    @Operation(summary = "비교 노트 변경 (null 인 필드는 바꾸지 않음, 설정은 보낸 키만)")
+    @Operation(summary = "비교 노트 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다 — 설정은 보낸 키만)")
     @SuperOnly
     @PatchMapping("/notes/{id}")
     fun patchNote(
         @PathVariable("id") noteId: Long,
-        @RequestBody body: HomeNoteRequest,
+        @SwaggerRequestBody(
+            content = [
+                Content(
+                    mediaType = "application/json",
+                    schema = Schema(implementation = HomeNoteRequest::class),
+                ),
+            ],
+        )
+        @RequestBody body: JsonNode,
     ): ApiResponse<HomeNoteResponse> {
-        noteService.patch(noteId, body)
+        noteService.patch(noteId, read(body), body.presentKeys())
         return ApiResponse.ok(HomeNoteResponse.from(noteService.findSummary(noteId)), meta())
     }
 
@@ -128,15 +143,27 @@ class HomeController(
         ApiResponse.ok(HomeDestinationResponse.from(noteFacade.addDestination(noteId, body)), meta())
 
     @Tag(name = "Home")
-    @Operation(summary = "목적지 변경 (null 인 필드는 바꾸지 않음). 좌표·수단이 바뀌면 그 구간의 표본을 지운다")
+    @Operation(summary = "목적지 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다). 좌표·수단이 바뀌면 그 구간의 표본을 지운다")
     @SuperOnly
     @PatchMapping("/notes/{id}/destinations/{did}")
     fun patchDestination(
         @PathVariable("id") noteId: Long,
         @PathVariable("did") destinationId: Long,
-        @RequestBody body: HomeDestinationRequest,
-    ): ApiResponse<HomeDestinationResponse> =
-        ApiResponse.ok(HomeDestinationResponse.from(noteFacade.patchDestination(noteId, destinationId, body)), meta())
+        @SwaggerRequestBody(
+            content = [
+                Content(
+                    mediaType = "application/json",
+                    schema = Schema(implementation = HomeDestinationRequest::class),
+                ),
+            ],
+        )
+        @RequestBody body: JsonNode,
+    ): ApiResponse<HomeDestinationResponse> = ApiResponse.ok(
+        HomeDestinationResponse.from(
+            noteFacade.patchDestination(noteId, destinationId, read(body), body.presentKeys()),
+        ),
+        meta(),
+    )
 
     @Tag(name = "Home")
     @Operation(summary = "목적지 삭제 (그 구간의 표본도 함께)")
@@ -163,15 +190,25 @@ class HomeController(
         ApiResponse.ok(HomeCandidateResponse.from(noteFacade.addCandidate(noteId, body)), meta())
 
     @Tag(name = "Home")
-    @Operation(summary = "후보지 변경 (null 인 필드는 바꾸지 않음). 좌표가 바뀌면 그 후보지 구간의 표본을 지운다")
+    @Operation(summary = "후보지 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다). 좌표가 바뀌면 그 후보지 구간의 표본을 지운다")
     @SuperOnly
     @PatchMapping("/notes/{id}/candidates/{cid}")
     fun patchCandidate(
         @PathVariable("id") noteId: Long,
         @PathVariable("cid") candidateId: Long,
-        @RequestBody body: HomeCandidateRequest,
-    ): ApiResponse<HomeCandidateResponse> =
-        ApiResponse.ok(HomeCandidateResponse.from(noteFacade.patchCandidate(noteId, candidateId, body)), meta())
+        @SwaggerRequestBody(
+            content = [
+                Content(
+                    mediaType = "application/json",
+                    schema = Schema(implementation = HomeCandidateRequest::class),
+                ),
+            ],
+        )
+        @RequestBody body: JsonNode,
+    ): ApiResponse<HomeCandidateResponse> = ApiResponse.ok(
+        HomeCandidateResponse.from(noteFacade.patchCandidate(noteId, candidateId, read(body), body.presentKeys())),
+        meta(),
+    )
 
     @Tag(name = "Home")
     @Operation(summary = "후보지 삭제 (그 후보지 구간의 표본도 함께)")
@@ -205,9 +242,28 @@ class HomeController(
 
     private fun meta(): ResponseMeta = ResponseMeta(clock.instant())
 
+    /**
+     * PATCH 본문을 요청 DTO 로 바꾼다. 본문은 [JsonNode] 로 먼저 받는다 — "키가 없음" 과 "null" 을 구분해야 하기 때문이다
+     * (DTO 의 nullable 필드는 둘 다 null 이 된다). 값이 타입에 맞지 않으면 400 — Spring 이 본문을 읽지 못할 때와 같다
+     */
+    private inline fun <reified T> read(body: JsonNode): T = try {
+        jsonMapper.treeToValue(body, T::class.java)
+    } catch (e: JacksonException) {
+        throw ResponseStatusException(HttpStatus.BAD_REQUEST, UNREADABLE_BODY_MESSAGE)
+    }
+
+    /** 본문에 있는 키(snake_case) — 객체 값 안의 키는 "<키>.<안의 키>" 로 넣는다. 서비스는 이 키들만 바꾼다 */
+    private fun JsonNode.presentKeys(): Set<String> = buildSet {
+        propertyNames().forEach { key ->
+            add(key)
+            get(key)?.takeIf { it.isObject }?.propertyNames()?.forEach { add("$key.$it") }
+        }
+    }
+
     companion object {
         private const val MIN_QUERY_LENGTH = 2
         private const val SHORT_QUERY_MESSAGE = "검색어는 2자 이상 입력해주세요"
         private const val PLACE_SEARCH_FAILED_MESSAGE = "장소 검색에 실패했습니다"
+        private const val UNREADABLE_BODY_MESSAGE = "요청 본문을 읽을 수 없습니다"
     }
 }

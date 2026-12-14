@@ -134,7 +134,12 @@ class HomeNoteFacadeTest @Autowired constructor(
         val destinationId = requireNotNull(facade.addDestination(noteId, carRequest).id)
 
         // when
-        facade.patchDestination(noteId, destinationId, HomeDestinationRequest(arriveTime = LocalTime.of(9, 0)))
+        facade.patchDestination(
+            noteId,
+            destinationId,
+            HomeDestinationRequest(arriveTime = LocalTime.of(9, 0)),
+            setOf("arrive_time"),
+        )
 
         // then — 같은 구간·같은 첫 평일이라 덮어쓴다
         assertThat(predictionIds()).containsExactly(c1 to destinationId)
@@ -149,7 +154,12 @@ class HomeNoteFacadeTest @Autowired constructor(
         val destinationId = requireNotNull(facade.addDestination(noteId, carRequest).id)
 
         // when
-        facade.patchDestination(noteId, destinationId, HomeDestinationRequest(name = "본사", visitsPerWeek = 3))
+        facade.patchDestination(
+            noteId,
+            destinationId,
+            HomeDestinationRequest(name = "본사", visitsPerWeek = 3),
+            setOf("name", "visits_per_week"),
+        )
 
         // then — 등록 때 부른 10회만
         verify(exactly = 10) { naviClient.predict(any(), any(), any(), any(), any()) }
@@ -163,7 +173,7 @@ class HomeNoteFacadeTest @Autowired constructor(
         val destinationId = requireNotNull(facade.addDestination(noteId, transitRequest).id)
 
         // when
-        facade.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "CAR"))
+        facade.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "CAR"), setOf("mode"))
 
         // then
         assertThat(predictionIds()).containsExactly(c1 to destinationId)
@@ -195,7 +205,7 @@ class HomeNoteFacadeTest @Autowired constructor(
         facade.addCandidate(noteId, candidateRequest("A2"))
 
         // when — A1 의 좌표를 옮긴다
-        facade.patchCandidate(noteId, c1, HomeCandidateRequest(lat = 37.5, lng = 127.1))
+        facade.patchCandidate(noteId, c1, HomeCandidateRequest(lat = 37.5, lng = 127.1), setOf("lat", "lng"))
 
         // then — A1 의 예측만 다시 받는다 (행은 같은 구간·날짜라 덮어쓴다)
         assertThat(predictionIds()).hasSize(2)
@@ -211,7 +221,7 @@ class HomeNoteFacadeTest @Autowired constructor(
         val candidateId = requireNotNull(facade.addCandidate(noteId, candidateRequest("A1")).id)
 
         // when
-        facade.patchCandidate(noteId, candidateId, HomeCandidateRequest(memo = "남향"))
+        facade.patchCandidate(noteId, candidateId, HomeCandidateRequest(memo = "남향"), setOf("memo"))
 
         // then — 등록 때 부른 10회만
         verify(exactly = 10) { naviClient.predict(any(), any(), any(), any(), any()) }
@@ -230,6 +240,7 @@ class HomeNoteFacadeTest @Autowired constructor(
             noteId,
             requireNotNull(destination.id),
             HomeDestinationRequest(lat = 37.5),
+            setOf("lat"),
         )
 
         // then — 요청은 성공하고 구간은 예측 없음으로 남는다

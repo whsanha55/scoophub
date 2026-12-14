@@ -5,7 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema
 
 /**
  * 후보지 등록·변경 요청.
- * POST: name·kind·lat·lng·deposit_wan·rent_wan 필수, 나머지는 생략하면 기본값. PATCH: null 인 필드는 바꾸지 않는다
+ * POST: name·kind·lat·lng·deposit_wan·rent_wan 필수, 나머지는 생략하면 기본값.
+ * PATCH: 보내지 않은 키는 바꾸지 않는다. 키를 null 로 보내면 선택 입력(home_score)은 지우고, 없을 수 없는 값은 400 이다
  */
 data class HomeCandidateRequest(
     @field:Schema(description = "이름 (1~100자)", example = "판교 백현동 아파트")
