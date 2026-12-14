@@ -3,6 +3,7 @@ package com.scoophub.home.facade
 import com.scoophub.external.kakao.KakaoApiException
 import com.scoophub.external.kakao.KakaoLocalClient
 import com.scoophub.home.config.HomeRefreshConfig
+import com.scoophub.home.config.HomeRefreshRunner
 import com.scoophub.home.dto.HomeCandidateRequest
 import com.scoophub.home.dto.HomeDestinationRequest
 import com.scoophub.home.dto.HomePlaceResponse
@@ -15,7 +16,6 @@ import com.scoophub.home.vo.HomeDestinationChange
 import com.scoophub.home.vo.HomeMeasureResult
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.core.task.TaskExecutor
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.server.ResponseStatusException
@@ -37,7 +37,7 @@ class HomeNoteFacade(
     private val localClient: KakaoLocalClient,
     private val noteService: HomeNoteService,
     private val measureService: HomeLegMeasureService,
-    @Qualifier(BEAN_NAME) private val refreshExecutor: TaskExecutor,
+    @Qualifier(BEAN_NAME) private val refreshExecutor: HomeRefreshRunner,
 ) {
     /** 장소 검색 — 2자 미만은 400, 카카오 실패는 502. 검색어는 앞뒤 공백을 덜고 카카오에 넘긴다 */
     fun searchPlaces(query: String): List<HomePlaceResponse> {

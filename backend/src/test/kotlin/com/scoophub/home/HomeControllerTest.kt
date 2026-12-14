@@ -12,8 +12,11 @@ import com.scoophub.external.kakao.dto.KakaoCarPrediction
 import com.scoophub.external.kakao.dto.KakaoPlace
 import com.scoophub.external.kakao.dto.KakaoTransitRoute
 import com.scoophub.global.auth.JwtService
+import com.scoophub.home.config.HomeRefreshRunner
 import com.scoophub.home.vo.HomeKst
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -21,7 +24,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.core.task.TaskExecutor
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -60,7 +62,7 @@ class HomeControllerTest @Autowired constructor(
 
     /** 등록·변경 뒤의 구간 갱신 실행기 — 이 컨텍스트에서는 넘겨받는 즉시 같은 스레드에서 돌린다 (비동기 시험만 따로 바꾼다) */
     @MockkBean(name = "homeRefreshExecutor")
-    private lateinit var refreshExecutor: TaskExecutor
+    private lateinit var refreshExecutor: HomeRefreshRunner
 
     private val fixtures = HomeTestFixtures(jdbcClient, transactionTemplate)
     private val superBearer = "Bearer ${jwtService.create("admin@test.com", true)}"
@@ -77,6 +79,8 @@ class HomeControllerTest @Autowired constructor(
         every { naviClient.predict(any(), any(), any(), any(), any()) } returns
             KakaoCarPrediction(24, 15400, 0, "15.4km, 유료도로 없음")
         every { refreshExecutor.execute(any()) } answers { firstArg<Runnable>().run() }
+        // 컨텍스트가 내려갈 때 빈의 destroyMethod(close) 가 목을 부른다
+        every { refreshExecutor.close() } just Runs
     }
 
     private fun jsonPost(path: String, body: String) = mockMvc.post(path) {

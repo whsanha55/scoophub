@@ -9,13 +9,16 @@ import com.scoophub.external.kakao.KakaoTransitClient
 import com.scoophub.external.kakao.dto.KakaoCarPrediction
 import com.scoophub.external.kakao.dto.KakaoPlace
 import com.scoophub.external.kakao.dto.KakaoTransitRoute
+import com.scoophub.home.config.HomeRefreshRunner
 import com.scoophub.home.dto.HomeCandidateRequest
 import com.scoophub.home.dto.HomeDestinationRequest
 import com.scoophub.home.dto.HomeNoteRequest
 import com.scoophub.home.enums.HomeCandidateKind
 import com.scoophub.home.facade.HomeNoteFacade
 import com.scoophub.home.service.HomeNoteService
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -26,7 +29,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.core.task.TaskExecutor
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.transaction.support.TransactionTemplate
@@ -61,7 +63,7 @@ class HomeNoteFacadeTest @Autowired constructor(
     private lateinit var naviClient: KakaoNaviClient
 
     @MockkBean(name = "homeRefreshExecutor")
-    private lateinit var refreshExecutor: TaskExecutor
+    private lateinit var refreshExecutor: HomeRefreshRunner
 
     private val fixtures = HomeTestFixtures(jdbcClient, transactionTemplate)
 
@@ -78,6 +80,8 @@ class HomeNoteFacadeTest @Autowired constructor(
             KakaoTransitRoute(22, 1250, 1, 12300, "버스 1회(도보 4분)", "https://map.kakao.com/link/by/traffic/sample", "BUS")
         // 갱신 작업을 넘겨받는 즉시 같은 스레드에서 돌린다
         every { refreshExecutor.execute(any()) } answers { firstArg<Runnable>().run() }
+        // 컨텍스트가 내려갈 때 빈의 destroyMethod(close) 가 목을 부른다
+        every { refreshExecutor.close() } just Runs
     }
 
     @AfterEach
