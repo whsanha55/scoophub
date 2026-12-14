@@ -206,14 +206,32 @@ export function CandidateDetail({ scored, score, onSaveMemo, onEdit }: Candidate
   const held: HeldCandidate | null = "missing" in scored ? scored : null;
   const headingId = useId();
   const memoId = useId();
-  const [memo, setMemo] = useState(candidate.memo);
+  // 메모 초안. null 이면 저장된 메모를 그대로 보여 서버 값이 바뀌면 따라 바뀐다. 사용자가 고치는 중(저장된 값과
+  // 다른 글자)일 때만 초안이 저장된 값을 가린다 — 메모는 이 패널에서만 고치므로 다른 곳에서 저장한 값과 어긋나지 않는다.
+  const [memoDraft, setMemoDraft] = useState<string | null>(null);
   const [savingMemo, setSavingMemo] = useState(false);
-  const dirty = memo !== candidate.memo;
+  const [memoError, setMemoError] = useState<string | null>(null);
+  const memo = memoDraft ?? candidate.memo;
+  const dirty = memoDraft !== null;
+
+  // 저장된 메모와 같아진 초안은 내려놓아 다시 서버 값을 따르게 한다.
+  const editMemo = (next: string) => {
+    setMemoDraft(next === candidate.memo ? null : next);
+    setMemoError(null);
+  };
+  const recordTemp = (text: string) => editMemo(memo === "" ? text : `${memo}\n${text}`);
 
   const saveMemo = async () => {
     setSavingMemo(true);
-    await onSaveMemo(candidate.id, memo);
+    setMemoError(null);
+    const ok = await onSaveMemo(candidate.id, memo);
     setSavingMemo(false);
+    if (!ok) {
+      setMemoError("메모를 저장하지 못했습니다. 다시 시도하세요");
+      return;
+    }
+    // 저장한 글자 그대로면 초안을 내려놓고 응답 값을 따른다. 저장 중에 더 고쳤으면 초안을 둔다.
+    setMemoDraft((prev) => (prev === memo ? null : prev));
   };
 
   return (
@@ -250,11 +268,7 @@ export function CandidateDetail({ scored, score, onSaveMemo, onEdit }: Candidate
 
       <ul className="space-y-3">
         {legs.map((leg) => (
-          <LegDetail
-            key={leg.destination.id}
-            leg={leg}
-            onRecordTemp={(text) => setMemo((prev) => (prev === "" ? text : `${prev}\n${text}`))}
-          />
+          <LegDetail key={leg.destination.id} leg={leg} onRecordTemp={recordTemp} />
         ))}
       </ul>
 
@@ -265,7 +279,7 @@ export function CandidateDetail({ scored, score, onSaveMemo, onEdit }: Candidate
         <textarea
           id={memoId}
           value={memo}
-          onChange={(e) => setMemo(e.target.value)}
+          onChange={(e) => editMemo(e.target.value)}
           rows={3}
           maxLength={2000}
           placeholder="남향, 2024년 준공, 주차 2대 가능…"
@@ -281,6 +295,11 @@ export function CandidateDetail({ scored, score, onSaveMemo, onEdit }: Candidate
         >
           {savingMemo ? "저장 중…" : "메모 저장"}
         </Button>
+        {memoError !== null && (
+          <p role="alert" className="text-sm text-destructive">
+            {memoError}
+          </p>
+        )}
       </div>
     </section>
   );

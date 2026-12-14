@@ -30,7 +30,7 @@ interface CandidateDialogProps {
   error: string | null;
 }
 
-// 후보지 추가·수정 창. 종류·이름·장소 검색·보증금·월세·관리비(만원)·주거 평점·메모.
+// 후보지 추가·수정 창. 종류·이름·장소 검색·보증금·월세·관리비(만원)·주거 평점. 메모는 상세 패널에서만 고친다.
 export function CandidateDialog({
   open,
   candidate,
@@ -51,7 +51,6 @@ export function CandidateDialog({
     rent: useId(),
     fee: useId(),
     score: useId(),
-    memo: useId(),
   };
 
   // 장소를 고르면 위치가 정해진다. 이름이 비어 있거나 전에 고른 장소 이름 그대로면 이름도 함께 채운다.
@@ -171,18 +170,6 @@ export function CandidateDialog({
               value={form.home_score}
               onChange={(e) => setForm({ ...form, home_score: e.target.value })}
               placeholder="예: 4.5"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.memo}>메모(선택)</Label>
-            <textarea
-              id={ids.memo}
-              value={form.memo}
-              onChange={(e) => setForm({ ...form, memo: e.target.value })}
-              rows={3}
-              maxLength={2000}
-              placeholder="남향, 2024년 준공, 주차 2대 가능…"
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </div>
           {shownError !== null && (

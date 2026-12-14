@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { homeApi } from "../lib/api";
+import { affectsStats } from "../lib/stats-refresh";
 import type {
   CandidateInput,
   CandidatePatch,
@@ -58,12 +59,13 @@ export function useHomeNote(noteId: number) {
   const clearError = useCallback(() => setError(null), []);
 
   // 변형: 서버가 돌려 주는 한 건을 노트 상태에 반영하고 구간 통계를 다시 읽는다. 성공하면 true.
+  // 통계와 관련 없는 변경(메모만 고침)은 다시 읽지 않는다.
   const mutate = useCallback(
-    async (action: () => Promise<void>): Promise<boolean> => {
+    async (action: () => Promise<void>, refresh: boolean): Promise<boolean> => {
       setError(null);
       try {
         await action();
-        void refreshStats();
+        if (refresh) void refreshStats();
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "저장 실패");
@@ -78,7 +80,7 @@ export function useHomeNote(noteId: number) {
       mutate(async () => {
         const created = await homeApi.addDestination(noteId, input);
         setNote((prev) => (prev === null ? prev : { ...prev, destinations: [...prev.destinations, created] }));
-      }),
+      }, true),
     [mutate, noteId],
   );
   const patchDestination = useCallback(
@@ -90,7 +92,7 @@ export function useHomeNote(noteId: number) {
             ? prev
             : { ...prev, destinations: prev.destinations.map((d) => (d.id === saved.id ? saved : d)) },
         );
-      }),
+      }, true),
     [mutate, noteId],
   );
   const deleteDestination = useCallback(
@@ -98,7 +100,7 @@ export function useHomeNote(noteId: number) {
       mutate(async () => {
         await homeApi.deleteDestination(noteId, destinationId);
         setNote((prev) => (prev === null ? prev : { ...prev, destinations: prev.destinations.filter((d) => d.id !== destinationId) }));
-      }),
+      }, true),
     [mutate, noteId],
   );
   const addCandidate = useCallback(
@@ -106,7 +108,7 @@ export function useHomeNote(noteId: number) {
       mutate(async () => {
         const created = await homeApi.addCandidate(noteId, input);
         setNote((prev) => (prev === null ? prev : { ...prev, candidates: [...prev.candidates, created] }));
-      }),
+      }, true),
     [mutate, noteId],
   );
   const patchCandidate = useCallback(
@@ -116,7 +118,7 @@ export function useHomeNote(noteId: number) {
         setNote((prev) =>
           prev === null ? prev : { ...prev, candidates: prev.candidates.map((c) => (c.id === saved.id ? saved : c)) },
         );
-      }),
+      }, affectsStats(patch)),
     [mutate, noteId],
   );
   const deleteCandidate = useCallback(
@@ -124,7 +126,7 @@ export function useHomeNote(noteId: number) {
       mutate(async () => {
         await homeApi.deleteCandidate(noteId, candidateId);
         setNote((prev) => (prev === null ? prev : { ...prev, candidates: prev.candidates.filter((c) => c.id !== candidateId) }));
-      }),
+      }, true),
     [mutate, noteId],
   );
 

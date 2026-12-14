@@ -45,7 +45,6 @@ export interface CandidateForm {
   rent_wan: string;
   fee_wan: string;
   home_score: string;
-  memo: string;
 }
 
 // 개수 입력: 빈칸이면 null, min 이상의 정수면 숫자, 그 밖에는 undefined(무효).
@@ -155,7 +154,6 @@ export function emptyCandidateForm(): CandidateForm {
     rent_wan: "",
     fee_wan: "",
     home_score: "",
-    memo: "",
   };
 }
 
@@ -177,7 +175,6 @@ export function candidateFormFrom(candidate: Candidate): CandidateForm {
     rent_wan: String(candidate.rent_wan),
     fee_wan: String(candidate.fee_wan),
     home_score: candidate.home_score === null ? "" : String(candidate.home_score),
-    memo: candidate.memo,
   };
 }
 
@@ -206,6 +203,7 @@ export function validateCandidateForm(form: CandidateForm, rules: CandidateFormR
 }
 
 // 검증을 통과한 폼을 API 입력으로 바꾼다. 비운 관리비는 0, 비운 주거 평점은 null(없음)이다.
+// 메모는 상세 패널에서만 고치므로 보내지 않는다 — 수정 요청에 메모가 없으면 서버는 저장된 메모를 둔다.
 export function candidateInputFrom(form: CandidateForm): CandidateInput {
   const place = form.place;
   if (place === null) throw new Error("장소를 먼저 선택해야 합니다");
@@ -220,6 +218,5 @@ export function candidateInputFrom(form: CandidateForm): CandidateInput {
     rent_wan: Number(form.rent_wan),
     fee_wan: form.fee_wan.trim() === "" ? 0 : Number(form.fee_wan),
     home_score: form.home_score.trim() === "" ? null : Number(form.home_score),
-    memo: form.memo.trim(),
   };
 }
