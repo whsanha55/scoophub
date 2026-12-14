@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { adjustmentError, adjustmentFromNote, notePatchFrom } from "../lib/adjust";
 import type { AdjustmentValues } from "../lib/adjust";
 import { homeApi } from "../lib/api";
@@ -23,15 +23,16 @@ export function useHomeAdjust(note: NoteDetail | null, onSaved: (summary: NoteSu
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
-  const values = draft ?? (note === null ? null : adjustmentFromNote(note));
+  // 서버에 저장된 기준 값. 노트 객체가 바뀔 때만 다시 만들어 scoreCandidates 가 매 렌더에 도는 일이 없게 한다.
+  const savedValues = useMemo(() => (note === null ? null : adjustmentFromNote(note)), [note]);
+  const values = draft ?? savedValues;
 
   // 노트가 바뀌면(처음 불러오기·다른 저장) 서버에 저장된 값을 기준으로 삼는다.
   useEffect(() => {
-    if (note === null) return;
-    const saved = adjustmentFromNote(note);
-    savedRef.current = saved;
-    if (draft === null) latestRef.current = saved;
-  }, [note, draft]);
+    if (savedValues === null) return;
+    savedRef.current = savedValues;
+    if (draft === null) latestRef.current = savedValues;
+  }, [draft, savedValues]);
 
   // 저장 대기열에 넣는다. 요청은 한 번에 하나만 보내고, 본문은 보내는 시점의 최신 초안과 저장된 값의 차이로 만든다.
   const flush = useCallback(() => {
