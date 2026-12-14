@@ -19,4 +19,5 @@ fun scoophubProperties() = ScoophubProperties(
         oauthRedirectUri = "",
     ),
     telegram = ScoophubProperties.Telegram(botToken = "", defaultChatId = ""),
+    kakao = ScoophubProperties.Kakao(restApiKey = ""),
 )
