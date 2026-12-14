@@ -35,7 +35,7 @@ const navItems = [
   { title: "주식", href: "/stock", icon: TrendingUp },
   { title: "퀀트", href: "/quant", icon: Activity },
   { title: "핫딜", href: "/hotdeal", icon: Tag },
-  { title: "사는곳", href: "/home", icon: Home },
+  { title: "사는곳", href: "/where-to-live", icon: Home },
   { title: "날씨", href: "/weather", icon: Cloud },
   { title: "게임", href: "/game", icon: Gamepad2 },
   { title: "계산기", href: "/calculators", icon: Calculator },
@@ -50,7 +50,7 @@ function AppSidebar() {
   const visibleNavItems = navItems.filter((item) => {
     if (item.href === "/system") return Boolean(user);
     if (item.href === "/hotdeal") return Boolean(user?.is_super);
-    if (item.href === "/home") return Boolean(user?.is_super);
+    if (item.href === "/where-to-live") return Boolean(user?.is_super);
     return true;
   });
 
