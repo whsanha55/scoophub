@@ -113,6 +113,12 @@ export function validateDestinationForm(form: DestinationForm): string | null {
   return null;
 }
 
+// 저장 버튼을 막는 이유. 지도로 고른 위치의 주소를 찾는 동안에는 저장하지 못하게 한다 — 그 사이에 저장하면 주소가
+// 빈 채로 남는다. 막을 이유가 없으면 null.
+export function submitBlockedReason(geocoding: boolean): string | null {
+  return geocoding ? "주소를 찾는 중…" : null;
+}
+
 // 검증을 통과한 폼을 API 입력으로 바꾼다. 비운 최대 허용 시간·주차비는 null(없음)이고, 주차비는 자차 목적지일 때만 보낸다.
 // enabled 는 '측정·점수에 포함' 값이다.
 export function destinationInputFrom(form: DestinationForm): DestinationInput {
