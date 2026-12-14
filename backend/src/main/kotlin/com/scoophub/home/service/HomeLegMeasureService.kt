@@ -268,6 +268,8 @@ class HomeLegMeasureService(
             landingUrl = "",
             measuredAt = clock.instant(),
         )
+        // 구간의 PRED 행은 하나 — 첫 목표 평일이 달라지면 UPSERT 가 안 묻고 새 행이 생기므로 먼저 지운다
+        sampleCommandRepository.deletePredictions(sample.candidateId, sample.destinationId)
         sampleCommandRepository.upsert(sample)
         return HomeMeasureResult.Success(sample)
     }

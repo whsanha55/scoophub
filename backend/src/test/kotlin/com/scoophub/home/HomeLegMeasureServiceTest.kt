@@ -732,6 +732,28 @@ class HomeLegMeasureServiceTest @Autowired constructor(
     }
 
     @Test
+    fun `다른 날 다시 예측해도 구간의 PRED 행은 하나다 — 가장 나중 값을 남긴다`() {
+        // given — 화요일(첫 목표 평일 12/16)에 한 번
+        val leg = placeLeg(destinationMode = MODE_CAR)
+        stubFiveWeekdays(keptFive)
+        measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
+
+        // when — 금요일(첫 목표 평일 12/21)에 다른 값으로 다시 잰다
+        val later = Instant.parse("2026-12-18T01:00:00Z")
+        clock.fix(later)
+        every { naviClient.predict(any(), any(), any(), any(), any()) } returns prediction(31, 17000, 1000)
+        measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
+
+        // then — 예전 행(measured_date 12/16)은 지워지고 새 행 하나만 남는다
+        val rows = samples()
+        assertThat(rows).hasSize(1)
+        assertThat(rows[0].slot).isEqualTo("PRED")
+        assertThat(rows[0].minutes).isEqualTo(31)
+        assertThat(rows[0].measuredDate).isEqualTo(LocalDate.of(2026, 12, 21))
+        assertThat(rows[0].measuredAt).isEqualTo(later)
+    }
+
+    @Test
     fun `자차 예측의 유류비는 노트 설정의 연비·유류비로 계산한다`() {
         // given — 연비 10.0 km/L · 유류비 2000원/L
         val leg = placeLeg(destinationMode = MODE_CAR)

@@ -67,6 +67,7 @@ class HomeLegMeasureServiceFailureTest @Autowired constructor(
             KakaoTransitRoute(22, 1250, 1, 12300, "버스 1회(도보 4분)", "https://map.kakao.com/link/by/traffic/sample", "BUS")
         every { naviClient.predict(any(), any(), any(), any(), any()) } returns
             KakaoCarPrediction(24, 15400, 0, "15.4km, 유료도로 없음")
+        every { sampleCommandRepository.deletePredictions(any(), any()) } returns 0
     }
 
     /** 노트(연 적 있음) · 후보지 1개 · 목적지 1개 */
