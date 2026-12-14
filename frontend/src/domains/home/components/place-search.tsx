@@ -30,6 +30,14 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
         id={inputId}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          // 검색칸은 폼 안에 있지만 Enter 로 폼을 제출하지 않는다 — 위치를 고르는 데 쓴다(결과가 있으면 첫 결과).
+          // 한글 조합을 끝내는 Enter(isComposing·keyCode 229)는 조합 확정이므로 그대로 둔다.
+          if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+          e.preventDefault();
+          const first = places[0];
+          if (first !== undefined) onSelect(first);
+        }}
         placeholder="회사명·주소·단지명 (2글자 이상)"
         autoComplete="off"
       />
@@ -44,7 +52,7 @@ export function PlaceSearch({ label, selected, onSelect, onClear }: PlaceSearchP
       {error !== null && <p className="text-xs text-destructive">{error}</p>}
       {empty && <p className="text-xs text-muted-foreground">검색 결과가 없습니다</p>}
       {places.length > 0 && (
-        <ul className="max-h-60 overflow-y-auto rounded-lg border border-border bg-popover">
+        <ul aria-label="검색 결과" className="max-h-60 overflow-y-auto rounded-lg border border-border bg-popover">
           {places.map((place, index) => (
             <li key={`${place.lng},${place.lat},${index}`}>
               <button
