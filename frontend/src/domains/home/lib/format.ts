@@ -187,6 +187,13 @@ export function legTimeLabel(leg: LegTimeSource): string {
   }
 }
 
+// 임시값으로 점수를 낸 구간의 상세 제목 "측정 중(참고값) 21분 (12/12 토 11:12 · 참고)".
+// 측정 시각(temp_measured_at)이 없거나 읽을 수 없으면 괄호를 붙이지 않는다.
+export function tempLegLabel(minutes: number, measuredAt: string | null): string {
+  const when = measuredAt === null ? "" : formatKstShort(measuredAt);
+  return `${legTimeLabel({ kind: "temp", minutes })}${when === "" ? "" : ` (${when} · 참고)`}`;
+}
+
 // 구간 경고 글자. 색만으로 알리지 않고 글자로 함께 보인다.
 export function legWarnings(
   leg: Pick<ValueLeg, "arrivalOver" | "limitExceeded"> & { destination: Pick<Destination, "max_minutes"> },

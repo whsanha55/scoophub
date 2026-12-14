@@ -24,6 +24,7 @@ const {
   legTimeLabel,
   legWarnings,
   modeLabel,
+  tempLegLabel,
 } = await import("../src/domains/home/lib/format.ts");
 
 // 사는곳 비교 표시 규칙(기획서 4.2·5.7). 기대하는 글자는 기획서 와이어프레임·5.4절 표에 적힌 그대로다.
@@ -169,6 +170,14 @@ test("구간 칸 글자: 통상 '22±2분', 임시값 '측정 중(참고값) 21�
   assert.equal(legTimeLabel({ kind: "temp", minutes: 21 }), "측정 중(참고값) 21분");
   assert.equal(legTimeLabel({ kind: "prediction", minutes: 24 }), "예측 24분");
   assert.equal(legTimeLabel({ kind: "missing" }), "미측정");
+});
+
+test("임시값 구간의 상세 제목에는 측정 시각을 함께 쓴다 — '측정 중(참고값) 21분 (12/12 토 11:12 · 참고)'", () => {
+  assert.equal(tempLegLabel(21, "2026-12-12T02:12:00Z"), "측정 중(참고값) 21분 (12/12 토 11:12 · 참고)");
+  assert.equal(tempLegLabel(21.5, "2026-12-12T02:12:00.123456Z"), "측정 중(참고값) 21.5분 (12/12 토 11:12 · 참고)");
+  // 측정 시각이 없거나 읽을 수 없으면 괄호를 붙이지 않는다
+  assert.equal(tempLegLabel(21, null), "측정 중(참고값) 21분");
+  assert.equal(tempLegLabel(21, "invalid"), "측정 중(참고값) 21분");
 });
 
 test("구간 경고: 도착 시각 초과와 한계 초과를 글자로 알린다(둘 다이면 둘 다)", () => {

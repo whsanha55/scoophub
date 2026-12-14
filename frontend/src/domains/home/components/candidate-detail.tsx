@@ -20,6 +20,7 @@ import {
   kindLabel,
   legTimeLabel,
   modeLabel,
+  tempLegLabel,
 } from "../lib/format";
 import type { HeldCandidate, ScoreResult, ScoredCandidate, ScoredLeg } from "../lib/score";
 import type { Candidate, LegStat } from "../types";
@@ -97,7 +98,9 @@ function LegDetail({ leg, onRecordTemp }: { leg: ScoredLeg; onRecordTemp: (text:
     <strong key="time">
       {leg.kind === "typical"
         ? `통상 ${formatLegMinutes(leg.minutes, leg.errorMinutes)}`
-        : legTimeLabel(leg)}
+        : leg.kind === "temp"
+          ? tempLegLabel(leg.minutes, tempMeasuredAt)
+          : legTimeLabel(leg)}
     </strong>,
   ];
   if (leg.fareWon !== null) parts.push(<span key="fare">{formatWon(leg.fareWon)}</span>);
