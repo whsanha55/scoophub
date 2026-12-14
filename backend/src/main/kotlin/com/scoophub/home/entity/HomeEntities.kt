@@ -1,5 +1,6 @@
 package com.scoophub.home.entity
 
+import com.scoophub.home.vo.HomeDestinationChanges
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -19,18 +20,17 @@ import java.time.LocalTime
 @Entity
 @Table(name = "home_note")
 class HomeNoteEntity(
-    val title: String,
+    title: String,
     /** 평점 가중치 — 기본 시간 0.4 · 비용 0.4 · 주거 0.2 */
-    val weightTime: Double = 0.4,
-    val weightCost: Double = 0.4,
-    val weightHome: Double = 0.2,
+    weightTime: Double = 0.4,
+    weightCost: Double = 0.4,
+    weightHome: Double = 0.2,
     /** 월 총비용 예산 (만원). 없으면 비용 점수가 후보 중 최저가 기준이 된다 */
-    val budgetMonthlyWan: Int? = null,
+    budgetMonthlyWan: Int? = null,
     /** 자차 연비·유류비, 전월세 전환율 */
-    @JdbcTypeCode(SqlTypes.JSON)
-    val settings: JsonNode,
+    settings: JsonNode,
     /** 비즈니스 시각 — Service 가 Clock 으로 채운다 (최근 14일 안에 연 노트만 잰다) */
-    val lastOpenedAt: Instant? = null,
+    lastOpenedAt: Instant? = null,
     /** 감사 필드는 DB 기본값 — LOCAL.md 예외 */
     @Column(insertable = false, updatable = false)
     val createdAt: Instant? = null,
@@ -41,6 +41,51 @@ class HomeNoteEntity(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
         protected set
+
+    var title: String = title
+        protected set
+
+    var weightTime: Double = weightTime
+        protected set
+
+    var weightCost: Double = weightCost
+        protected set
+
+    var weightHome: Double = weightHome
+        protected set
+
+    var budgetMonthlyWan: Int? = budgetMonthlyWan
+        protected set
+
+    /** 바꾼 키만 남는다 — 없는 키의 유효값은 기본값이다 (HomeSettings) */
+    @JdbcTypeCode(SqlTypes.JSON)
+    var settings: JsonNode = settings
+        protected set
+
+    var lastOpenedAt: Instant? = lastOpenedAt
+        protected set
+
+    /** 설정을 바꾼다 — Service 가 검증해 합친 값을 그대로 넣는다 */
+    fun change(
+        title: String,
+        weightTime: Double,
+        weightCost: Double,
+        weightHome: Double,
+        budgetMonthlyWan: Int?,
+        settings: JsonNode,
+    ) {
+        this.title = title
+        this.weightTime = weightTime
+        this.weightCost = weightCost
+        this.weightHome = weightHome
+        this.budgetMonthlyWan = budgetMonthlyWan
+        this.settings = settings
+    }
+
+    /** 노트를 열었을 때의 시각 */
+    fun markOpened(at: Instant) {
+        lastOpenedAt = at
+    }
 }
 
 /** V54 home_destination — 목적지. 후보지에서 정기적으로 가는 곳(회사·학교·학원) */
@@ -48,23 +93,23 @@ class HomeNoteEntity(
 @Table(name = "home_destination")
 class HomeDestinationEntity(
     val noteId: Long,
-    val name: String,
+    name: String,
     /** 장소 검색에서 고른 이름·주소·좌표를 그대로 둔다 */
-    val placeName: String = "",
-    val address: String = "",
-    val lat: Double,
-    val lng: Double,
-    val visitsPerWeek: Int = 5,
+    placeName: String = "",
+    address: String = "",
+    lat: Double,
+    lng: Double,
+    visitsPerWeek: Int = 5,
     /** 도착 시각 (KST) */
-    val arriveTime: LocalTime = LocalTime.of(8, 30),
+    arriveTime: LocalTime = LocalTime.of(8, 30),
     /** 편도 최대 허용 시간 (분). 초과하면 감점한다 */
-    val maxMinutes: Int? = null,
+    maxMinutes: Int? = null,
     /** TRANSIT | CAR */
-    val mode: String = "TRANSIT",
+    mode: String = "TRANSIT",
     /** 자차: 방문 1회 주차비 (원) */
-    val parkingWon: Int? = null,
-    val enabled: Boolean = true,
-    val sortOrder: Int = 0,
+    parkingWon: Int? = null,
+    enabled: Boolean = true,
+    sortOrder: Int = 0,
     @Column(insertable = false, updatable = false)
     val createdAt: Instant? = null,
     @Column(insertable = false, updatable = false)
@@ -74,6 +119,80 @@ class HomeDestinationEntity(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
         protected set
+
+    var name: String = name
+        protected set
+
+    var placeName: String = placeName
+        protected set
+
+    var address: String = address
+        protected set
+
+    var lat: Double = lat
+        protected set
+
+    var lng: Double = lng
+        protected set
+
+    var visitsPerWeek: Int = visitsPerWeek
+        protected set
+
+    var arriveTime: LocalTime = arriveTime
+        protected set
+
+    var maxMinutes: Int? = maxMinutes
+        protected set
+
+    var mode: String = mode
+        protected set
+
+    var parkingWon: Int? = parkingWon
+        protected set
+
+    var enabled: Boolean = enabled
+        protected set
+
+    var sortOrder: Int = sortOrder
+        protected set
+
+    /**
+     * 값을 바꾸고 무엇이 달라졌는지 돌려준다 — 위치·수단이 바뀌면 그 구간의 표본을 지우고,
+     * 위치·도착 시각·수단이 바뀌면 자차 구간의 예측을 다시 받는다
+     */
+    fun change(
+        name: String,
+        placeName: String,
+        address: String,
+        lat: Double,
+        lng: Double,
+        visitsPerWeek: Int,
+        arriveTime: LocalTime,
+        maxMinutes: Int?,
+        mode: String,
+        parkingWon: Int?,
+        enabled: Boolean,
+        sortOrder: Int,
+    ): HomeDestinationChanges {
+        val changes = HomeDestinationChanges(
+            location = this.lat != lat || this.lng != lng,
+            mode = this.mode != mode,
+            arriveTime = this.arriveTime != arriveTime,
+        )
+        this.name = name
+        this.placeName = placeName
+        this.address = address
+        this.lat = lat
+        this.lng = lng
+        this.visitsPerWeek = visitsPerWeek
+        this.arriveTime = arriveTime
+        this.maxMinutes = maxMinutes
+        this.mode = mode
+        this.parkingWon = parkingWon
+        this.enabled = enabled
+        this.sortOrder = sortOrder
+        return changes
+    }
 }
 
 /** V54 home_candidate — 후보지. 종류·위치·보증금·월세·관리비(만원)·메모를 둔다 */
@@ -81,20 +200,20 @@ class HomeDestinationEntity(
 @Table(name = "home_candidate")
 class HomeCandidateEntity(
     val noteId: Long,
-    val name: String,
-    /** 아파트·빌라·오피스텔·단독 */
-    val kind: String,
-    val placeName: String = "",
-    val address: String = "",
-    val lat: Double,
-    val lng: Double,
-    val depositWan: Int,
-    val rentWan: Int,
-    val feeWan: Int = 0,
+    name: String,
+    /** 아파트·빌라·다세대·오피스텔·단독·동네 — HomeCandidateKind 코드 */
+    kind: String,
+    placeName: String = "",
+    address: String = "",
+    lat: Double,
+    lng: Double,
+    depositWan: Int,
+    rentWan: Int,
+    feeWan: Int = 0,
     /** 사용자가 직접 매긴 주거 점수 0~5 (선택). 없으면 주거 항목을 빼고 가중치를 재정규화한다 */
-    val homeScore: Double? = null,
-    val memo: String = "",
-    val sortOrder: Int = 0,
+    homeScore: Double? = null,
+    memo: String = "",
+    sortOrder: Int = 0,
     @Column(insertable = false, updatable = false)
     val createdAt: Instant? = null,
     @Column(insertable = false, updatable = false)
@@ -104,6 +223,73 @@ class HomeCandidateEntity(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
         protected set
+
+    var name: String = name
+        protected set
+
+    var kind: String = kind
+        protected set
+
+    var placeName: String = placeName
+        protected set
+
+    var address: String = address
+        protected set
+
+    var lat: Double = lat
+        protected set
+
+    var lng: Double = lng
+        protected set
+
+    var depositWan: Int = depositWan
+        protected set
+
+    var rentWan: Int = rentWan
+        protected set
+
+    var feeWan: Int = feeWan
+        protected set
+
+    var homeScore: Double? = homeScore
+        protected set
+
+    var memo: String = memo
+        protected set
+
+    var sortOrder: Int = sortOrder
+        protected set
+
+    /** 값을 바꾸고 좌표가 달라졌는지 돌려준다 — 바뀌면 그 후보지 구간의 표본을 지우고 자차 예측을 다시 받는다 */
+    fun change(
+        name: String,
+        kind: String,
+        placeName: String,
+        address: String,
+        lat: Double,
+        lng: Double,
+        depositWan: Int,
+        rentWan: Int,
+        feeWan: Int,
+        homeScore: Double?,
+        memo: String,
+        sortOrder: Int,
+    ): Boolean {
+        val locationChanged = this.lat != lat || this.lng != lng
+        this.name = name
+        this.kind = kind
+        this.placeName = placeName
+        this.address = address
+        this.lat = lat
+        this.lng = lng
+        this.depositWan = depositWan
+        this.rentWan = rentWan
+        this.feeWan = feeWan
+        this.homeScore = homeScore
+        this.memo = memo
+        this.sortOrder = sortOrder
+        return locationChanged
+    }
 }
 
 /**
