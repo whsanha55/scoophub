@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 # 사는곳 비교: 노트 → 목적지·후보지 등록 → 지금 측정(스텁 대중교통 경로) → 통계(임시값·출근 슬롯 표본·자차 예측)
-#            → 변경(좌표를 바꾼 구간의 표본 삭제) → 삭제 → 일일 사용량.
+#            → 변경(PATCH null 로 선택 입력 지우기·좌표를 바꾼 구간의 표본 삭제와 재측정) → 삭제 → 일일 사용량.
+# 등록·변경 뒤의 구간 갱신은 요청이 돌아간 뒤 비동기로 돌기 때문에 스텁 호출 수를 기다린다(wait_count).
 source "$(dirname "$0")/lib.sh"
 stub_reset
+
+# wait_count <METHOD> <urlPath> <기대 수> — 비동기 갱신이 스텁을 <기대 수>번 부를 때까지 최대 10초 기다린다
+wait_count() {
+  local waited=0
+  until [ "$(stub_count "$1" "$2")" -ge "$3" ]; do
+    [ "$waited" -lt 50 ] || fail "$1 $2 호출이 $3 번이 되어야 하는데 $(stub_count "$1" "$2") 번이다"
+    sleep 0.2
+    waited=$((waited + 1))
+  done
+}
 # 같은 서버에서 여러 번 돌려도 쓴 횟수가 겹치지 않게 지난 실행의 노트(목적지·후보지·표본은 연쇄 삭제)와 일일 사용량을 지운다
 sql "TRUNCATE home_note, home_api_usage RESTART IDENTITY CASCADE" >/dev/null
 
@@ -45,12 +56,15 @@ expect '.data.title' "E2E 이사 $ID"
 expect '.data.weight_time' '0.4'
 expect '.data.weight_cost' '0.4'
 expect '.data.weight_home' '0.2'
+# 선택 입력은 없어도 키가 null 로 실린다 — 지운 값이 사라지지 않게
+expect '.data | has("budget_monthly_wan")' 'true'
 expect '.data.budget_monthly_wan' 'null'
 expect '.data.settings.fuel_efficiency' '12.0'
 expect '.data.settings.fuel_price' '1750'
 expect '.data.settings.conversion_rate' '4.5'
 expect '.data.destination_count' '0'
 expect '.data.candidate_count' '0'
+expect '.data | has("last_opened_at")' 'true'
 expect '.data.last_opened_at' 'null'
 
 step "노트 목록" 200 GET /api/home/notes "" "$SUPER"
@@ -85,8 +99,11 @@ expect '.data.place_name' '백현동 힐스테이트'
 expect '.data.deposit_wan' '30000'
 expect '.data.rent_wan' '0'
 expect '.data.fee_wan' '15'
+expect '.data | has("home_score")' 'true'
 expect '.data.home_score' 'null'
 expect '.data.memo' ''
+# 후보지를 등록하면 노트의 대중교통 목적지와 이루는 구간이 요청 뒤에 비동기로 지금 측정된다
+wait_count GET /kakao/v2/routing/publictraffic 1
 
 step "모르는 종류 코드" 400 POST "/api/home/notes/$NOTE_ID/candidates" \
   '{"name": "x", "kind": "별관", "lat": 37.4, "lng": 127.1, "deposit_wan": 0, "rent_wan": 0}' "$SUPER"
@@ -97,7 +114,7 @@ step "지금 측정" 200 POST "/api/home/notes/$NOTE_ID/measure-now" "" "$SUPER"
 expect '.data.requested' '1'
 expect '.data.succeeded' '1'
 expect '.data.failed | length' '0'
-[ "$(stub_count GET /kakao/v2/routing/publictraffic)" = "1" ] || fail "대중교통 경로를 구간마다 한 번 불러야 한다"
+[ "$(stub_count GET /kakao/v2/routing/publictraffic)" = "2" ] || fail "대중교통 경로는 등록 뒤 갱신 1회 + 지금 측정 1회 = 2 번 불러야 한다"
 
 step "통계 — 출근 표본이 없어 임시값만 있다" 200 GET "/api/home/notes/$NOTE_ID/stats" "" "$SUPER"
 expect '.data | length' '1'
@@ -138,8 +155,10 @@ step "자차 목적지 추가" 200 POST "/api/home/notes/$NOTE_ID/destinations" 
   '{"name": "강남역", "address": "서울 강남구", "lat": 37.498, "lng": 127.028, "arrive_time": "08:30", "mode": "CAR"}' "$SUPER"
 CAR_DEST_ID="$(json '.data.id')"
 expect '.data.mode' 'CAR'
+expect '.data | has("parking_won")' 'true'
 expect '.data.parking_won' 'null'
-[ "$(stub_count GET /kakao-navi/v1/future/directions)" = "10" ] || fail "자차 예측은 평일 5일 × 2 번 = 10 번 불러야 한다"
+# 자차 예측(평일 5일 × 2 번)도 요청 뒤에 비동기로 받는다
+wait_count GET /kakao-navi/v1/future/directions 10
 
 step "통계 — 자차 구간은 예측 한 건" 200 GET "/api/home/notes/$NOTE_ID/stats" "" "$SUPER"
 expect '.data | length' '2'
@@ -178,20 +197,45 @@ expect '.data.settings.fuel_price' '1750'
 expect '.data.settings.conversion_rate' '4.5'
 expect '.data.destination_count' '2'
 
+step "노트 변경 — settings 의 키를 null 로 보내면 기본값으로 되돌린다" 200 PATCH "/api/home/notes/$NOTE_ID" \
+  '{"settings": {"conversion_rate": 3.0}}' "$SUPER"
+expect '.data.settings.conversion_rate' '3.0'
+step "노트 변경 — null 로 보낸 settings 키는 지운다" 200 PATCH "/api/home/notes/$NOTE_ID" \
+  '{"settings": {"conversion_rate": null}}' "$SUPER"
+expect '.data.settings.conversion_rate' '4.5'
+expect '.data.settings.fuel_efficiency' '10.0'
+
+step "노트 변경 — null 을 보내면 예산을 지운다" 200 PATCH "/api/home/notes/$NOTE_ID" '{"budget_monthly_wan": null}' "$SUPER"
+expect '.data.title' "E2E 이사 $ID"
+expect '.data | has("budget_monthly_wan")' 'true'
+expect '.data.budget_monthly_wan' 'null'
+
 step "후보지 변경" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"home_score": 4.5, "memo": "남향"}' "$SUPER"
 expect '.data.name' '판교 백현동 아파트'
 expect '.data.home_score' '4.5'
 expect '.data.memo' '남향'
+step "후보지 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"memo": "남향, 2024년 준공"}' "$SUPER"
+expect '.data.home_score' '4.5'
+step "후보지 변경 — null 을 보내면 주거 점수를 지운다" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"home_score": null}' "$SUPER"
+expect '.data | has("home_score")' 'true'
+expect '.data.home_score' 'null'
+expect '.data.memo' '남향, 2024년 준공'
 
-step "목적지 좌표 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/destinations/$DEST_ID" '{"lat": 37.395}' "$SUPER"
+step "목적지 좌표 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/destinations/$DEST_ID" '{"lat": 37.395, "max_minutes": 60}' "$SUPER"
 expect '.data.lat' '37.395'
 expect '.data.name' '회사'
 expect '.data.visits_per_week' '5'
+expect '.data.max_minutes' '60'
+step "목적지 변경 — null 을 보내면 최대 허용 시간을 지운다" 200 PATCH "/api/home/notes/$NOTE_ID/destinations/$DEST_ID" '{"max_minutes": null}' "$SUPER"
+expect '.data.max_minutes' 'null'
+expect '.data.lat' '37.395'
 
-step "통계 — 좌표를 바꾼 구간의 표본만 지워졌다" 200 GET "/api/home/notes/$NOTE_ID/stats" "" "$SUPER"
+# 좌표가 바뀐 구간은 표본이 지워지고 요청 뒤에 비동기로 지금 측정을 다시 한다 (대중교통 3 번째 호출)
+wait_count GET /kakao/v2/routing/publictraffic 3
+step "통계 — 좌표를 바꾼 구간은 슬롯 표본이 지워지고 임시값만 다시 생긴다" 200 GET "/api/home/notes/$NOTE_ID/stats" "" "$SUPER"
 expect '.data[0].sample_count' '0'
 expect '.data[0].minutes' 'null'
-expect '.data[0].temp_minutes' 'null'
+expect '.data[0].temp_minutes' '22'
 expect '.data[1].prediction.minutes' '24'
 
 # ---- 삭제 ----
@@ -212,6 +256,7 @@ step "삭제한 노트" 404 GET "/api/home/notes/$NOTE_ID" "" "$SUPER"
 # ---- 일일 사용량 — 장소 검색은 세지 않고 대중교통·자차만 종류별로 센다 ----
 
 USAGE="$(sql "SELECT string_agg(api_kind || ':' || call_count, ',' ORDER BY api_kind) FROM home_api_usage WHERE usage_date = (now() AT TIME ZONE 'Asia/Seoul')::date")"
-[ "$USAGE" = "CAR:10,TRANSIT:1" ] || fail "일일 사용량이 다르다: '$USAGE'"
+# TRANSIT 3 = 후보지 등록 뒤 갱신 1 + 지금 측정 1 + 좌표 변경 뒤 갱신 1
+[ "$USAGE" = "CAR:10,TRANSIT:3" ] || fail "일일 사용량이 다르다: '$USAGE'"
 
 ok "home"
