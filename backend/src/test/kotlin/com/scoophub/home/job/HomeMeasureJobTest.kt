@@ -7,7 +7,6 @@ import com.scoophub.home.service.HomeLegMeasureService
 import com.scoophub.home.vo.HomeKst
 import com.scoophub.home.vo.HomeMeasureResult
 import com.scoophub.home.vo.HomeSlotRunReport
-import com.scoophub.system.service.CrawlHealthService
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -35,6 +34,11 @@ class HomeMeasureJobTest {
         val job = jobAt("2026-12-15T07:30:00")
         assertThat(job.crawler).isEqualTo("home")
         assertThat(job.jobId).isEqualTo("home_measure")
+    }
+
+    @Test
+    fun `알림 카테고리는 자가진단이 쓰는 system 와일드카드 라우트에 실리는 system 이다`() {
+        assertThat(HomeMeasureJob.CATEGORY).isEqualTo("system")
     }
 
     @Test
@@ -147,7 +151,7 @@ class HomeMeasureJobTest {
         verify(exactly = 1) { notifyRouter.dispatch(any(), any(), any(), any()) }
         verify(exactly = 1) {
             notifyRouter.dispatch(
-                CrawlHealthService.CATEGORY,
+                "system",
                 "home-measure",
                 "system:home-measure:2026-12-15:0730",
                 any(),
@@ -158,6 +162,53 @@ class HomeMeasureJobTest {
         assertThat(text).contains("12/15", "07:30", "구간 5", "성공 3", "실패 2")
         assertThat(text).contains("후보 12 / 목적지 3: HTTP 429")
         assertThat(text).contains("후보 14 / 목적지 3: 경로 없음")
+    }
+
+    @Test
+    fun `실패 구간이 10개를 넘으면 10개만 적고 나머지는 원인별 건수로 묶어 1500자 안에 끝낸다`() {
+        // given — 60개 실패: HTTP 429 × 40, 경로 없음 × 20
+        fun sameFailures(reason: String, count: Int): List<HomeMeasureResult.Failure> =
+            (1..count).map { HomeMeasureResult.Failure(candidateId = it.toLong(), destinationId = 3, reason = reason) }
+        val failures = sameFailures("HTTP 429", 40) + sameFailures("경로 없음", 20)
+        every { measureService.measureCommuteSlot("0730") } returns
+            report("0730", legCount = 70, succeeded = 10, failed = failures)
+        val message = slot<NotifyMessage>()
+        every { notifyRouter.dispatch(any(), any(), any(), capture(message)) } just Runs
+
+        // when
+        jobAt("2026-12-15T07:30:00").run(params)
+
+        // then — 앞의 10구간만 줄로 적고(11번째부터는 없다) 나머지 50구간은 원인별로 센다
+        val text = message.captured.text
+        assertThat(text).contains("실패 60")
+        assertThat(text).contains("후보 10 / 목적지 3: HTTP 429")
+        assertThat(text).doesNotContain("후보 11 /")
+        assertThat(text).contains("…외 50구간 — HTTP 429 30건 · 경로 없음 20건")
+        assertThat(text.length).isLessThan(HomeMeasureJob.MAX_ALERT_LENGTH)
+        assertThat(text.length).isLessThan(1500)
+    }
+
+    @Test
+    fun `측정이 예외로 끝나면 그 슬롯의 실행 실패 알림을 한 장 보내고 예외 메시지는 싣지 않는다`() {
+        // given — 저장소 장애 등 카카오 실패가 아닌 예외
+        every { measureService.measureCommuteSlot("0730") } throws IllegalStateException("db down at 127.0.0.1")
+        val message = slot<NotifyMessage>()
+        every { notifyRouter.dispatch(any(), any(), any(), capture(message)) } just Runs
+
+        // when — 잡은 조용히 끝난다 (알림과 ERROR 로그로 충분하다)
+        assertThatCode { jobAt("2026-12-15T07:30:00").run(params) }.doesNotThrowAnyException()
+
+        // then — 같은 라우트·같은 중복 키(슬롯 포함)로 한 장, 본문에는 예외 종류만
+        verify(exactly = 1) { notifyRouter.dispatch(any(), any(), any(), any()) }
+        verify(exactly = 1) {
+            notifyRouter.dispatch("system", "home-measure", "system:home-measure:2026-12-15:0730", any())
+        }
+        val text = message.captured.text
+        assertThat(text.lines()).containsExactly(
+            "<b>🏠 사는곳 비교 측정</b> — 12/15 07:30 슬롯",
+            "• 측정 실행 실패 — IllegalStateException",
+        )
+        assertThat(text).doesNotContain("db down", "127.0.0.1")
     }
 
     @Test
