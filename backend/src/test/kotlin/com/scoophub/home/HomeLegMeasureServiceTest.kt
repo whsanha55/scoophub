@@ -540,7 +540,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         stubFiveWeekdays(keptFive)
 
         // when — 자차 예측은 대중교통 상한과 무관하다
-        val results = measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId)
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
 
         // then
         assertThat(results.single()).isInstanceOf(HomeMeasureResult.Success::class.java)
@@ -575,7 +575,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         stubFiveWeekdays(keptFive)
 
         // when
-        val results = measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId)
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
 
         // then — 첫 호출은 도착(08:30) 60분 전 07:30, 두 번째는 도착 − 첫 호출 소요(30분) = 08:00
         assertThat(departures).containsExactly(
@@ -625,7 +625,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
             firstPass andThen keptFive[4]
 
         // when
-        val result = measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId).single()
+        val result = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId).single()
 
         // then — 짝수: 분 (25+26)÷2=25.5→26, 거리 (15800+16200)÷2=16000, 통행료 (500+1000)÷2=750,
         // 유류비 round(16.0÷12×1750)=2333 → 2333+750=3083. 요약은 분 순 중앙값 구간(25분)의 것. 측정일은 첫 목표 평일
@@ -650,7 +650,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         every { naviClient.predict(any(), any(), any(), any(), capture(departures)) } returns prediction(24, 15400, 0)
 
         // when
-        measureService.predictCarLegsOfDestination(noteId, destinationId)
+        measureService.refreshLegsOfDestination(noteId, destinationId)
 
         // then — 5일: 9/28 월 · 9/29 화 · 9/30 수 · 10/1 목 · 10/2 금 (10/5 월은 대체공휴일이라 넘어간다)
         assertThat(departures.map { it.toLocalDate() }.distinct()).containsExactly(
@@ -675,7 +675,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         stubFiveWeekdays(keptFive)
 
         // when
-        measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId)
+        measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
 
         // then — 유류비 round(15.8÷10×2000)=3160 + 통행료 중앙값 500 = 3660
         assertThat(samples().single().fareWon).isEqualTo(3660)
@@ -688,7 +688,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         every { naviClient.predict(any(), any(), any(), any(), any()) } throws KakaoApiException(429, "HTTP 429")
 
         // when
-        val results = measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId)
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
 
         // then — 첫 호출이 실패한 날은 두 번째 호출을 하지 않는다 (5일 × 1회)
         assertThat(results).containsExactly(HomeMeasureResult.Failure(leg.candidateId, leg.destinationId, "HTTP 429"))
@@ -707,7 +707,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         }
 
         // when
-        val results = measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId)
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
 
         // then — 5일 × 2회 다 불렀지만 남길 값이 없다
         assertThat(results).containsExactly(HomeMeasureResult.Failure(leg.candidateId, leg.destinationId, "호출 실패"))
@@ -722,7 +722,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         setUsageCount(MODE_CAR, 399)
 
         // when
-        val results = measureService.predictCarLegsOfDestination(leg.noteId, leg.destinationId)
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
 
         // then — 남은 날도 전부 막혀 저장할 값이 없다
         assertThat(results).containsExactly(HomeMeasureResult.Failure(leg.candidateId, leg.destinationId, "일일 상한 도달"))
@@ -754,37 +754,78 @@ class HomeLegMeasureServiceTest @Autowired constructor(
     }
 
     @Test
-    fun `후보지의 자차 예측 갱신은 그 후보지와 노트의 자차 목적지 구간만 한다`() {
-        // given
+    fun `후보지의 갱신은 그 후보지와 노트의 켜진 목적지마다 수단에 맞게 잰다 — 다른 후보지는 건드리지 않는다`() {
+        // given — 자차 목적지 1개 · 꺼진 자차 목적지 1개 · 다른 후보지 1개
         val leg = placeLeg()
         val carDestinationId = carDestination(leg.noteId, name = "본사")
+        fixtures.insertDestination(leg.noteId, name = "꺼진 본사", mode = MODE_CAR, enabled = false)
         fixtures.insertCandidate(leg.noteId, name = "A2")
+        stubRoute(minutes = 22)
         every { naviClient.predict(any(), any(), any(), any(), any()) } returns prediction(24, 15400, 0)
 
         // when
-        val results = measureService.predictCarLegsOfCandidate(leg.noteId, leg.candidateId)
+        val results = measureService.refreshLegsOfCandidate(leg.noteId, leg.candidateId)
 
-        // then — 대중교통 목적지와 다른 후보지는 건드리지 않는다
-        assertThat(results).hasSize(1)
+        // then — 대중교통 목적지는 지금 측정, 자차 목적지는 예측. 다른 후보지·꺼진 목적지는 재지 않는다
+        assertThat(results).hasSize(2).allMatch { it is HomeMeasureResult.Success }
         assertThat(
             samples().map {
-                it.candidateId to it.destinationId
+                Triple(it.candidateId, it.destinationId, it.slot)
             },
-        ).containsExactly(leg.candidateId to carDestinationId)
+        ).containsExactly(
+            Triple(leg.candidateId, leg.destinationId, "NOW"),
+            Triple(leg.candidateId, carDestinationId, "PRED"),
+        )
+        verify(exactly = 1) { transitClient.route(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 10) { naviClient.predict(any(), any(), any(), any(), any()) }
     }
 
     @Test
-    fun `자차 목적지가 없는 노트에서 후보지의 예측을 갱신하면 아무것도 부르지 않는다`() {
-        // given
+    fun `목적지의 갱신은 모든 후보지 × 그 목적지를 수단에 맞게 잰다`() {
+        // given — 대중교통 목적지 1개 · 후보지 2개
         val leg = placeLeg()
+        val c2 = fixtures.insertCandidate(leg.noteId, name = "A2")
+        stubRoute(minutes = 22)
 
         // when
-        val results = measureService.predictCarLegsOfCandidate(leg.noteId, leg.candidateId)
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
+
+        // then
+        assertThat(results).hasSize(2).allMatch { it is HomeMeasureResult.Success }
+        assertThat(samples().map { it.candidateId to it.slot }).containsExactly(leg.candidateId to "NOW", c2 to "NOW")
+        verify(exactly = 0) { naviClient.predict(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `꺼진 목적지는 갱신하지 않는다`() {
+        // given
+        val noteId = fixtures.insertNote(lastOpenedAt = fixedNow)
+        fixtures.insertCandidate(noteId, name = "A1")
+        val destinationId = fixtures.insertDestination(noteId, name = "꺼진 회사", enabled = false)
+        stubRoute(minutes = 22)
+
+        // when
+        val results = measureService.refreshLegsOfDestination(noteId, destinationId)
 
         // then
         assertThat(results).isEmpty()
+        verify(exactly = 0) { transitClient.route(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `목적지가 없는 노트에서 후보지를 갱신하면 아무것도 부르지 않는다`() {
+        // given
+        val leg = placeLeg()
+        jdbcClient.sql("DELETE FROM home_destination WHERE note_id = :id").param("id", leg.noteId).update()
+
+        // when
+        val results = measureService.refreshLegsOfCandidate(leg.noteId, leg.candidateId)
+
+        // then
+        assertThat(results).isEmpty()
+        verify(exactly = 0) { transitClient.route(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { naviClient.predict(any(), any(), any(), any(), any()) }
+        assertThat(usageCount(MODE_TRANSIT)).isNull()
         assertThat(usageCount(MODE_CAR)).isNull()
     }
 }

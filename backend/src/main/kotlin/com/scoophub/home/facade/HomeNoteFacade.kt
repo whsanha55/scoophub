@@ -1,5 +1,6 @@
 package com.scoophub.home.facade
 
+import com.scoophub.home.config.HomeRefreshConfig
 import com.scoophub.home.dto.HomeCandidateRequest
 import com.scoophub.home.dto.HomeDestinationRequest
 import com.scoophub.home.entity.HomeCandidateEntity
@@ -8,18 +9,26 @@ import com.scoophub.home.service.HomeLegMeasureService
 import com.scoophub.home.service.HomeNoteService
 import com.scoophub.home.vo.HomeCandidateChange
 import com.scoophub.home.vo.HomeDestinationChange
+import com.scoophub.home.vo.HomeMeasureResult
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.core.task.TaskExecutor
 import org.springframework.stereotype.Component
 
 private val log = KotlinLogging.logger {}
 
 /**
- * 목적지·후보지 등록·변경 뒤 자차 구간의 예측을 다시 받는다 (기획서 5.7절 — 구간을 만들거나 위치·도착 시각을 바꿀 때).
- * 변경은 HomeNoteService 의 트랜잭션으로 끝내고, 카카오 호출은 그 뒤 트랜잭션 밖에서 한다 (spring.md 5절).
- * 예측에 실패해도 변경은 유지되고 그 구간은 예측 없음으로 남는다 — 다음 "지금 측정"이 다시 받는다
+ * 목적지·후보지 등록·변경 뒤 영향 받는 구간을 다시 잰다 (기획서 4.1-3 — 구간을 만들거나 위치·수단을 바꿀 때).
+ * 변경은 HomeNoteService 의 트랜잭션으로 끝내고, 측정은 그 뒤 트랜잭션 밖에서 한다 (spring.md 5절).
+ * 측정은 요청 스레드에서 하지 않고 [HomeRefreshConfig] 의 실행기에 넘겨 요청은 바로 돌아간다 — 자차 구간 하나가 최대 10 회를 부르는 등
+ * 카카오 호출이 수 초씩 걸릴 수 있어서다. 측정에 실패해도 변경은 유지되고 그 구간은 값 없음으로 남는다 — 다음 "지금 측정"이 다시 잰다
  */
 @Component
-class HomeNoteFacade(private val noteService: HomeNoteService, private val measureService: HomeLegMeasureService) {
+class HomeNoteFacade(
+    private val noteService: HomeNoteService,
+    private val measureService: HomeLegMeasureService,
+    @Qualifier(BEAN_NAME) private val refreshExecutor: TaskExecutor,
+) {
     fun addDestination(noteId: Long, request: HomeDestinationRequest): HomeDestinationEntity =
         applyDestinationChange(noteService.addDestination(noteId, request))
 
@@ -42,32 +51,57 @@ class HomeNoteFacade(private val noteService: HomeNoteService, private val measu
     ): HomeCandidateEntity = applyCandidateChange(noteService.patchCandidate(noteId, candidateId, request, present))
 
     private fun applyDestinationChange(change: HomeDestinationChange): HomeDestinationEntity {
-        if (change.carPredictionStale) {
-            quietly {
-                measureService.predictCarLegsOfDestination(
-                    change.destination.noteId,
-                    requireNotNull(change.destination.id),
-                )
+        val destination = change.destination
+        val destinationId = requireNotNull(destination.id)
+        if (change.refreshNeeded) {
+            submitRefresh("noteId=${destination.noteId}, destinationId=$destinationId") {
+                measureService.refreshLegsOfDestination(destination.noteId, destinationId)
             }
         }
-        return change.destination
+        return destination
     }
 
     private fun applyCandidateChange(change: HomeCandidateChange): HomeCandidateEntity {
-        if (change.carPredictionStale) {
-            quietly {
-                measureService.predictCarLegsOfCandidate(change.candidate.noteId, requireNotNull(change.candidate.id))
+        val candidate = change.candidate
+        val candidateId = requireNotNull(candidate.id)
+        if (change.refreshNeeded) {
+            submitRefresh("noteId=${candidate.noteId}, candidateId=$candidateId") {
+                measureService.refreshLegsOfCandidate(candidate.noteId, candidateId)
             }
         }
-        return change.candidate
+        return candidate
     }
 
-    /** 측정 서비스는 카카오 실패를 결과로 돌려주므로 여기까지 오는 건 저장 실패 같은 뜻밖의 예외다 — 원인 타입만 남긴다 */
-    private fun quietly(refresh: () -> Unit) {
-        try {
-            refresh()
-        } catch (e: Exception) {
-            log.warn { "home car prediction refresh failed after note change. reason=${e.javaClass.simpleName}" }
+    /**
+     * 갱신을 실행기에 넘기고 바로 돌아온다. 카카오 실패는 결과로 돌아오므로 건수만 경고로 남기고,
+     * 그 밖의 예외(저장 실패 등)는 스택과 함께 ERROR 로 남긴다 — 비동기 스레드라 요청으로는 번지지 않는다. 로그에는 구간 id 만 넣는다
+     */
+    private fun submitRefresh(subject: String, refresh: () -> List<HomeMeasureResult>) {
+        refreshExecutor.execute(RefreshTask(subject, refresh))
+    }
+
+    /** [toString] 은 로그용 식별자(id)뿐이다 — 실행기가 거절하면 HomeRefreshConfig 의 거절 핸들러가 이 값을 남긴다 */
+    private class RefreshTask(val subject: String, val refresh: () -> List<HomeMeasureResult>) : Runnable {
+        override fun run() {
+            val results = try {
+                refresh()
+            } catch (e: Exception) {
+                log.error(e) { "home leg refresh failed. $subject" }
+                return
+            }
+            val failed = results.count { it is HomeMeasureResult.Failure }
+            if (failed > 0) {
+                log.warn {
+                    "home leg refresh finished with failures. $subject, refreshed=${results.size}, failed=$failed"
+                }
+            }
         }
+
+        override fun toString(): String = subject
+    }
+
+    companion object {
+        /** 실행기 빈 이름 — 테스트가 같은 이름의 목으로 바꿔 갱신을 동기적으로 돌린다 */
+        const val BEAN_NAME = "homeRefreshExecutor"
     }
 }

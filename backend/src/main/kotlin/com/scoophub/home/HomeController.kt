@@ -133,7 +133,7 @@ class HomeController(
     // ── 목적지 ────────────────────────────────────────────────────────────
 
     @Tag(name = "Home")
-    @Operation(summary = "목적지 추가 (자차면 모든 후보지 × 이 목적지의 자차 예측을 바로 받는다)")
+    @Operation(summary = "목적지 추가 (응답은 바로 돌아가고, 뒤에서 모든 후보지 × 이 목적지의 구간을 다시 잰다)")
     @SuperOnly
     @PostMapping("/notes/{id}/destinations")
     fun addDestination(
@@ -143,7 +143,7 @@ class HomeController(
         ApiResponse.ok(HomeDestinationResponse.from(noteFacade.addDestination(noteId, body)), meta())
 
     @Tag(name = "Home")
-    @Operation(summary = "목적지 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다). 좌표·수단이 바뀌면 그 구간의 표본을 지운다")
+    @Operation(summary = "목적지 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다). 좌표·수단이 바뀌면 그 구간의 표본을 지우고 뒤에서 다시 잰다")
     @SuperOnly
     @PatchMapping("/notes/{id}/destinations/{did}")
     fun patchDestination(
@@ -180,7 +180,7 @@ class HomeController(
     // ── 후보지 ────────────────────────────────────────────────────────────
 
     @Tag(name = "Home")
-    @Operation(summary = "후보지 추가 (노트에 자차 목적지가 있으면 그 구간의 예측을 바로 받는다)")
+    @Operation(summary = "후보지 추가 (응답은 바로 돌아가고, 뒤에서 이 후보지 × 노트의 켜진 목적지 구간을 다시 잰다)")
     @SuperOnly
     @PostMapping("/notes/{id}/candidates")
     fun addCandidate(
@@ -190,7 +190,7 @@ class HomeController(
         ApiResponse.ok(HomeCandidateResponse.from(noteFacade.addCandidate(noteId, body)), meta())
 
     @Tag(name = "Home")
-    @Operation(summary = "후보지 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다). 좌표가 바뀌면 그 후보지 구간의 표본을 지운다")
+    @Operation(summary = "후보지 변경 (보내지 않은 키는 바꾸지 않고, null 을 보내면 지운다). 좌표가 바뀌면 그 후보지 구간의 표본을 지우고 뒤에서 다시 잰다")
     @SuperOnly
     @PatchMapping("/notes/{id}/candidates/{cid}")
     fun patchCandidate(

@@ -45,6 +45,7 @@ private val log = KotlinLogging.logger {}
  *
  * - 대중교통: 출근 슬롯(잡) 또는 지금(NOW)에 한 번 불러 구간·슬롯·날짜마다 한 표본. 같은 날 다시 재면 덮어쓴다
  * - 자차: 오늘 이후 평일 [WEEKDAYS_TO_PREDICT]일마다 두 번(도착 60분 전 → 도착 − 첫 소요 시간) 불러 두 번째 값의 중앙값을 PRED 한 행으로
+ * - 노트 변경 뒤의 갱신([refreshLegsOfDestination]·[refreshLegsOfCandidate])은 영향 받는 구간만 수단에 맞게 잰다
  * - 외부 호출 전마다 [DAILY_CALL_CAP] 일일 상한을 home_api_usage 에 원자적으로 예약하고, 넘으면 부르지 않는다
  *
  * 트랜잭션은 걸지 않는다 — 저장은 한 문장(UPSERT)씩이고, 트랜잭션 안에서 외부 API 를 부르지 않는다 (spring.md 5절).
@@ -67,10 +68,7 @@ class HomeLegMeasureService(
         val note = noteRepository.findByIdOrNull(noteId) ?: notFound()
         val destinations = destinationRepository.findByNoteIdOrderById(noteId).filter { it.enabled }
         val results = candidateRepository.findByNoteIdOrderById(noteId).flatMap { candidate ->
-            destinations.map { destination ->
-                val leg = HomeLeg(note, candidate, destination)
-                if (destination.mode == MODE_CAR) predictCar(leg) else measureTransit(leg, SLOT_NOW)
-            }
+            destinations.map { destination -> measureLeg(HomeLeg(note, candidate, destination)) }
         }
         return reportOf(results)
     }
@@ -120,22 +118,31 @@ class HomeLegMeasureService(
         )
     }
 
-    /** 자차 목적지 하나의 구간(모든 후보지 × 이 목적지) 예측을 다시 받는다 — 목적지를 만들거나 위치·도착 시각·수단을 바꿨을 때 */
-    fun predictCarLegsOfDestination(noteId: Long, destinationId: Long): List<HomeMeasureResult> {
+    /**
+     * 목적지 하나의 구간(모든 후보지 × 이 목적지)을 다시 잰다 — 목적지를 만들거나 위치·수단·(자차의) 도착 시각을 바꿨을 때.
+     * 대중교통은 지금 시각으로 1회(NOW), 자차는 예측. 꺼진 목적지는 재지 않는다. 노트 변경 뒤 실행기에서 부른다 (HomeNoteFacade)
+     */
+    fun refreshLegsOfDestination(noteId: Long, destinationId: Long): List<HomeMeasureResult> {
         val destination = destinationRepository.findByIdAndNoteId(destinationId, noteId) ?: return emptyList()
-        if (!destination.enabled || destination.mode != MODE_CAR) {
+        if (!destination.enabled) {
             return emptyList()
         }
         val note = noteRepository.findByIdOrNull(noteId) ?: return emptyList()
-        return candidateRepository.findByNoteIdOrderById(noteId).map { predictCar(HomeLeg(note, it, destination)) }
+        return candidateRepository.findByNoteIdOrderById(noteId).map { measureLeg(HomeLeg(note, it, destination)) }
     }
 
-    /** 후보지 하나의 자차 구간(이 후보지 × 노트의 자차 목적지) 예측을 다시 받는다 — 후보지를 만들거나 위치를 바꿨을 때 */
-    fun predictCarLegsOfCandidate(noteId: Long, candidateId: Long): List<HomeMeasureResult> {
+    /** 후보지 하나의 구간(이 후보지 × 노트의 켜진 목적지)을 다시 잰다 — 후보지를 만들거나 위치를 바꿨을 때 */
+    fun refreshLegsOfCandidate(noteId: Long, candidateId: Long): List<HomeMeasureResult> {
         val note = noteRepository.findByIdOrNull(noteId) ?: return emptyList()
         val candidate = candidateRepository.findByIdAndNoteId(candidateId, noteId) ?: return emptyList()
-        return enabledDestinations(listOf(noteId), MODE_CAR).map { predictCar(HomeLeg(note, candidate, it)) }
+        return destinationRepository.findByNoteIdOrderById(noteId)
+            .filter { it.enabled }
+            .map { measureLeg(HomeLeg(note, candidate, it)) }
     }
+
+    /** 구간 하나를 수단에 맞게 잰다 — 대중교통은 지금 측정(NOW), 자차는 예측 */
+    private fun measureLeg(leg: HomeLeg): HomeMeasureResult =
+        if (leg.destination.mode == MODE_CAR) predictCar(leg) else measureTransit(leg, SLOT_NOW)
 
     private fun reportOf(results: List<HomeMeasureResult>): HomeMeasureNowReport = HomeMeasureNowReport(
         requested = results.size,

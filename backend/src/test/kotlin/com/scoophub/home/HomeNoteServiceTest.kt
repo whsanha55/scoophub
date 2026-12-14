@@ -569,7 +569,7 @@ class HomeNoteServiceTest @Autowired constructor(
         fixtures.insertSample(c1, d2, slot = "0730", date = today, minutes = 33)
         fixtures.insertSample(c2, d1, slot = "0730", date = today, minutes = 25)
 
-        // when — D1 의 좌표를 옮긴다 (대중교통 목적지라 자차 예측은 다시 받지 않는다)
+        // when — D1 의 좌표를 옮긴다 (수단과 무관하게 다른 장소의 값이 되므로 다시 잰다)
         val change =
             noteService.patchDestination(
                 noteId,
@@ -584,7 +584,7 @@ class HomeNoteServiceTest @Autowired constructor(
             rs.getLong("candidate_id") to rs.getLong("destination_id")
         }.single()
         assertThat(kept).isEqualTo(c1 to d2)
-        assertThat(change.carPredictionStale).isFalse()
+        assertThat(change.refreshNeeded).isTrue()
     }
 
     @Test
@@ -605,7 +605,7 @@ class HomeNoteServiceTest @Autowired constructor(
 
         // then — 같은 좌표라 같은 장소의 값이다
         assertThat(fixtures.countSamples()).isEqualTo(1)
-        assertThat(change.carPredictionStale).isFalse()
+        assertThat(change.refreshNeeded).isFalse()
     }
 
     @Test
@@ -630,11 +630,11 @@ class HomeNoteServiceTest @Autowired constructor(
         // then — 좌표는 그대로지만 다른 측정이 된다. 자차 구간이라 예측을 다시 받아야 한다
         assertThat(fixtures.countSamples()).isZero()
         assertThat(change.destination.mode).isEqualTo("CAR")
-        assertThat(change.carPredictionStale).isTrue()
+        assertThat(change.refreshNeeded).isTrue()
     }
 
     @Test
-    fun `자차 목적지를 대중교통으로 바꾸면 표본을 지우고 자차 예측은 다시 받지 않는다`() {
+    fun `자차 목적지를 대중교통으로 바꾸면 표본을 지우고 대중교통으로 다시 잰다`() {
         // given
         val noteId = createNote()
         val destinationId = createDestination(
@@ -661,9 +661,32 @@ class HomeNoteServiceTest @Autowired constructor(
         val change =
             noteService.patchDestination(noteId, destinationId, HomeDestinationRequest(mode = "TRANSIT"), setOf("mode"))
 
-        // then
+        // then — 좌표는 그대로지만 다른 측정이 된다 (자차 예측 → 대중교통 지금 측정)
         assertThat(fixtures.countSamples()).isZero()
-        assertThat(change.carPredictionStale).isFalse()
+        assertThat(change.destination.mode).isEqualTo("TRANSIT")
+        assertThat(change.refreshNeeded).isTrue()
+    }
+
+    @Test
+    fun `대중교통 목적지의 도착 시각을 바꾸면 표본은 두고 다시 재지도 않는다`() {
+        // given
+        val noteId = createNote()
+        val destinationId = createDestination(noteId, destinationRequest())
+        val candidateId = createCandidate(noteId, candidateRequest())
+        fixtures.insertSample(candidateId, destinationId, slot = "NOW", date = HomeTestFixtures.TODAY, minutes = 21)
+
+        // when — 지금 측정값은 도착 시각과 무관하다 (대중교통 API 는 출발 시각을 받지 못한다)
+        val change =
+            noteService.patchDestination(
+                noteId,
+                destinationId,
+                HomeDestinationRequest(arriveTime = LocalTime.of(9, 0)),
+                setOf("arrive_time"),
+            )
+
+        // then
+        assertThat(fixtures.countSamples()).isEqualTo(1)
+        assertThat(change.refreshNeeded).isFalse()
     }
 
     @Test
@@ -700,7 +723,7 @@ class HomeNoteServiceTest @Autowired constructor(
 
         // then
         assertThat(fixtures.countSamples()).isEqualTo(1)
-        assertThat(change.carPredictionStale).isTrue()
+        assertThat(change.refreshNeeded).isTrue()
     }
 
     @Test
@@ -730,7 +753,7 @@ class HomeNoteServiceTest @Autowired constructor(
             rs.getLong("candidate_id") to rs.getLong("destination_id")
         }.single()
         assertThat(kept).isEqualTo(c2 to d1)
-        assertThat(change.carPredictionStale).isTrue()
+        assertThat(change.refreshNeeded).isTrue()
     }
 
     @Test
@@ -753,7 +776,7 @@ class HomeNoteServiceTest @Autowired constructor(
         assertThat(fixtures.countSamples()).isEqualTo(1)
         assertThat(change.candidate.name).isEqualTo("바꾼 이름")
         assertThat(change.candidate.rentWan).isEqualTo(80)
-        assertThat(change.carPredictionStale).isFalse()
+        assertThat(change.refreshNeeded).isFalse()
     }
 
     @Test

@@ -275,7 +275,8 @@ class HomeNoteService(
                 sortOrder = values.sortOrder,
             ),
         )
-        return HomeDestinationChange(destination, carPredictionStale = destination.mode == MODE_CAR)
+        // 새 목적지의 구간은 아직 측정이 없다 — 후보지마다 수단에 맞게 잰다 (기획서 4.1-3)
+        return HomeDestinationChange(destination, refreshNeeded = destination.enabled)
     }
 
     /** [present] 는 본문에 있는 키다 — 그 키만 바꾸고 나머지는 현재 값으로 둔다 (값 규칙은 [pick]) */
@@ -307,10 +308,11 @@ class HomeNoteService(
         if (changes.location || changes.mode) {
             sampleCommandRepository.deleteByDestinationId(destinationId)
         }
+        // 좌표·수단이 바뀌면 다시 잰다. 도착 시각은 자차 예측의 출발 시각을 바꾸므로 자차일 때만 다시 잰다
+        // (대중교통의 지금 측정값은 도착 시각과 무관하다)
         return HomeDestinationChange(
             destination,
-            carPredictionStale =
-            changes.predictionStale && destination.mode == MODE_CAR,
+            refreshNeeded = changes.legsStale && (changes.location || changes.mode || destination.mode == MODE_CAR),
         )
     }
 
@@ -402,8 +404,8 @@ class HomeNoteService(
                 sortOrder = values.sortOrder,
             ),
         )
-        // 새 후보지의 자차 구간은 아직 예측이 없다 — 노트에 자차 목적지가 있으면 받는다 (기획서 5.7절)
-        return HomeCandidateChange(candidate, carPredictionStale = true)
+        // 새 후보지의 구간은 아직 측정이 없다 — 노트의 켜진 목적지마다 수단에 맞게 잰다 (기획서 4.1-3)
+        return HomeCandidateChange(candidate, refreshNeeded = true)
     }
 
     /** [present] 는 본문에 있는 키다 — 그 키만 바꾸고 나머지는 현재 값으로 둔다 (값 규칙은 [pick]) */
@@ -433,7 +435,7 @@ class HomeNoteService(
         if (locationChanged) {
             sampleCommandRepository.deleteByCandidateId(candidateId)
         }
-        return HomeCandidateChange(candidate, carPredictionStale = locationChanged)
+        return HomeCandidateChange(candidate, refreshNeeded = locationChanged)
     }
 
     @Transactional

@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.core.task.TaskExecutor
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -33,6 +34,9 @@ import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** /api/home API — 인증·요청 검증·응답 형태. 시계는 고정하지 않는다(JWT 검증은 실제 시계를 본다) */
 @SpringBootTest
@@ -54,6 +58,10 @@ class HomeControllerTest @Autowired constructor(
     @MockkBean
     private lateinit var naviClient: KakaoNaviClient
 
+    /** 등록·변경 뒤의 구간 갱신 실행기 — 이 컨텍스트에서는 넘겨받는 즉시 같은 스레드에서 돌린다 (비동기 시험만 따로 바꾼다) */
+    @MockkBean(name = "homeRefreshExecutor")
+    private lateinit var refreshExecutor: TaskExecutor
+
     private val fixtures = HomeTestFixtures(jdbcClient, transactionTemplate)
     private val superBearer = "Bearer ${jwtService.create("admin@test.com", true)}"
     private val userBearer = "Bearer ${jwtService.create("user@test.com", false)}"
@@ -68,6 +76,7 @@ class HomeControllerTest @Autowired constructor(
             KakaoTransitRoute(22, 1250, 1, 12300, "버스 1회(도보 4분)", "https://map.kakao.com/link/by/traffic/sample", "BUS")
         every { naviClient.predict(any(), any(), any(), any(), any()) } returns
             KakaoCarPrediction(24, 15400, 0, "15.4km, 유료도로 없음")
+        every { refreshExecutor.execute(any()) } answers { firstArg<Runnable>().run() }
     }
 
     private fun jsonPost(path: String, body: String) = mockMvc.post(path) {
@@ -256,6 +265,36 @@ class HomeControllerTest @Autowired constructor(
             jsonPath("$.data.candidate_count") { value(0) }
             jsonPath("$.meta.requested_at") { exists() }
         }
+    }
+
+    @Test
+    fun `목적지 추가 응답은 갱신이 끝나기 전에 돌아온다`() {
+        // given — 카카오 호출이 멈춰 있는 동안에도 추가 요청은 돌아와야 한다
+        val noteId = createNote()
+        val candidateId = createCandidate(noteId, candidateBody)
+        val calling = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        every { transitClient.route(any(), any(), any(), any(), any(), any()) } answers {
+            calling.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            KakaoTransitRoute(22, 1250, 1, 12300, "버스 1회(도보 4분)", "https://map.kakao.com/link/by/traffic/sample", "BUS")
+        }
+        // 실행기 목은 진짜 스레드 하나에 넘긴다 — 운영의 homeRefreshExecutor 와 같은 형태다
+        val pool = Executors.newSingleThreadExecutor()
+        every { refreshExecutor.execute(any()) } answers { pool.execute(firstArg()) }
+
+        // when
+        val destinationId = createDestination(noteId, destinationBody)
+
+        // then — 호출이 끝나기 전인데 추가는 돌아왔고 표본은 아직 없다
+        assertThat(calling.await(10, TimeUnit.SECONDS)).isTrue()
+        assertThat(destinationId).isPositive()
+        assertThat(fixtures.countSamples()).isZero()
+
+        release.countDown()
+        pool.shutdown()
+        assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).isTrue()
+        assertThat(fixtures.countSamples()).isEqualTo(1)
     }
 
     @Test
@@ -716,12 +755,12 @@ class HomeControllerTest @Autowired constructor(
 
     @Test
     fun `측정에 실패한 구간은 이유와 함께 돌려주고 통계는 비어 있다`() {
-        // given
+        // given — 등록 때의 자동 갱신도 실패하는 상태로 노트를 만든다
+        every { transitClient.route(any(), any(), any(), any(), any(), any()) } throws
+            KakaoRouteNotFoundException("대중교통 경로 없음")
         val noteId = createNote()
         val destinationId = createDestination(noteId, destinationBody)
         val candidateId = createCandidate(noteId, candidateBody)
-        every { transitClient.route(any(), any(), any(), any(), any(), any()) } throws
-            KakaoRouteNotFoundException("대중교통 경로 없음")
 
         // when
         mockMvc.post("/api/home/notes/$noteId/measure-now") { header(auth, superBearer) }.andExpect {
