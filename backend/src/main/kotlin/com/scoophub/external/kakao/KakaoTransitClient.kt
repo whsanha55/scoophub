@@ -102,15 +102,11 @@ class KakaoTransitClient(restClient: RestClient, props: ScoophubProperties) {
     private fun encodeName(name: String): String =
         UriUtils.encodePathSegment(name, StandardCharsets.UTF_8).replace(",", "%2C")
 
-    private fun toMinutes(seconds: Int): Int = (seconds + HALF_MINUTE_SECONDS) / SECONDS_PER_MINUTE
-
     companion object {
         private const val ROUTE_PATH = "/v2/routing/publictraffic"
         private const val LANDING_URL = "https://map.kakao.com/link/by/traffic"
         private const val NO_ROUTE_MESSAGE = "대중교통 경로 없음"
         private const val WGS84 = "WGS84"
         private const val WALKING = "WALKING"
-        private const val SECONDS_PER_MINUTE = 60
-        private const val HALF_MINUTE_SECONDS = 30
     }
 }
