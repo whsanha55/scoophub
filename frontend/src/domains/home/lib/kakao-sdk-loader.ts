@@ -1,7 +1,9 @@
 // Kakao Maps Javascript SDK 를 페이지에 늦게 불러온다. 대화창이 열려 PlaceSearch 가 처음 마운트될 때 불러오고, 한
 // 페이지에 스크립트는 하나다(모듈 단위 약속 하나). 결과도 페이지에서 한 번이다 — 준비됨은 계속 쓰고, 실패·시간 초과는
-// 새로고침 전까지 그대로라 대화창을 다시 열어도 스크립트를 다시 부르지 않는다. 브라우저 전용(DOM)이라 node:test 는
-// 상태 판단(lib/kakao-map kakaoSdkReducer)만 보고, 여기는 E2E 브라우저에서 확인한다.
+// 새로고침 전까지 그대로라 대화창을 다시 열어도 스크립트를 다시 부르지 않는다.
+// 브라우저 전용(DOM)이라 node:test 는 상태 판단(lib/kakao-map kakaoSdkReducer)만 본다. 저장소에 자동 브라우저 시험은
+// 없다 — 로더와 훅(use-place-map)은 가짜 SDK(scripts/e2e/stub/__files/kakao-map-sdk.js)를 띄운 브라우저에서 수동으로
+// 확인한다.
 import type { KakaoMaps } from "@/types/kakao-maps";
 import type { KakaoSdkResult } from "./kakao-map";
 
@@ -62,6 +64,8 @@ function injectScript(url: string): Promise<KakaoSdkResult> {
         return;
       }
       try {
+        // 두 번째 인자(오류 콜백)는 공식 문서에 적혀 있지 않은 사용법이다. 실제 실패(내려받기 오류·등록 안 된 도메인처럼
+        // 콜백을 아예 부르지 않는 경우)는 10초 시간 초과가 잡고, SDK 가 오류 콜백을 부르면 그때 실패로 넘어간다.
         maps.load(
           () => finish(readyResult() ?? { status: "failed" }),
           () => finish({ status: "failed" }),
