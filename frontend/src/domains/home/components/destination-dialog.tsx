@@ -14,6 +14,7 @@ import {
   destinationFormFrom,
   destinationInputFrom,
   emptyDestinationForm,
+  submitBlockedReason,
   validateDestinationForm,
 } from "../lib/forms";
 import type { DestinationForm } from "../lib/forms";
@@ -48,6 +49,9 @@ export function DestinationDialog({
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // 지도로 고른 위치의 주소를 찾는 중이다 — 그동안은 저장하지 못하게 한다(그 사이에 저장하면 주소가 빈 채로 남는다).
+  const [geocoding, setGeocoding] = useState(false);
+  const submitBlocked = submitBlockedReason(geocoding);
   const ids = { name: useId(), visits: useId(), arrive: useId(), max: useId(), mode: useId(), parking: useId() };
 
   // 장소를 고르면 위치가 정해진다. 검색 결과를 고를 때 이름이 비어 있거나 전에 고른 장소 이름 그대로면 이름도 함께
@@ -62,6 +66,7 @@ export function DestinationDialog({
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (geocoding) return;
     const problem = validateDestinationForm(form);
     if (problem !== null) {
       setFormError(problem);
@@ -106,6 +111,7 @@ export function DestinationDialog({
             selected={form.place}
             onSelect={choosePlace}
             onClear={() => setForm({ ...form, place: null })}
+            onGeocodingChange={setGeocoding}
             kakaoJsKey={kakaoJsKey}
             kakaoJsSdkUrl={kakaoJsSdkUrl}
           />
@@ -185,6 +191,11 @@ export function DestinationDialog({
               {shownError}
             </p>
           )}
+          {submitBlocked !== null && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {submitBlocked}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             {destination !== null && onDelete !== null && (
               <Button
@@ -206,7 +217,12 @@ export function DestinationDialog({
             >
               취소
             </Button>
-            <Button type="submit" disabled={saving} className="cursor-pointer">
+            <Button
+              type="submit"
+              disabled={saving || geocoding}
+              title={submitBlocked ?? undefined}
+              className="cursor-pointer"
+            >
               {saving ? "저장 중…" : destination === null ? "추가" : "저장"}
             </Button>
           </div>

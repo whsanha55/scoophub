@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,8 @@ interface PlaceSearchProps extends KakaoMapProps {
   // source: 검색 결과(목록·Enter·마커)인지 지도(클릭·핀 드래그)인지
   onSelect: (place: Place, source: PlaceSource) => void;
   onClear: () => void;
+  // 지도로 고른 위치의 주소를 찾는 동안(true) 저장을 막으려는 부모가 쓴다. 지도가 없으면 false 로만 불린다.
+  onGeocodingChange?: (geocoding: boolean) => void;
 }
 
 // 지도 영역 아래 한 줄. 지도를 불러오지 못해도 검색은 그대로 쓸 수 있다고 알린다.
@@ -37,7 +39,15 @@ function mapNotice(status: Exclude<PlaceMapStatus, "off">, outOfKorea: boolean):
 // 장소 검색(회사명·주소·단지명). 검색어가 2글자 이상이고 입력이 멈추면 찾고, 결과에서 고르면 위치가 정해진다.
 // JavaScript 키가 있으면 검색칸 아래에 카카오 지도가 붙어 검색 결과가 마커로 보이고, 지도 클릭·핀 드래그로도 위치를 정한다.
 // 키가 없거나 지도를 불러오지 못하면 지도 없이 검색만으로 동작한다.
-export function PlaceSearch({ label, selected, onSelect, onClear, kakaoJsKey, kakaoJsSdkUrl }: PlaceSearchProps) {
+export function PlaceSearch({
+  label,
+  selected,
+  onSelect,
+  onClear,
+  onGeocodingChange,
+  kakaoJsKey,
+  kakaoJsSdkUrl,
+}: PlaceSearchProps) {
   const inputId = useId();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const { query, setQuery, places, loading, error } = usePlaceSearch();
@@ -48,6 +58,15 @@ export function PlaceSearch({ label, selected, onSelect, onClear, kakaoJsKey, ka
     selected,
     onSelect,
   });
+  // 주소 찾기 상태가 바뀌면 부모에게 알린다. 부모는 매번 새 함수를 줄 수 있어(effect 의 의존성이 되게 두면 effect 가
+  // 매번 도니) 최신 함수는 ref 로 부른다.
+  const onGeocodingChangeRef = useRef(onGeocodingChange);
+  useEffect(() => {
+    onGeocodingChangeRef.current = onGeocodingChange;
+  });
+  useEffect(() => {
+    onGeocodingChangeRef.current?.(map.geocoding);
+  }, [map.geocoding]);
   // 검색어가 짧을 때는 "결과 없음"을 보이지 않는다.
   const searched = query.trim().length >= MIN_PLACE_QUERY_LENGTH;
   const empty = searched && !loading && error === null && places.length === 0;

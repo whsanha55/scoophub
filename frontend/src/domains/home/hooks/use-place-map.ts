@@ -60,7 +60,7 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const [sdkState, dispatch] = useReducer(kakaoSdkReducer, sdkUrl, initialSdkState);
   // SDK 주소가 바뀌면(키·스텁 주소) reducer 가 새 주소의 결과를 받기 전까지 그 주소의 처음 상태로 보인다.
   const sdk: KakaoSdkState = sdkState.url === sdkUrl ? sdkState : initialSdkState(sdkUrl);
-  // 좌표→주소 변환 중(그동안 칩에 "주소 찾는 중…"을 보인다).
+  // 좌표→주소 변환 중(그동안 칩에 "주소 찾는 중…"을 보이고 저장을 막는다).
   const [geocoding, setGeocoding] = useState(false);
   // 지금 고른 위치가 지도에서 나온 것인지 — 칩을 "위치: <장소 이름>" 대신 "지도에서 선택: <주소>"로 보인다.
   const [pickedOnMap, setPickedOnMap] = useState(false);

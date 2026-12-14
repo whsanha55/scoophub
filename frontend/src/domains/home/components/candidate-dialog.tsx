@@ -13,6 +13,7 @@ import {
   candidateFormFrom,
   candidateInputFrom,
   emptyCandidateForm,
+  submitBlockedReason,
   validateCandidateForm,
 } from "../lib/forms";
 import type { CandidateForm } from "../lib/forms";
@@ -47,6 +48,9 @@ export function CandidateDialog({
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // 지도로 고른 위치의 주소를 찾는 중이다 — 그동안은 저장하지 못하게 한다(그 사이에 저장하면 주소가 빈 채로 남는다).
+  const [geocoding, setGeocoding] = useState(false);
+  const submitBlocked = submitBlockedReason(geocoding);
   const ids = {
     kind: useId(),
     name: useId(),
@@ -68,6 +72,7 @@ export function CandidateDialog({
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (geocoding) return;
     const problem = validateCandidateForm(form);
     if (problem !== null) {
       setFormError(problem);
@@ -130,6 +135,7 @@ export function CandidateDialog({
             selected={form.place}
             onSelect={choosePlace}
             onClear={() => setForm({ ...form, place: null })}
+            onGeocodingChange={setGeocoding}
             kakaoJsKey={kakaoJsKey}
             kakaoJsSdkUrl={kakaoJsSdkUrl}
           />
@@ -183,6 +189,11 @@ export function CandidateDialog({
               {shownError}
             </p>
           )}
+          {submitBlocked !== null && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {submitBlocked}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             {candidate !== null && onDelete !== null && (
               <Button
@@ -204,7 +215,12 @@ export function CandidateDialog({
             >
               취소
             </Button>
-            <Button type="submit" disabled={saving} className="cursor-pointer">
+            <Button
+              type="submit"
+              disabled={saving || geocoding}
+              title={submitBlocked ?? undefined}
+              className="cursor-pointer"
+            >
               {saving ? "저장 중…" : candidate === null ? "추가" : "저장"}
             </Button>
           </div>

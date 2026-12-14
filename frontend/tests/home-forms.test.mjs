@@ -12,6 +12,7 @@ const {
   destinationFormFrom,
   destinationInputFrom,
   destinationPatchFrom,
+  submitBlockedReason,
   validateCandidateForm,
   validateDestinationForm,
 } = await import("../src/domains/home/lib/forms.ts");
@@ -35,6 +36,12 @@ test("빈 목적지 폼의 기본값: 주 5회 · 08:30 도착 · 대중교통 �
   assert.equal(form.max_minutes, "");
   assert.equal(form.parking_won, "");
   assert.equal(form.enabled, true);
+});
+
+test("저장 막힘 이유: 지도로 고른 위치의 주소를 찾는 동안에만 이유가 있고, 아니면 없다(null)", () => {
+  // 주소가 채워지기 전에 저장하면 빈 주소가 남므로, 그동안은 저장 버튼을 막는다.
+  assert.equal(submitBlockedReason(true), "주소를 찾는 중…");
+  assert.equal(submitBlockedReason(false), null);
 });
 
 test("목적지 폼 검증: 이름·장소는 필수, 주 횟수는 1~7 정수, 최대 허용 시간은 비워도 된다", () => {
