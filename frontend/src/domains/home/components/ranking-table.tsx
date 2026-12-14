@@ -22,6 +22,8 @@ import type { RankingViewProps } from "./ranking-shared";
 const HEADERS = ["순위", "후보지", "평점", "월 총비용", "하루 왕복"];
 
 // 순위 · 후보지 · 평점 · 월 총비용 · 하루 왕복 · 목적지 열. 목적지 열은 남은 너비를 나눠 가진다.
+// 줄마다 따로 그리드를 세우므로 평점 열은 고정 너비(3.5rem)다 — 내용만큼 넓히면(auto) 표시가 있는 줄만 열이 밀려
+// 열이 어긋난다. 그래서 동률·측정 중·순위 보류 표시는 평점 칸이 아니라 넓은 후보지 칸에 둔다.
 function gridStyle(destinationCount: number): CSSProperties {
   return {
     gridTemplateColumns: `2.5rem minmax(0,1.6fr) 3.5rem 4.5rem 5.5rem repeat(${destinationCount}, minmax(0,1fr))`,
@@ -69,15 +71,19 @@ function RankedRow({
         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {kindLabel(candidate.candidate.kind)} · {formatHousingLine(candidate.candidate)}
         </p>
-      </div>
-      <div role="cell" className="flex flex-wrap items-center gap-1">
-        <span className="text-sm font-semibold tabular-nums">{formatScore(candidate.overall)}</span>
-        {candidate.tieWithPrev && <Badge variant="outline">동률</Badge>}
-        {hasMeasuringLeg(candidate.legs) && (
-          <Badge variant="outline" className="border-dashed text-muted-foreground">
-            측정 중
-          </Badge>
+        {(candidate.tieWithPrev || hasMeasuringLeg(candidate.legs)) && (
+          <p className="flex flex-wrap gap-1">
+            {candidate.tieWithPrev && <Badge variant="outline">동률</Badge>}
+            {hasMeasuringLeg(candidate.legs) && (
+              <Badge variant="outline" className="border-dashed text-muted-foreground">
+                측정 중
+              </Badge>
+            )}
+          </p>
         )}
+      </div>
+      <div role="cell" className="text-sm font-semibold tabular-nums">
+        {formatScore(candidate.overall)}
       </div>
       <div role="cell" className="text-sm tabular-nums">
         {formatWan(candidate.totalWan)}
@@ -113,9 +119,9 @@ function HeldRow({
         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {kindLabel(candidate.kind)} · {formatHousingLine(candidate)}
         </p>
-      </div>
-      <div role="cell" className="min-w-0">
-        <Badge variant="outline">순위 보류</Badge>
+        <p>
+          <Badge variant="outline">순위 보류</Badge>
+        </p>
       </div>
       <div role="cell" className="text-sm text-muted-foreground">
         —
