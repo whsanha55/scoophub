@@ -4,7 +4,7 @@
 import type { KakaoCoord2AddressEntry, KakaoMaps } from "@/types/kakao-maps";
 import type { Place } from "../types";
 
-// Kakao Maps Javascript SDK 를 내려주는 주소. E2E 은 KAKAO_JS_SDK_URL 로 스텁 주소로 바꾼다.
+// Kakao Maps Javascript SDK 를 내려주는 주소. E2E 은 KAKAO_JS_SDK_URL 로 스텁 주소로 바꾼다(운영에서는 비워 둔다).
 export const KAKAO_SDK_BASE_URL = "https://dapi.kakao.com";
 
 // 대한민국 범위. 백엔드의 좌표 검증(HomeNoteService LAT_RANGE·LNG_RANGE, 끝값 포함)과 같다 — 여기서 거른 자리는
@@ -31,12 +31,14 @@ export interface KakaoMapProps {
 // 위치를 고른 경로. 검색(목록·Enter·마커)이면 결과의 이름·주소를 그대로 쓰고, 지도(클릭·핀 드래그)면 좌표로 주소를 찾는다.
 export type PlaceSource = "search" | "map";
 
-// SDK 주소. 키가 비어 있으면 null — 지도 없이 검색만 쓴다. libraries=services 로 좌표→주소를 쓰고, autoload=false 로
-// 직접 kakao.maps.load 를 부른다(실패·시간 초과를 우리가 받는다).
+// SDK 주소. 키나 기본 주소가 비어 있으면 null — 지도 없이 검색만 쓴다(기본 주소가 비었는데 만들면 '/v2/maps/sdk.js'
+// 상대 경로를 부르게 된다). libraries=services 로 좌표→주소를 쓰고, autoload=false 로 직접 kakao.maps.load 를
+// 부른다(실패·시간 초과를 우리가 받는다).
 export function kakaoSdkUrlFor(jsKey: string, sdkBaseUrl: string = KAKAO_SDK_BASE_URL): string | null {
   const key = jsKey.trim();
-  if (key === "") return null;
-  return `${sdkBaseUrl.replace(/\/+$/, "")}/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`;
+  const base = sdkBaseUrl.trim();
+  if (key === "" || base === "") return null;
+  return `${base.replace(/\/+$/, "")}/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`;
 }
 
 const EARTH_RADIUS_M = 6_371_008.8;

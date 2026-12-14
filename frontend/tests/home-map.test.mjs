@@ -60,6 +60,11 @@ test("SDK 주소: 키가 비어 있으면(없음·공백) null — 지도 없이
   assert.equal(kakaoSdkUrlFor("", "http://127.0.0.1:28089/kakao-map"), null);
 });
 
+test("SDK 주소: 기본 주소가 비어 있으면(빈칸·공백) null — 빈 주소로 '/v2/maps/sdk.js' 상대 경로를 부르지 않는다", () => {
+  assert.equal(kakaoSdkUrlFor("abc123", ""), null);
+  assert.equal(kakaoSdkUrlFor("abc123", "   "), null);
+});
+
 test("한국 범위: 위도 33~39, 경도 124~133 (끝값 포함, 백엔드 검증과 같다)", () => {
   assert.equal(isInKorea(37.4012, 127.1095), true);
   assert.equal(isInKorea(33, 124), true);
