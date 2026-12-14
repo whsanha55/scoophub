@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
+import "./helpers/alias-hooks.mjs";
+
+// 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다(format 이 score 의 상수를 쓴다).
+const {
   budgetLabel,
   confidenceLabel,
+  costBreakdownLine,
   costScoreReason,
   formatDailyRoundTrip,
   formatDestinationLine,
@@ -20,7 +24,7 @@ import {
   legTimeLabel,
   legWarnings,
   modeLabel,
-} from "../src/domains/home/lib/format.ts";
+} = await import("../src/domains/home/lib/format.ts");
 
 // 사는곳 비교 표시 규칙(기획서 4.2·5.7). 기대하는 글자는 기획서 와이어프레임·5.4절 표에 적힌 그대로다.
 
@@ -130,6 +134,21 @@ test("지금 측정 결과는 'N건 측정, 실패 N건'", () => {
 test("비용 점수 근거: 예산이 있으면 '예산의 89%', 없으면(최저가 × 1.25) '기준액의 80%'", () => {
   assert.equal(costScoreReason(0.889, false), "예산의 89%");
   assert.equal(costScoreReason(0.8, true), "기준액의 80%");
+});
+
+test("비용 내역: '월 주거 비용 127.5만 + 월 이동 비용 5.9만 = 월 총비용 133.4만'(기획서 5.4절 표)", () => {
+  assert.equal(
+    costBreakdownLine({ housingWan: 127.5, commuteWon: 58500, totalWon: 1333500 }),
+    "월 주거 비용 127.5만 + 월 이동 비용 5.9만 = 월 총비용 133.4만",
+  );
+  assert.equal(
+    costBreakdownLine({ housingWan: 88.75, commuteWon: 72800, totalWon: 960300 }),
+    "월 주거 비용 88.8만 + 월 이동 비용 7.3만 = 월 총비용 96.0만",
+  );
+  assert.equal(
+    costBreakdownLine({ housingWan: 83, commuteWon: 75833.3333333333, totalWon: 905833.3333333334 }),
+    "월 주거 비용 83.0만 + 월 이동 비용 7.6만 = 월 총비용 90.6만",
+  );
 });
 
 test("기준 예산 안내: 예산은 '예산 150.0만', 없으면 '최저가 × 1.25 = 113.2만'", () => {

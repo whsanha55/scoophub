@@ -1,7 +1,8 @@
 // 사는곳 비교 표시 규칙(기획서 4.2·5.7). 서버 값·점수 결과를 화면 글자로 바꾼다.
 // ±는 구간 통상 시간과 하루 왕복에만 붙이고 평점에는 붙이지 않는다.
 import type { Candidate, CandidateKind, Confidence, Destination, MeasureNowResult, TravelMode } from "../types";
-import type { ValueLeg } from "./score";
+import { WON_PER_WAN } from "./score";
+import type { ScoredCandidate, ValueLeg } from "./score";
 
 const KIND_LABELS: Record<CandidateKind, string> = {
   APARTMENT: "아파트",
@@ -140,6 +141,14 @@ export function formatMeasureResult(result: Pick<MeasureNowResult, "succeeded" |
 // 비용 점수 근거. 예산을 안 넣었으면 기준액(최저가 × 1.25) 대비 비율이다.
 export function costScoreReason(budgetRatio: number, budgetIsDefault: boolean): string {
   return `${budgetIsDefault ? "기준액" : "예산"}의 ${formatPercent(budgetRatio)}`;
+}
+
+// 비용 내역 "월 주거 비용 127.5만 + 월 이동 비용 5.9만 = 월 총비용 133.4만". 점수 결과에 이미 구한 값(만원·원)을 쓴다.
+export function costBreakdownLine(cost: Pick<ScoredCandidate, "housingWan" | "commuteWon" | "totalWon">): string {
+  return (
+    `월 주거 비용 ${formatWan(cost.housingWan)} + 월 이동 비용 ${formatWan(cost.commuteWon / WON_PER_WAN)}` +
+    ` = 월 총비용 ${formatWan(cost.totalWon / WON_PER_WAN)}`
+  );
 }
 
 // 기준 예산 안내 "예산 150.0만" / "최저가 × 1.25 = 113.2만" / "예산 없음".

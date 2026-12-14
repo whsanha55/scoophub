@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
+  costBreakdownLine,
   costScoreReason,
   formatDailyRoundTrip,
   formatHousingLine,
@@ -155,7 +156,7 @@ function LegDetail({ leg, onRecordTemp }: { leg: ScoredLeg; onRecordTemp: (text:
   );
 }
 
-// 점수 구성 내역: 시간·비용·주거 점수와 그 까닭, 한계 초과 감점.
+// 점수 구성 내역: 시간·비용·주거 점수와 그 까닭, 월 비용 내역, 한계 초과 감점.
 function ScoreBreakdown({ scored, score }: { scored: ScoredCandidate; score: ScoreResult }) {
   const exceeded = scored.legs.filter((leg) => leg.limitExceeded);
   return (
@@ -184,6 +185,7 @@ function ScoreBreakdown({ scored, score }: { scored: ScoredCandidate; score: Sco
           </>
         )}
       </p>
+      <p className="tabular-nums [overflow-wrap:anywhere]">{costBreakdownLine(scored)}</p>
       {exceeded.length > 0 && (
         <p className="flex items-start gap-1 text-destructive">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
