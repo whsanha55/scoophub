@@ -18,8 +18,8 @@ class KakaoRestClientConfig {
     @Bean
     fun kakaoRestClient(props: ScoophubProperties, restClientBuilder: RestClient.Builder): RestClient =
         restClientBuilder.requestFactory(kakaoRequestFactory(props.kakao.timeout)).build()
-}
 
-internal fun kakaoRequestFactory(timeout: Duration): ClientHttpRequestFactory =
-    JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(timeout).build())
-        .apply { setReadTimeout(timeout) }
+    private fun kakaoRequestFactory(timeout: Duration): ClientHttpRequestFactory =
+        JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(timeout).build())
+            .apply { setReadTimeout(timeout) }
+}
