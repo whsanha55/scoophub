@@ -97,11 +97,14 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     [geocodeRequests],
   );
 
-  // 지도에서 고른 것을 지운다(칩의 지우기 버튼). 폼의 위치는 부모가 지운다.
+  // 지도에서 고른 것을 지운다(칩의 지우기 버튼). 폼의 위치는 부모가 지운다. 진행 중이던 좌표→주소 응답은 지난 것이
+  // 되어, 늦게 와도 지운 선택을 되살리지 않는다.
   const resetPick = useCallback(() => {
+    geocodeRequests.next();
+    setGeocoding(false);
     setPickedOnMap(false);
     setOutOfKorea(false);
-  }, []);
+  }, [geocodeRequests]);
 
   // SDK 는 키가 있고 PlaceSearch 가 마운트됐을 때만, 페이지에서 한 번만 불러온다(lib/kakao-sdk-loader).
   useEffect(() => {
