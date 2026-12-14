@@ -2,7 +2,7 @@
 // ±는 구간 통상 시간과 하루 왕복에만 붙이고 평점에는 붙이지 않는다.
 import type { Candidate, CandidateKind, Confidence, Destination, MeasureNowResult, TravelMode } from "../types";
 import { WON_PER_WAN } from "./score";
-import type { ScoredCandidate, ValueLeg } from "./score";
+import type { HeldCandidate, ScoredCandidate, ValueLeg } from "./score";
 
 const KIND_LABELS: Record<CandidateKind, string> = {
   APARTMENT: "아파트",
@@ -187,6 +187,16 @@ export function costBreakdownLine(cost: Pick<ScoredCandidate, "housingWan" | "co
 export function budgetLabel(result: { budgetWan: number | null; budgetIsDefault: boolean }): string {
   if (result.budgetWan === null) return "예산 없음";
   return result.budgetIsDefault ? `최저가 × 1.25 = ${formatWan(result.budgetWan)}` : `예산 ${formatWan(result.budgetWan)}`;
+}
+
+// 순위 보류 사유 안내. 값이 없는 구간이면 "지금 측정"을, 주거 점수가 없어 점수를 못 내면 주거 평점·가중치를 안내한다.
+export function heldReasonText(held: Pick<HeldCandidate, "reason" | "missing">): string {
+  switch (held.reason) {
+    case "missing_leg":
+      return `미측정 구간(${held.missing.map((destination) => destination.name).join(", ")})이 있어 순위를 내지 않았습니다. "지금 측정"을 누르면 참고값이 생깁니다`;
+    case "no_home_score":
+      return "주거 점수가 없어 점수를 낼 수 없습니다 — 주거 평점을 입력하거나 시간·비용 가중치를 두세요";
+  }
 }
 
 // 순위표 구간 칸에 쓸 구간 값의 종류와 시간.

@@ -91,15 +91,17 @@ export interface ScoredCandidate {
   overall: number;
   // 바로 앞 순위 후보와 종합 평점 차이가 0.3 미만이다
   tieWithPrev: boolean;
-  // 동률 묶음 번호(순위표에서 같은 묶음을 함께 표시)
-  tieGroup: number;
 }
 
-// 값이 없는 구간이 있어 점수를 내지 않은 후보지(순위 보류)
+// 순위 보류 사유: 값이 없는 구간이 있다 | 주거 점수가 없어 쓴 가중치 합이 0 이다
+export type HeldReason = "missing_leg" | "no_home_score";
+
+// 점수를 내지 않고 순위표 맨 아래에 두는 후보지(순위 보류)
 export interface HeldCandidate {
   candidate: Candidate;
   legs: ScoredLeg[];
-  // 값이 없는 목적지
+  reason: HeldReason;
+  // 값이 없는 목적지(reason 이 "missing_leg" 일 때만 있다)
   missing: Destination[];
 }
 
@@ -108,8 +110,6 @@ export interface ScoreResult {
   budgetWan: number | null;
   // 예산을 안 넣어 최저가 × 1.25 를 썼는가
   budgetIsDefault: boolean;
-  // 점수를 낸 후보 중 최저 월 총비용(만원)
-  minTotalWan: number | null;
   ranked: ScoredCandidate[];
   held: HeldCandidate[];
 }
@@ -233,17 +233,18 @@ function evaluateCandidate(candidate: Candidate, legs: ValueLeg[], conversionRat
   };
 }
 
+// 후보가 종합 평점에 쓰는 가중치의 합. 주거 점수가 없으면 주거 항목을 빼고 가중치를 재정규화한다.
+function effectiveWeightSum(home: number | null, weights: Weights): number {
+  return weights.time + weights.cost + (home !== null ? weights.home : 0);
+}
+
 // 종합 평점 = (w시간×시간 + w비용×비용 + w주거×주거) ÷ (쓴 가중치 합) − 감점, 최소 0.5.
-// 주거 점수가 없으면 주거 항목을 빼고 가중치를 재정규화한다.
+// 쓴 가중치 합은 0 이 아니어야 한다 — 0 인 후보(주거 가중치만 있는데 주거 점수가 없다)는 scoreCandidates 가
+// 점수를 매기지 않고 순위 보류로 뺀다.
 function overallScore(time: number, cost: number, home: number | null, weights: Weights, penalty: number): number {
-  const hasHome = home !== null;
-  const weightSum = weights.time + weights.cost + (hasHome ? weights.home : 0);
-  // 쓴 가중치 합이 0이면(슬라이더를 모두 0으로 둔 경우) 기본 가중치로 계산한다.
-  const w = weightSum === 0 ? DEFAULT_WEIGHTS : weights;
-  const homeWeight = hasHome ? w.home : 0;
-  let parts = w.time * time + w.cost * cost;
-  if (home !== null) parts += homeWeight * home;
-  return Math.max(MIN_SCORE, parts / (w.time + w.cost + homeWeight) - penalty);
+  let parts = weights.time * time + weights.cost * cost;
+  if (home !== null) parts += weights.home * home;
+  return Math.max(MIN_SCORE, parts / effectiveWeightSum(home, weights) - penalty);
 }
 
 export function scoreCandidates(input: ScoreInput): ScoreResult {
@@ -261,24 +262,37 @@ export function scoreCandidates(input: ScoreInput): ScoreResult {
     // 구간을 빼고 합치면 하루 왕복이 줄어 그 후보가 유리해지므로 점수를 내지 않는다.
     if (valueLegs.length !== legs.length) {
       const missing = legs.flatMap((leg) => (leg.kind === "missing" ? [leg.destination] : []));
-      held.push({ candidate, legs, missing });
+      held.push({ candidate, legs, reason: "missing_leg", missing });
       continue;
     }
     evaluated.push(evaluateCandidate(candidate, valueLegs, input.conversionRate));
   }
-  const minTotalWon = evaluated.length > 0 ? Math.min(...evaluated.map((e) => e.totalWon)) : null;
-  // 예산을 안 넣었으면 점수를 낸 후보 중 최저 월 총비용 × 1.25 를 기준으로 삼는다.
+  // 사용자 가중치의 합이 0 이면(슬라이더를 모두 0으로 둔 경우 — 서버가 그런 저장을 막지만 옛 노트가 있을 수 있다)
+  // 기본 가중치로 계산한다.
+  const userWeightSum = weightTime + weightCost + weightHome;
+  const weights: Weights =
+    userWeightSum <= 0 ? DEFAULT_WEIGHTS : { time: weightTime, cost: weightCost, home: weightHome };
+  const rankable: Array<ReturnType<typeof evaluateCandidate>> = [];
+  for (const e of evaluated) {
+    // 쓴 가중치 합이 0 인 후보(주거 가중치만 있는데 주거 점수가 없다)는 점수를 낼 수 없다 —
+    // 기본 가중치로 몰래 점수를 매기지 않고 순위 보류로 둔다.
+    if (effectiveWeightSum(e.candidate.home_score, weights) === 0) {
+      held.push({ candidate: e.candidate, legs: e.legs, reason: "no_home_score", missing: [] });
+      continue;
+    }
+    rankable.push(e);
+  }
+  // 예산을 안 넣었으면 점수를 낼 후보 중 최저 월 총비용 × 1.25 를 기준으로 삼는다.
+  const minTotalWon = rankable.length > 0 ? Math.min(...rankable.map((e) => e.totalWon)) : null;
   const budgetIsDefault = budgetMonthlyWan === null;
   const budgetWan = budgetIsDefault
     ? minTotalWon === null ? null : (DEFAULT_BUDGET_FACTOR * minTotalWon) / WON_PER_WAN
     : budgetMonthlyWan;
-  const weights: Weights = { time: weightTime, cost: weightCost, home: weightHome };
 
-  const ranked = evaluated.map((e) => {
+  const ranked = rankable.map((e) => {
     const budgetRatio = budgetWan === null ? Number.NaN : e.totalWon / (budgetWan * WON_PER_WAN);
     const time = timeScore(e.dailyRoundTripMinutes);
     const cost = costScore(budgetRatio);
-    const overall = overallScore(time, cost, e.candidate.home_score, weights, e.penalty);
     return {
       ...e,
       totalWan: e.totalWon / WON_PER_WAN,
@@ -286,23 +300,23 @@ export function scoreCandidates(input: ScoreInput): ScoreResult {
       timeScore: time,
       costScore: cost,
       homeScore: e.candidate.home_score,
-      overall,
+      overall: overallScore(time, cost, e.candidate.home_score, weights, e.penalty),
       tieWithPrev: false,
-      tieGroup: 0,
     };
   });
+  // 순위 보류도 입력 순서를 지킨다(값이 없는 구간의 보류가 먼저 모였으므로 다시 후보지 순으로 놓는다).
+  const order = new Map(input.candidates.map((candidate, index) => [candidate.id, index]));
+  held.sort((a, b) => (order.get(a.candidate.id) ?? 0) - (order.get(b.candidate.id) ?? 0));
   // 종합 평점 순. 점수가 같으면 입력 순서를 지킨다(sort는 안정적이다).
   ranked.sort((a, b) => b.overall - a.overall);
   ranked.forEach((current, index) => {
     if (index === 0) return;
     current.tieWithPrev = ranked[index - 1].overall - current.overall < TIE_MARGIN;
-    current.tieGroup = ranked[index - 1].tieGroup + (current.tieWithPrev ? 0 : 1);
   });
 
   return {
     budgetWan,
     budgetIsDefault,
-    minTotalWan: minTotalWon === null ? null : minTotalWon / WON_PER_WAN,
     ranked,
     held,
   };

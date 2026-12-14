@@ -16,6 +16,7 @@ import {
   formatLegMinutes,
   formatMinutes,
   formatScore,
+  heldReasonText,
   kakaoMapHref,
   kindLabel,
   legFareLabel,
@@ -261,10 +262,7 @@ export function CandidateDetail({ scored, score, onSaveMemo, onEdit }: Candidate
             {held !== null && <Badge variant="outline">순위 보류</Badge>}
           </p>
           {held !== null && (
-            <p className="text-xs text-muted-foreground">
-              미측정 구간({held.missing.map((destination) => destination.name).join(", ")})이 있어 순위를 내지
-              않았습니다. &quot;지금 측정&quot;을 누르면 참고값이 생깁니다.
-            </p>
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{heldReasonText(held)}</p>
           )}
         </div>
         <Button
