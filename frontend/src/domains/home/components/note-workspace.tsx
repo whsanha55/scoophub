@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHomeAdjust } from "../hooks/use-home-adjust";
 import { useHomeNote } from "../hooks/use-home-note";
 import { useHomeScore } from "../hooks/use-home-score";
+import { candidatePatchFrom, destinationPatchFrom } from "../lib/forms";
 import type { Candidate, Destination } from "../types";
 import { AdjustmentPanel } from "./adjustment-panel";
 import { CandidateDetail } from "./candidate-detail";
@@ -92,7 +93,6 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
         score={score}
         saving={adjust.saving}
         error={adjust.error}
-        canClearBudget={note.budget_monthly_wan === null}
         onChange={adjust.change}
       />
 
@@ -127,7 +127,8 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
           onSave={(input) =>
             destinationTarget === null
               ? noteState.addDestination(input)
-              : noteState.patchDestination(destinationTarget.id, input)
+              : // 수정은 저장된 값과 다른 키만 보낸다(비운 선택 값은 null 로 지운다).
+                noteState.patchDestination(destinationTarget.id, destinationPatchFrom(destinationTarget, input))
           }
           onDelete={
             destinationTarget === null ? null : () => noteState.deleteDestination(destinationTarget.id)
@@ -147,7 +148,8 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
           onSave={(input) =>
             candidateTarget === null
               ? noteState.addCandidate(input)
-              : noteState.patchCandidate(candidateTarget.id, input)
+              : // 수정은 저장된 값과 다른 키만 보낸다(메모는 보내지 않아 그대로 남는다).
+                noteState.patchCandidate(candidateTarget.id, candidatePatchFrom(candidateTarget, input))
           }
           onDelete={candidateTarget === null ? null : () => noteState.deleteCandidate(candidateTarget.id)}
           error={noteState.error}

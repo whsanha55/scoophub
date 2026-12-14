@@ -63,8 +63,7 @@ export function CandidateDialog({
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // 이미 저장된 주거 평점은 비울 수 없다(서버가 PATCH 의 null 을 변경 없음으로 받는다).
-    const problem = validateCandidateForm(form, { homeScoreSaved: candidate !== null && candidate.home_score !== null });
+    const problem = validateCandidateForm(form);
     if (problem !== null) {
       setFormError(problem);
       return;

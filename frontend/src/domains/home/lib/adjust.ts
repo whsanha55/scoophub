@@ -8,7 +8,6 @@ export const WEIGHT_MIN = 0;
 export const WEIGHT_MAX = 1;
 export const WEIGHT_STEP = 0.1;
 export const CONVERSION_RATE_MAX = 30;
-export const CONVERSION_RATE_STEP = 0.1;
 
 export interface AdjustmentValues {
   weightTime: number;
@@ -37,13 +36,14 @@ export function adjustmentFromNote(note: NoteCriteria): AdjustmentValues {
 }
 
 // 저장 요청 본문. 바뀐 값만 담고 전환율은 settings.conversion_rate 로 보낸다(다른 설정은 건드리지 않는다).
-// null 은 보내지 않는다 — 서버가 null 을 "변경 없음"으로 받아서, 저장된 예산은 비울 수 없다(화면도 막는다).
+// 비운 예산은 null 을 보내 저장된 값을 지운다 — 서버는 없는 키는 두고 null 은 지운다.
+// 처음부터 없던 예산을 비워 둔 채로 있으면 값이 같아서 보내지 않는다.
 export function notePatchFrom(current: AdjustmentValues, saved: AdjustmentValues): NotePatchInput {
   const patch: NotePatchInput = {};
   if (current.weightTime !== saved.weightTime) patch.weight_time = current.weightTime;
   if (current.weightCost !== saved.weightCost) patch.weight_cost = current.weightCost;
   if (current.weightHome !== saved.weightHome) patch.weight_home = current.weightHome;
-  if (current.budgetMonthlyWan !== null && current.budgetMonthlyWan !== saved.budgetMonthlyWan) {
+  if (current.budgetMonthlyWan !== saved.budgetMonthlyWan) {
     patch.budget_monthly_wan = current.budgetMonthlyWan;
   }
   if (current.conversionRate !== saved.conversionRate) {
@@ -66,7 +66,8 @@ export interface NumberDraft {
 
 // 숫자 입력 칸에 보일 글자. 입력 중인 글자는 그 글자가 뜻하는 값이 그대로인 동안만 보인다(저장 중에 캐럿이 안 튄다).
 // 값이 달라지면 — 저장 응답으로 서버에 남은 다른 값이 돌아오면 — 글자를 내려놓고 그 값을 보여 준다.
-// invalid 는 아직 숫자가 아닌 글자("4.")나, 비우면 안 되는 칸(allowEmpty false — 저장된 예산)을 비운 글자다.
+// invalid 는 아직 숫자가 아닌 글자("4.")나, 비우면 안 되는 칸(allowEmpty false — 전환율)을 비운 글자다.
+// 비울 수 있는 칸(예산 등)을 비우면 값 없음(null)으로 올라 저장된 값을 지운다.
 export function numberFieldText(
   draft: NumberDraft | null,
   value: number | null,

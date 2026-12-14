@@ -6,10 +6,12 @@ import "./helpers/alias-hooks.mjs";
 const {
   candidateFormFrom,
   candidateInputFrom,
+  candidatePatchFrom,
   emptyCandidateForm,
   emptyDestinationForm,
   destinationFormFrom,
   destinationInputFrom,
+  destinationPatchFrom,
   validateCandidateForm,
   validateDestinationForm,
 } = await import("../src/domains/home/lib/forms.ts");
@@ -85,32 +87,111 @@ test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우
   });
   assert.equal("parking_won" in transit, false);
   assert.equal(destinationInputFrom({ ...form, mode: "CAR" }).parking_won, 5000);
-  // 아직 값이 없는 선택 항목을 비우면 null(없음)이다 — 추가에서는 그대로, 변경에서는 서버가 "변경 없음"으로 받는다
+  // 비운 선택 항목은 null(없음)이다 — 추가에서는 기본값과 같고, 수정에서는 저장된 값을 지운다
   assert.equal(destinationInputFrom({ ...form, max_minutes: "" }).max_minutes, null);
+  assert.equal(destinationInputFrom({ ...form, mode: "CAR", parking_won: "" }).parking_won, null);
   // 도로명 주소가 없는 장소는 지번 주소를 쓴다
   const noRoad = { ...place, road_address_name: null };
   assert.equal(destinationInputFrom({ ...form, place: noRoad }).address, "경기 성남시 분당구 삼평동 690");
 });
 
-test("수정 검증: 이미 저장된 선택 값(최대 허용 시간·주차비·주거 평점)은 비울 수 없다 — 서버가 null 을 변경 없음으로 받는다", () => {
-  const form = { ...emptyDestinationForm(), name: "회사", place, max_minutes: "60" };
-  const saved = { maxMinutesSaved: true, parkingWonSaved: true };
-  assert.equal(validateDestinationForm(form, saved), null);
-  assert.match(validateDestinationForm({ ...form, max_minutes: "" }, saved), /최대 허용 시간/);
-  // 저장된 값이 없으면(추가할 때) 비워도 된다
-  assert.equal(validateDestinationForm({ ...form, max_minutes: "" }), null);
-  const car = { ...form, mode: "CAR", parking_won: "5000" };
-  assert.equal(validateDestinationForm(car, saved), null);
-  assert.match(validateDestinationForm({ ...car, parking_won: "" }, saved), /주차비/);
+test("선택 값(최대 허용 시간·주차비·주거 평점)은 비워도 된다 — 빈칸은 서버에 null 로 보내 지운다", () => {
+  const form = { ...emptyDestinationForm(), name: "회사", place, max_minutes: "" };
+  assert.equal(validateDestinationForm(form), null);
+  const car = { ...form, mode: "CAR", parking_won: "" };
+  assert.equal(validateDestinationForm(car), null);
   // 대중교통에는 주차비 칸이 없다
-  assert.equal(validateDestinationForm({ ...car, mode: "TRANSIT", parking_won: "" }, saved), null);
+  assert.equal(validateDestinationForm({ ...car, mode: "TRANSIT", parking_won: "" }), null);
 
   const candidate = {
     ...emptyCandidateForm(), kind: "APARTMENT", name: "판교 백현동 아파트", place, deposit_wan: "30000", rent_wan: "0", home_score: "",
   };
-  assert.match(validateCandidateForm(candidate, { homeScoreSaved: true }), /주거 평점/);
   assert.equal(validateCandidateForm(candidate), null);
-  assert.equal(validateCandidateForm({ ...candidate, home_score: "4.5" }, { homeScoreSaved: true }), null);
+  assert.equal(validateCandidateForm({ ...candidate, home_score: "4.5" }), null);
+});
+
+test("목적지 수정 요청: 저장된 값과 다른 키만 보내고, 비운 선택 값은 null 로 보내 지운다", () => {
+  const saved = {
+    id: 3,
+    note_id: 7,
+    name: "본사",
+    place_name: "강남역",
+    address: "서울특별시 강남구 역삼동 826",
+    lat: 37.0,
+    lng: 127.0,
+    visits_per_week: 1,
+    arrive_time: "09:00",
+    max_minutes: 60,
+    mode: "CAR",
+    parking_won: 5000,
+    enabled: true,
+    sort_order: 0,
+  };
+  // 바뀐 것이 없으면 빈 본문이다
+  assert.deepEqual(destinationPatchFrom(saved, destinationInputFrom(destinationFormFrom(saved))), {});
+  // 이름·주 횟수를 바꾸고 최대 허용 시간·주차비를 비웠다 → 둘은 null(지우기)
+  const edited = {
+    ...destinationFormFrom(saved),
+    name: "본사(신사)",
+    visits_per_week: "2",
+    max_minutes: "",
+    parking_won: "",
+  };
+  assert.deepEqual(destinationPatchFrom(saved, destinationInputFrom(edited)), {
+    name: "본사(신사)",
+    visits_per_week: 2,
+    max_minutes: null,
+    parking_won: null,
+  });
+  // 대중교통으로 바꾸면 주차비 칸이 없어 주차비는 보내지 않는다(서버에 남는다)
+  assert.deepEqual(destinationPatchFrom(saved, destinationInputFrom({ ...edited, mode: "TRANSIT" })), {
+    name: "본사(신사)",
+    visits_per_week: 2,
+    max_minutes: null,
+    mode: "TRANSIT",
+  });
+  // 처음부터 없던 값을 비워 두면 값이 같아 보내지 않는다
+  const unset = { ...saved, max_minutes: null, parking_won: null };
+  assert.deepEqual(destinationPatchFrom(unset, destinationInputFrom(destinationFormFrom(unset))), {});
+  // 값을 넣는 방향도 보낸다
+  const filled = destinationInputFrom({ ...destinationFormFrom(unset), max_minutes: "45", parking_won: "3000" });
+  assert.deepEqual(destinationPatchFrom(unset, filled), { max_minutes: 45, parking_won: 3000 });
+});
+
+test("후보지 수정 요청: 비운 주거 평점은 null 로 보내 지우고, 메모는 건드리지 않는다", () => {
+  const saved = {
+    id: 9,
+    note_id: 7,
+    name: "용인 수지 다세대",
+    kind: "VILLA",
+    place_name: "수지구청",
+    address: "용인시 수지구 수지로 117",
+    lat: 37.3,
+    lng: 127.1,
+    deposit_wan: 20000,
+    rent_wan: 0,
+    fee_wan: 8,
+    home_score: 4.5,
+    memo: "남향",
+    sort_order: 0,
+  };
+  assert.deepEqual(candidatePatchFrom(saved, candidateInputFrom(candidateFormFrom(saved))), {});
+  const cleared = candidatePatchFrom(saved, candidateInputFrom({ ...candidateFormFrom(saved), home_score: "" }));
+  assert.deepEqual(cleared, { home_score: null });
+  assert.equal("memo" in cleared, false);
+  // 처음부터 없던 주거 평점을 비워 두면 보내지 않는다
+  const unset = { ...saved, home_score: null };
+  assert.deepEqual(candidatePatchFrom(unset, candidateInputFrom(candidateFormFrom(unset))), {});
+  assert.deepEqual(
+    candidatePatchFrom(unset, candidateInputFrom({ ...candidateFormFrom(unset), home_score: "4" })),
+    { home_score: 4 },
+  );
+  // 장소를 다시 고르면 그 장소의 이름·주소·좌표 중 바뀐 것만 보낸다(같은 경도는 보내지 않는다)
+  const moved = { ...place, place_name: "수지구청사", lat: 37.31 };
+  assert.deepEqual(
+    candidatePatchFrom(saved, candidateInputFrom({ ...candidateFormFrom(saved), place: moved })),
+    { place_name: "수지구청사", address: "경기 성남시 분당구 판교로 242", lat: 37.31 },
+  );
 });
 
 test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 저장된 이름·주소·좌표)", () => {

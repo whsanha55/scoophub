@@ -1,10 +1,12 @@
-// 목적지·후보지 입력 폼: 문자열 입력의 검증과 API 입력 변환. 화면 컴포넌트는 이 함수만 쓴다.
+// 목적지·후보지 입력 폼: 문자열 입력의 검증과 API 요청 본문 변환(추가·수정). 화면 컴포넌트는 이 함수만 쓴다.
 import type {
   Candidate,
   CandidateInput,
   CandidateKind,
+  CandidatePatch,
   Destination,
   DestinationInput,
+  DestinationPatch,
   Place,
   TravelMode,
 } from "../types";
@@ -90,23 +92,8 @@ export function destinationFormFrom(destination: Destination): DestinationForm {
   };
 }
 
-// 수정할 때 이미 저장된 선택 값. 서버가 PATCH 에서 null 을 "변경 없음"으로 받아 비울 수 없으니(백엔드 HomeNoteService),
-// 저장된 값은 비우지 못 하고 바꾸기만 한다. 추가할 때는 모두 비워도 된다.
-export interface DestinationFormRules {
-  maxMinutesSaved: boolean;
-  parkingWonSaved: boolean;
-}
-
-export interface CandidateFormRules {
-  homeScoreSaved: boolean;
-}
-
-// 추가할 때는 저장된 선택 값이 없다.
-const NO_SAVED: DestinationFormRules = { maxMinutesSaved: false, parkingWonSaved: false };
-const NO_SAVED_CANDIDATE: CandidateFormRules = { homeScoreSaved: false };
-
 // 첫 오류 메시지. 오류가 없으면 null.
-export function validateDestinationForm(form: DestinationForm, rules: DestinationFormRules = NO_SAVED): string | null {
+export function validateDestinationForm(form: DestinationForm): string | null {
   if (form.name.trim() === "") return "이름을 입력하세요";
   if (form.place === null) return "장소 검색에서 위치를 선택하세요";
   const visits = parseCount(form.visits_per_week, 1);
@@ -115,18 +102,14 @@ export function validateDestinationForm(form: DestinationForm, rules: Destinatio
   }
   // 시각 칸을 비우면 서버가 "도착 시각을 입력해주세요"로 거절한다 — 같은 자리에서 막는다.
   if (form.arrive_time.trim() === "") return "도착 시각을 입력하세요";
-  const maxMinutes = parseCount(form.max_minutes, 1);
-  if (maxMinutes === undefined) return "최대 허용 시간은 양의 정수(분)로 입력하거나 비워 두세요";
-  if (maxMinutes === null && rules.maxMinutesSaved) return "저장된 최대 허용 시간은 비울 수 없습니다 — 양의 정수(분)로 입력하세요";
-  if (form.mode === "CAR") {
-    const parking = parseCount(form.parking_won, 0);
-    if (parking === undefined) return "주차비는 0 이상의 정수(원)로 입력하거나 비워 두세요";
-    if (parking === null && rules.parkingWonSaved) return "저장된 주차비는 비울 수 없습니다 — 0 이상의 정수(원)로 입력하세요";
+  if (parseCount(form.max_minutes, 1) === undefined) return "최대 허용 시간은 양의 정수(분)로 입력하거나 비워 두세요";
+  if (form.mode === "CAR" && parseCount(form.parking_won, 0) === undefined) {
+    return "주차비는 0 이상의 정수(원)로 입력하거나 비워 두세요";
   }
   return null;
 }
 
-// 검증을 통과한 폼을 API 입력으로 바꾼다. 비운 최대 허용 시간은 null(없음)이고, 주차비는 자차 목적지일 때만 보낸다.
+// 검증을 통과한 폼을 API 입력으로 바꾼다. 비운 최대 허용 시간·주차비는 null(없음)이고, 주차비는 자차 목적지일 때만 보낸다.
 export function destinationInputFrom(form: DestinationForm): DestinationInput {
   const place = form.place;
   if (place === null) throw new Error("장소를 먼저 선택해야 합니다");
@@ -141,8 +124,31 @@ export function destinationInputFrom(form: DestinationForm): DestinationInput {
     arrive_time: form.arrive_time,
     max_minutes: form.max_minutes.trim() === "" ? null : Number(form.max_minutes),
     mode: form.mode,
-    ...(form.mode === "CAR" && form.parking_won.trim() !== "" ? { parking_won: Number(form.parking_won) } : {}),
+    ...(form.mode === "CAR" ? { parking_won: form.parking_won.trim() === "" ? null : Number(form.parking_won) } : {}),
   };
+}
+
+// input 의 키 중 값이 정해져 있고 저장된 값과 다른 것만 patch 에 넣는다.
+function putIfChanged<T>(patch: Partial<T>, saved: T, input: Partial<T>, key: keyof T): void {
+  const value = input[key];
+  if (value !== undefined && value !== saved[key]) patch[key] = value;
+}
+
+// 수정 요청 본문. 저장된 값과 다른 키만 보낸다 — 서버는 없는 키는 두고 null 은 값을 지운다. 그래서 비운 선택 값
+// (최대 허용 시간·주차비)은 null 로 가서 지워지고, 처음부터 없던 값을 비워 둔 채로 보내면(값이 같다) 보내지 않는다.
+export function destinationPatchFrom(saved: Destination, input: DestinationInput): DestinationPatch {
+  const patch: DestinationPatch = {};
+  putIfChanged(patch, saved, input, "name");
+  putIfChanged(patch, saved, input, "place_name");
+  putIfChanged(patch, saved, input, "address");
+  putIfChanged(patch, saved, input, "lat");
+  putIfChanged(patch, saved, input, "lng");
+  putIfChanged(patch, saved, input, "visits_per_week");
+  putIfChanged(patch, saved, input, "arrive_time");
+  putIfChanged(patch, saved, input, "max_minutes");
+  putIfChanged(patch, saved, input, "mode");
+  putIfChanged(patch, saved, input, "parking_won");
+  return patch;
 }
 
 export function emptyCandidateForm(): CandidateForm {
@@ -185,7 +191,7 @@ const WAN_FIELDS: { key: "deposit_wan" | "rent_wan" | "fee_wan"; subject: string
 ];
 
 // 첫 오류 메시지. 오류가 없으면 null.
-export function validateCandidateForm(form: CandidateForm, rules: CandidateFormRules = NO_SAVED_CANDIDATE): string | null {
+export function validateCandidateForm(form: CandidateForm): string | null {
   if (form.name.trim() === "") return "이름을 입력하세요";
   if (form.place === null) return "장소 검색에서 위치를 선택하세요";
   for (const field of WAN_FIELDS) {
@@ -195,7 +201,7 @@ export function validateCandidateForm(form: CandidateForm, rules: CandidateFormR
     }
   }
   const score = form.home_score.trim();
-  if (score === "") return rules.homeScoreSaved ? "저장된 주거 평점은 비울 수 없습니다 — 0~5 사이의 숫자로 입력하세요" : null;
+  if (score === "") return null;
   if (!/^\d+(\.\d+)?$/.test(score) || Number(score) > HOME_SCORE_MAX) {
     return `주거 평점은 0~${HOME_SCORE_MAX} 사이의 숫자로 입력하거나 비워 두세요`;
   }
@@ -219,4 +225,21 @@ export function candidateInputFrom(form: CandidateForm): CandidateInput {
     fee_wan: form.fee_wan.trim() === "" ? 0 : Number(form.fee_wan),
     home_score: form.home_score.trim() === "" ? null : Number(form.home_score),
   };
+}
+
+// 수정 요청 본문. 저장된 값과 다른 키만 보내고 비운 주거 평점은 null 로 보내 지운다(destinationPatchFrom 참조).
+// 메모 키는 아예 없어서 서버의 메모를 건드리지 않는다.
+export function candidatePatchFrom(saved: Candidate, input: CandidateInput): CandidatePatch {
+  const patch: CandidatePatch = {};
+  putIfChanged(patch, saved, input, "kind");
+  putIfChanged(patch, saved, input, "name");
+  putIfChanged(patch, saved, input, "place_name");
+  putIfChanged(patch, saved, input, "address");
+  putIfChanged(patch, saved, input, "lat");
+  putIfChanged(patch, saved, input, "lng");
+  putIfChanged(patch, saved, input, "deposit_wan");
+  putIfChanged(patch, saved, input, "rent_wan");
+  putIfChanged(patch, saved, input, "fee_wan");
+  putIfChanged(patch, saved, input, "home_score");
+  return patch;
 }

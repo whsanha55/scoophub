@@ -21,19 +21,19 @@ export interface Place {
   lat: number;
 }
 
-// 노트 설정의 유효값. 서버가 저장되지 않은 키는 기본값으로 채워 준다.
+// 노트 설정의 유효값. 저장하지 않은 키는 서버가 기본값으로 채워 주거나 null 로 비워 둔다 — 화면은 null 을 기본값으로 읽는다.
 export interface NoteSettings {
-  fuel_efficiency: number;
-  fuel_price: number;
+  fuel_efficiency: number | null;
+  fuel_price: number | null;
   // 전월세 전환율(연 %)
-  conversion_rate: number;
+  conversion_rate: number | null;
 }
 
-// PATCH /notes/{id} 의 settings — 보낸 키만 바꾼다.
+// PATCH /notes/{id} 의 settings — 보낸 키만 바꾼다. 키를 null 로 보내면 그 키를 기본값으로 되돌린다.
 export interface NoteSettingsPatch {
-  fuel_efficiency?: number;
-  fuel_price?: number;
-  conversion_rate?: number;
+  fuel_efficiency?: number | null;
+  fuel_price?: number | null;
+  conversion_rate?: number | null;
 }
 
 // 노트의 기준값. GET /notes 의 한 줄이자 PATCH /notes/{id} 의 응답이다.
@@ -75,14 +75,15 @@ export interface NoteCreateInput {
   settings?: NoteSettingsPatch;
 }
 
-// 바꾸려는 키만 보낸다. 백엔드는 null 을 "변경 없음"으로 받아서(HomeNoteService.patch) 값 지우기는 안 된다 —
-// 저장된 예산은 화면에서 비울 수 없게 했다. settings 는 보낸 키만 바뀐다.
+// 바꾸려는 키만 보낸다. 키가 있고 값이 null 이면 저장된 값을 지운다(없는 키는 그대로 둔다).
+// settings 는 보낸 키만 바뀌고, null 을 보내면 그 키가 기본값으로 돌아간다.
 export interface NotePatchInput {
   title?: string;
   weight_time?: number;
   weight_cost?: number;
   weight_home?: number;
-  budget_monthly_wan?: number;
+  // null 이면 예산 없음
+  budget_monthly_wan?: number | null;
   settings?: NoteSettingsPatch;
 }
 
@@ -107,8 +108,8 @@ export interface Destination {
 }
 
 // POST 는 name·lat·lng·arrive_time 가 필요하고 나머지는 생략하면 기본값이다.
-// max_minutes·parking_won 의 null 은 "없음"이다 — 다만 PATCH 에서는 백엔드가 null 을 "변경 없음"으로 받아
-// (HomeNoteService) 빈칸으로 값을 지우지 못한다. 화면은 지울 때 null 을 보내고, 서버가 지우지 않으면 응답 값이 그대로 남는다.
+// max_minutes·parking_won 의 null 은 "없음"이다 — POST 에서는 기본값과 같고, PATCH 에서는 키가 있으면 저장된 값을 지운다
+// (키가 없으면 그대로 둔다). 화면의 수정 요청은 비운 선택 값을 null 로 보내 지운다(lib/forms destinationPatchFrom).
 export interface DestinationInput {
   name: string;
   place_name?: string;
@@ -144,8 +145,8 @@ export interface Candidate {
 }
 
 // POST 는 name·kind·lat·lng·deposit_wan·rent_wan 이 필요하고 나머지는 생략하면 기본값이다.
-// home_score 의 null 은 "없음"(주거 항목을 빼고 가중치를 재정규화)이지만, PATCH 에서는 백엔드가 null 을
-// "변경 없음"으로 받아 입력해 둔 주거 평점을 빼지는 못한다.
+// home_score 의 null 은 "없음"(주거 항목을 빼고 가중치를 재정규화)이다 — PATCH 에서 키가 있으면 저장된 주거 점수를 지우고,
+// 키가 없으면 그대로 둔다(화면의 수정 요청은 비운 주거 평점을 null 로 보낸다, lib/forms candidatePatchFrom).
 export interface CandidateInput {
   kind: CandidateKind;
   name: string;

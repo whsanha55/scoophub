@@ -33,16 +33,20 @@ test("노트 값에서 조정 값을 만든다. 전환율이 비어 있으면 �
   assert.deepEqual(adjustmentFromNote(unset), { ...values, budgetMonthlyWan: null });
 });
 
-test("저장 요청은 바뀐 값만 담고, 전환율은 settings.conversion_rate 로 보낸다. null 은 보내지 않는다(서버가 변경 없음으로 받는다)", () => {
+test("저장 요청은 바뀐 값만 담고, 전환율은 settings.conversion_rate 로 보낸다. 비운 예산은 null 을 보내 지운다", () => {
   const saved = adjustmentFromNote(note());
   assert.deepEqual(notePatchFrom(saved, saved), {});
   const changed = { ...saved, weightTime: 0.6, budgetMonthlyWan: null, conversionRate: 3.5 };
-  const { budget_monthly_wan, ...patch } = notePatchFrom(changed, saved);
-  assert.equal(budget_monthly_wan, undefined);
-  assert.deepEqual(patch, { weight_time: 0.6, settings: { conversion_rate: 3.5 } });
+  assert.deepEqual(notePatchFrom(changed, saved), {
+    weight_time: 0.6,
+    budget_monthly_wan: null,
+    settings: { conversion_rate: 3.5 },
+  });
   // 예산이 아직 없을 때 값을 넣으면 보낸다
   const noBudget = { ...saved, budgetMonthlyWan: null };
   assert.deepEqual(notePatchFrom({ ...noBudget, budgetMonthlyWan: 120 }, noBudget), { budget_monthly_wan: 120 });
+  // 처음부터 없던 예산을 비워 두면 값이 같아 보내지 않는다
+  assert.deepEqual(notePatchFrom(noBudget, noBudget), {});
 });
 
 test("기준 검증: 가중치의 합이 0이면 서버가 거절하므로 저장하기 전에 막는다", () => {
@@ -88,7 +92,7 @@ test("점수 입력: 노트의 목적지·후보지와 구간 통계, 조정 값
 });
 
 // 숫자 입력 칸에 보일 글자. 입력 중인 글자는 그 글자가 뜻하는 값이 그대로인 동안만 보인다.
-// 저장 응답으로 값이 달라지면(서버가 null 을 "변경 없음"으로 받아 예산이 그대로 남으면) 글자를 내려놓고 저장된 값을 보여 준다.
+// 저장 응답으로 값이 달라지면(서버가 다른 값을 돌려주면) 글자를 내려놓고 저장된 값을 보여 준다.
 test("입력 중인 글자는 값이 그대로인 동안만 보이고, 값이 달라지면 저장된 값을 보여 준다", () => {
   assert.deepEqual(numberFieldText(null, 150, parseBudgetWan), { text: "150", invalid: false });
   assert.deepEqual(numberFieldText(null, null, parseBudgetWan), { text: "", invalid: false });
@@ -96,11 +100,13 @@ test("입력 중인 글자는 값이 그대로인 동안만 보이고, 값이 �
   assert.deepEqual(numberFieldText({ text: "12", value: 12 }, 12, parseBudgetWan), { text: "12", invalid: false });
   // 아직 숫자가 아닌 글자("4.")는 값이 안 바뀐 동안 그대로 둔다
   assert.deepEqual(numberFieldText({ text: "4.", value: 4.5 }, 4.5, parseConversionRate), { text: "4.", invalid: true });
-  // 예산을 지웠는데 서버가 저장하지 않아 150 이 돌아오면 150 을 보여 준다
+  // 저장 응답이 다른 값이면(서버가 거절한 값 등) 그 값을 보여 준다
   assert.deepEqual(numberFieldText({ text: "", value: null }, 150, parseBudgetWan), { text: "150", invalid: false });
   // 글자가 숫자가 아닌데 밑의 값이 바뀌었으면 글자를 내려놓는다
   assert.deepEqual(numberFieldText({ text: "4.", value: 4.5 }, 5, parseConversionRate), { text: "5", invalid: false });
-  // 비울 수 없는 칸(저장된 예산)을 비우면 글자를 그대로 보이고 무효로 표시한다. 값은 바뀌지 않았다
-  assert.deepEqual(numberFieldText({ text: "", value: 150 }, 150, parseBudgetWan, false), { text: "", invalid: true });
-  assert.deepEqual(numberFieldText({ text: "12", value: 12 }, 12, parseBudgetWan, false), { text: "12", invalid: false });
+  // 비우면 안 되는 칸(전환율)을 비우면 글자를 그대로 보이고 무효로 표시한다. 값은 바뀌지 않았다
+  assert.deepEqual(numberFieldText({ text: "", value: 4.5 }, 4.5, parseConversionRate, false), { text: "", invalid: true });
+  assert.deepEqual(numberFieldText({ text: "4.5", value: 4.5 }, 4.5, parseConversionRate, false), { text: "4.5", invalid: false });
+  // 비울 수 있는 칸(예산)을 비우면 값 없음(null)으로 올린다
+  assert.deepEqual(numberFieldText({ text: "", value: null }, null, parseBudgetWan), { text: "", invalid: false });
 });
