@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/shared/hooks/use-auth";
 import { HomeCompare } from "@/domains/home/components/home-compare";
 
-export default function HomePage() {
+export default function WhereToLivePage() {
   const { user, loading: authLoading } = useAuth();
 
   if (authLoading) return <Skeleton className="h-40 rounded-xl" />;
