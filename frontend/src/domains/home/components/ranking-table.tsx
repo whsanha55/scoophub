@@ -193,13 +193,20 @@ function RankingRows({ score, destinations, selectedCandidateId, onSelect }: Ran
 
 interface RankingTableProps extends RankingViewProps {
   onAddCandidate: () => void;
+  // 응답 뒤에 서버가 다시 잰 구간 값을 아직 읽지 않았다(3초·10초 뒤 다시 읽는다)
+  refreshingStats: boolean;
 }
 
 // 순위표. 순위 보류 후보는 점수 없이 맨 아래에 둔다.
-export function RankingTable({ onAddCandidate, ...view }: RankingTableProps) {
+export function RankingTable({ onAddCandidate, refreshingStats, ...view }: RankingTableProps) {
   const empty = view.score.ranked.length === 0 && view.score.held.length === 0;
   return (
     <section aria-label="순위표" className="@container space-y-3">
+      {refreshingStats && (
+        <p role="status" className="text-xs text-muted-foreground">
+          측정 갱신 중… 잠시 뒤 순위표에 반영됩니다
+        </p>
+      )}
       {empty ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           후보지가 없습니다. 후보지를 추가하면 저장된 통상 시간으로 바로 순위가 나옵니다.

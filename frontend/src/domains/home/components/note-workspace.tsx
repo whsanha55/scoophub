@@ -103,6 +103,7 @@ export function NoteWorkspace({ noteId }: { noteId: number }) {
           selectedCandidateId={selected?.candidate.id ?? null}
           onSelect={setSelectedCandidateId}
           onAddCandidate={() => openCandidateDialog(null)}
+          refreshingStats={noteState.refreshingStats}
         />
       )}
 

@@ -7,3 +7,19 @@ export function affectsStats(patch: CandidatePatch | DestinationPatch): boolean 
   const keys = Object.keys(patch);
   return keys.length === 0 || keys.some((key) => key !== "memo");
 }
+
+// 수정 본문이 서버의 다시 측정을 부르는가. 서버는 목적지·후보지를 추가하거나 위치(좌표)가 바뀌거나 목적지의 이동 수단이
+// 바뀌면 응답 뒤에 비동기로 그 구간을 다시 잰다(대중교통 "지금 측정", 자차 예측 — 기획서 4.1·5.7절).
+// 수정 본문은 저장된 값과 다른 키만 담으므로(lib/forms) 해당 키가 있으면 바뀐 것이다. 추가는 본문이 아니라
+// 추가 요청 자체가 늘 다시 잰다.
+export function destinationPatchRemeasures(patch: DestinationPatch): boolean {
+  return patch.lat !== undefined || patch.lng !== undefined || patch.mode !== undefined;
+}
+
+export function candidatePatchRemeasures(patch: CandidatePatch): boolean {
+  return patch.lat !== undefined || patch.lng !== undefined;
+}
+
+// 다시 잰 결과를 읽는 시점(ms). 응답은 측정보다 먼저 오니 잠시 뒤 두 번 다시 읽는다 — 첫 시점의 읽기가 끝나기
+// 전까지 화면은 "측정 갱신 중"으로 알린다.
+export const STATS_REREAD_DELAYS_MS = [3000, 10000];
