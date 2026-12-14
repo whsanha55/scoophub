@@ -168,6 +168,11 @@ class HomeNoteService(
     private fun findLegStats(noteId: Long): List<HomeLegStatView> {
         val destinations = destinationRepository.findByNoteIdOrderById(noteId).filter { it.enabled }
         val modes = destinations.associate { requireNotNull(it.id) to it.mode }
+        // 자차 구간은 대중교통 통계가 비어 있고 최신 예측 하나만 보인다 — 노트의 예측을 한 번에 받아 구간으로 찾는다
+        val predictions = statQueryRepository.findLatestPredictions(noteId).associateBy {
+            it.candidateId to
+                it.destinationId
+        }
         return statQueryRepository.findTransitStats(noteId, HomeKst.today(clock)).map { row ->
             val mode = modes[row.destinationId] ?: MODE_TRANSIT
             HomeLegStatView(
@@ -175,9 +180,10 @@ class HomeNoteService(
                 destinationId = row.destinationId,
                 mode = mode,
                 transit = row,
-                // 자차 구간은 대중교통 통계가 비어 있고 최신 예측 하나만 보인다 (구간마다 한 번씩 본다)
-                prediction = if (mode == MODE_CAR) {
-                    statQueryRepository.findLatestPrediction(row.candidateId, row.destinationId)
+                prediction = if (mode ==
+                    MODE_CAR
+                ) {
+                    predictions[row.candidateId to row.destinationId]?.prediction
                 } else {
                     null
                 },

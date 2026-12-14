@@ -237,6 +237,61 @@ class HomeNoteServiceTest @Autowired constructor(
     }
 
     @Test
+    fun `노트 상세는 자차 구간마다 그 구간의 최신 예측을 보여준다`() {
+        // given — 자차 목적지 1개 · 후보지 2개. 구간마다 PRED 2개(옛·최근)
+        val noteId = createNote()
+        val destinationId = createDestination(noteId, destinationRequest().copy(mode = "CAR"))
+        val c1 = createCandidate(noteId, candidateRequest("A1"))
+        val c2 = createCandidate(noteId, candidateRequest("A2"))
+        val today = HomeTestFixtures.TODAY
+        val kst = HomeTestFixtures.KST
+        val older = today.minusDays(2).atTime(20, 0).atZone(kst).toInstant()
+        val newer = today.minusDays(1).atTime(20, 0).atZone(kst).toInstant()
+        fixtures.insertSample(
+            c1,
+            destinationId,
+            slot = "PRED",
+            date = today.minusDays(5),
+            minutes = 24,
+            mode = "CAR",
+            measuredAt = older,
+        )
+        fixtures.insertSample(
+            c1,
+            destinationId,
+            slot = "PRED",
+            date = today,
+            minutes = 25,
+            mode = "CAR",
+            measuredAt = newer,
+        )
+        fixtures.insertSample(
+            c2,
+            destinationId,
+            slot = "PRED",
+            date = today.minusDays(5),
+            minutes = 30,
+            mode = "CAR",
+            measuredAt = older,
+        )
+        fixtures.insertSample(
+            c2,
+            destinationId,
+            slot = "PRED",
+            date = today,
+            minutes = 31,
+            mode = "CAR",
+            measuredAt = newer,
+        )
+
+        // when
+        val stats = noteService.getDetail(noteId).stats
+
+        // then — 구간끼리 섞이지 않고 각각 가장 최근 값이다
+        assertThat(stats.map { it.candidateId to it.prediction?.minutes }).containsExactly(c1 to 25, c2 to 31)
+    }
+
+    @Test
     fun `노트 PATCH 는 보낸 필드만 바꾸고 보내지 않은 필드는 그대로 둔다`() {
         // given
         val noteId = requireNotNull(
