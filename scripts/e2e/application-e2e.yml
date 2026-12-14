@@ -50,3 +50,8 @@ scoophub:
     google-userinfo: ${E2E_STUB_URL:http://127.0.0.1:28089}/google/userinfo
     ppomppu-rss: ${E2E_STUB_URL:http://127.0.0.1:28089}/ppomppu/rss.php
     zod-deal: ${E2E_STUB_URL:http://127.0.0.1:28089}/zod/deal
+  kakao:
+    rest-api-key: e2e-kakao-key
+    dapi-url: ${E2E_STUB_URL:http://127.0.0.1:28089}/kakao
+    navi-url: ${E2E_STUB_URL:http://127.0.0.1:28089}/kakao-navi
+    timeout: 5s

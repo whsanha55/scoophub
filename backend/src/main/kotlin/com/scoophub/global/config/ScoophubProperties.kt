@@ -1,6 +1,7 @@
 package com.scoophub.global.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.time.Duration
 
 /** legacy `app/config.py` 대응. env 이름 매핑은 application.yml 의 `scoophub.*` 참고. */
 @ConfigurationProperties("scoophub")
@@ -14,6 +15,7 @@ data class ScoophubProperties(
     val endpoints: Endpoints = Endpoints(),
     val discord: Discord = Discord(),
     val notify: Notify = Notify(),
+    val kakao: Kakao = Kakao(),
 ) {
     /** 발신 토큰이 하나라도 설정된 채널이 있나 — 없으면 알림 파이프라인 전체를 건너뛴다 */
     fun hasNotifyChannel(): Boolean = telegram.botToken.isNotEmpty() || discord.botToken.isNotEmpty()
@@ -71,5 +73,16 @@ data class ScoophubProperties(
     /** 라우트 공통 설정 — 지금은 자동 라우트 생성(provisioner)이 쓰는 기본 채널만 있다 */
     data class Notify(
         val defaultChannel: String = "discord",
+    )
+
+    /** 카카오 API — 사는곳 비교가 쓰는 장소·주소 검색, 대중교통 경로, 카카오내비 예상 운행. 키는 세 API 가 같다 */
+    data class Kakao(
+        val restApiKey: String = "",
+        /** 카카오 로컬(장소·주소 검색)과 대중교통 경로 API 호스트 */
+        val dapiUrl: String = "https://dapi.kakao.com",
+        /** 카카오내비 미래 운행 예측 API 호스트 */
+        val naviUrl: String = "https://apis-navi.kakaomobility.com",
+        /** 요청 하나당 연결·읽기 timeout. 다리(leg) 하나를 5초 안에 끝내야 한다 */
+        val timeout: Duration = Duration.ofSeconds(5),
     )
 }
