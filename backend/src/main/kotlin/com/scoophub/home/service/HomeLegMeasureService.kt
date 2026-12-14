@@ -340,8 +340,8 @@ class HomeLegMeasureService(
 
     // ── 공통 ──────────────────────────────────────────────────────────────
 
-    /** 외부 호출 전에 오늘(KST)의 호출 수를 1 올린다 — 상한을 넘겼으면 false */
-    private fun reserve(kind: String): Boolean = usageCommandRepository.reserve(today(), kind) <= DAILY_CALL_CAP
+    /** 외부 호출 전에 오늘(KST)의 호출 수를 예약(1 올린다)한다 — 이미 [DAILY_CALL_CAP] 에 닿았으면 false, 그때는 세지 않는다 */
+    private fun reserve(kind: String): Boolean = usageCommandRepository.reserve(today(), kind, DAILY_CALL_CAP) != null
 
     private fun today(): LocalDate = HomeKst.today(clock)
 

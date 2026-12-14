@@ -553,20 +553,41 @@ class HomeLegMeasureServiceTest @Autowired constructor(
 
     @Test
     fun `상한 예약은 동시에 불러도 정확히 한 번씩만 오른다`() {
-        // given — 8 스레드가 각 50번 예약한다
+        // given — 8 스레드가 각 50번, 모두 상한(400) 안에서 예약한다
         val executor = Executors.newFixedThreadPool(8)
 
         // when
         val counts = executor.invokeAll(
-            List(8) { Callable { List(50) { usageRepository.reserve(today, MODE_TRANSIT) } } },
+            List(8) {
+                Callable {
+                    List(50) { usageRepository.reserve(today, MODE_TRANSIT, HomeLegMeasureService.DAILY_CALL_CAP) }
+                }
+            },
         ).flatMap { it.get() }
 
-        // then — 돌아온 번호는 1..400 이 하나씩 있고 최종 값은 400 이다
-        assertThat(counts.distinct()).hasSize(400)
-        assertThat(counts.min()).isEqualTo(1)
-        assertThat(counts.max()).isEqualTo(400)
+        // then — 거절은 없고(400 건 안) 돌아온 번호는 1..400 이 하나씩 있다
+        assertThat(counts).doesNotContainNull()
+        val numbers = counts.filterNotNull()
+        assertThat(numbers.distinct()).hasSize(400)
+        assertThat(numbers.min()).isEqualTo(1)
+        assertThat(numbers.max()).isEqualTo(400)
         assertThat(usageCount(MODE_TRANSIT)).isEqualTo(400)
         executor.shutdown()
+    }
+
+    @Test
+    fun `상한에 닿은 뒤의 예약은 번호를 돌려주지 않고 call_count 도 더 오르지 않는다`() {
+        // given — 399건을 이미 썼다
+        setUsageCount(MODE_TRANSIT, 399)
+
+        // when — 400번째는 허용되고(400), 그다음은 거절된다(null)
+        val allowed = usageRepository.reserve(today, MODE_TRANSIT, HomeLegMeasureService.DAILY_CALL_CAP)
+        val refused = List(5) { usageRepository.reserve(today, MODE_TRANSIT, HomeLegMeasureService.DAILY_CALL_CAP) }
+
+        // then — 거절된 호출은 세지 않는다
+        assertThat(allowed).isEqualTo(400)
+        assertThat(refused).containsOnlyNulls()
+        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(400)
     }
 
     // ── 자차 예측 ─────────────────────────────────────────────────────────
