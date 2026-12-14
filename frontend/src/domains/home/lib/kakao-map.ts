@@ -97,6 +97,20 @@ export function placeFromCoord2Address(
 
 // ---- 지도 화면·마커 ----
 
+// 마커나 핀을 누르면 지도의 click 도 함께 불릴 수 있다(SDK 가 마커 클릭일 때 지도 클릭을 막는다고 하지만 전파 순서가
+// 확실치 않다). 누른 직후 이 시간 동안 온 지도 클릭은 마커를 누른 것으로 보고 받지 않는다 — 받으면 핀이 마커에서
+// 조금 어긋난 자리(마우스가 있던 곳)로 옮겨진다.
+export const MARKER_CLICK_GUARD_MS = 400;
+
+// 마커·핀을 누른 지금(nowMs)부터 지도 클릭을 무시할 때까지의 시각.
+export function mapClickGuardUntil(nowMs: number): number {
+  return nowMs + MARKER_CLICK_GUARD_MS;
+}
+
+export function shouldIgnoreMapClick(nowMs: number, ignoreUntilMs: number): boolean {
+  return nowMs < ignoreUntilMs;
+}
+
 // 지도 줌: 6 은 서울 한눈에(약 20km 폭), 3 은 핀을 미세 조정할 수 있는 건물 단계(약 10m/px)다.
 export const DEFAULT_MAP_LEVEL = 6;
 export const PICK_MAP_LEVEL = 3;

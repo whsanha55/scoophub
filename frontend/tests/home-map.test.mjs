@@ -7,14 +7,17 @@ import "./helpers/alias-hooks.mjs";
 
 const {
   MAP_PICK_NO_ADDRESS,
+  MARKER_CLICK_GUARD_MS,
   distanceMeters,
   initialMapView,
   isInKorea,
   kakaoSdkReducer,
   kakaoSdkUrlFor,
+  mapClickGuardUntil,
   mapPlaceWithoutAddress,
   markerPositionsFor,
   placeFromCoord2Address,
+  shouldIgnoreMapClick,
 } = await import("../src/domains/home/lib/kakao-map.ts");
 const { destinationInputFrom, emptyDestinationForm } = await import("../src/domains/home/lib/forms.ts");
 
@@ -219,6 +222,19 @@ test("지도 처음 화면: 고른 위치가 있으면 그곳(핀 조정용 줌)
   assert.deepEqual(initialMapView(null, places), { lat: 37.3948, lng: 127.1116, level: 6 });
   // 검색 결과도 없으면 서울 시내(시청 부근)를 기본 줌으로
   assert.deepEqual(initialMapView(null, []), { lat: 37.5665, lng: 126.978, level: 6 });
+});
+
+test("마커·핀을 누른 직후 400ms 동안은 지도 클릭을 무시한다 — 마커 클릭이 지도 클릭까지 부르는 것을 막는다", () => {
+  assert.equal(MARKER_CLICK_GUARD_MS, 400);
+  const until = mapClickGuardUntil(1_000);
+  assert.equal(until, 1_400);
+  // 누른 직후와 399ms 뒤는 무시하고, 400ms 가 되면 다시 받는다
+  assert.equal(shouldIgnoreMapClick(1_000, until), true);
+  assert.equal(shouldIgnoreMapClick(1_399, until), true);
+  assert.equal(shouldIgnoreMapClick(1_400, until), false);
+  assert.equal(shouldIgnoreMapClick(5_000, until), false);
+  // 한 번도 누르지 않았다(처음 값 0) — 처음 지도 클릭은 받는다
+  assert.equal(shouldIgnoreMapClick(0, 0), false);
 });
 
 const loading = (url) => ({ url, status: "loading" });

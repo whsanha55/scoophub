@@ -9,9 +9,11 @@ import {
   initialMapView,
   isInKorea,
   kakaoSdkReducer,
+  mapClickGuardUntil,
   mapPlaceWithoutAddress,
   markerPositionsFor,
   placeFromCoord2Address,
+  shouldIgnoreMapClick,
 } from "../lib/kakao-map";
 import type { KakaoSdkState, PlaceSource } from "../lib/kakao-map";
 import { RequestSequence } from "../lib/request-sequence";
@@ -64,6 +66,8 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const markersRef = useRef<{ marker: KakaoMarker; onClick: KakaoListener }[]>([]);
   // 검색으로 마지막으로 고른 장소. 핀이 그 30m 안에 있으면 그 장소 이름을 그대로 쓴다(lib/kakao-map).
   const pickedRef = useRef<Place | null>(null);
+  // 마커·핀을 누른 뒤 이 시각까지는 지도 클릭을 받지 않는다(lib/kakao-map shouldIgnoreMapClick).
+  const ignoreMapClickUntilRef = useRef(0);
   // 리스너와 effect 는 만들어질 때의 값을 감싸는데 부모는 매번 새 함수를 준다 — 최신 값은 ref 로 읽는다.
   const latest = useRef({ selected, places, onSelect });
   useEffect(() => {
@@ -104,14 +108,20 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     };
   }, [sdkUrl]);
 
-  // SDK 가 준비되면 지도·핀을 만들고 지도 클릭·핀 드래그 리스너를 건다. 검색 결과 마커와 고른 위치는 아래 effect 가 맞춘다.
+  // SDK 가 준비되면 지도·핀을 만들고 지도 클릭·핀 클릭·핀 드래그 리스너를 건다. 검색 결과 마커와 고른 위치는 아래
+  // effect 가 맞춘다.
   useEffect(() => {
     const container = containerRef.current;
     if (sdk.status !== "ready" || container === null) return;
     const maps = sdk.maps;
     const view = initialMapView(latest.current.selected, latest.current.places);
     const map = new maps.Map(container, { center: new maps.LatLng(view.lat, view.lng), level: view.level });
-    const pin = new maps.Marker({ position: new maps.LatLng(view.lat, view.lng), draggable: true, zIndex: PIN_Z_INDEX });
+    const pin = new maps.Marker({
+      position: new maps.LatLng(view.lat, view.lng),
+      draggable: true,
+      clickable: true,
+      zIndex: PIN_Z_INDEX,
+    });
     const geocoder = new maps.services.Geocoder();
     mapRef.current = map;
     pinRef.current = pin;
@@ -143,17 +153,27 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
       });
     };
     const onMapClick: KakaoListener = (event) => {
-      if (event !== undefined) pick(event.latLng.getLat(), event.latLng.getLng());
+      // 마커·핀을 누른 직후에 온 지도 클릭은 마커 클릭이 새어 온 것으로 보고 받지 않는다.
+      if (event === undefined || shouldIgnoreMapClick(Date.now(), ignoreMapClickUntilRef.current)) return;
+      pick(event.latLng.getLat(), event.latLng.getLng());
+    };
+    const onPinClick: KakaoListener = () => {
+      // 핀을 누르기만 한 것(드래그 없이)이다 — 핀은 옮기지 않고, 뒤따를 수 있는 지도 클릭만 막는다.
+      ignoreMapClickUntilRef.current = mapClickGuardUntil(Date.now());
     };
     const onPinDragEnd: KakaoListener = () => {
+      // 드래그를 끝낸 자리도 마커 위다 — 손을 뗀 자리의 지도 클릭이 핀을 조금 더 옮기지 않게 한다.
+      ignoreMapClickUntilRef.current = mapClickGuardUntil(Date.now());
       const position = pin.getPosition();
       pick(position.getLat(), position.getLng());
     };
     maps.event.addListener(map, "click", onMapClick);
+    maps.event.addListener(pin, "click", onPinClick);
     maps.event.addListener(pin, "dragend", onPinDragEnd);
 
     return () => {
       maps.event.removeListener(map, "click", onMapClick);
+      maps.event.removeListener(pin, "click", onPinClick);
       maps.event.removeListener(pin, "dragend", onPinDragEnd);
       // 검색 결과 마커(마커 effect 보다 먼저 지운다)와 핀을 지도에서 내리고 SDK 가 그린 노드를 치운다 — 개발 모드에서
       // effect 를 두 번 돌려도 같은 영역에 지도를 새로 만들 수 있게.
@@ -203,8 +223,10 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     const maps = sdk.maps;
     const positions = markerPositionsFor(places);
     markersRef.current = positions.map(({ place, lat, lng }) => {
-      const marker = new maps.Marker({ map, position: new maps.LatLng(lat, lng), draggable: false });
+      const marker = new maps.Marker({ map, position: new maps.LatLng(lat, lng), draggable: false, clickable: true });
       const onClick: KakaoListener = () => {
+        // 마커를 누른 것이다 — 뒤따를 수 있는 지도 클릭은 받지 않는다.
+        ignoreMapClickUntilRef.current = mapClickGuardUntil(Date.now());
         select(place, "search");
       };
       maps.event.addListener(marker, "click", onClick);
