@@ -11,7 +11,7 @@ import {
 } from "../lib/format";
 import type { ScoredLeg } from "../lib/score";
 import { LegCell } from "./leg-cell";
-import { FOCUS_CLASS, SELECTED_CLASS, hasTempLeg, isSelected } from "./ranking-shared";
+import { FOCUS_CLASS, SELECTED_CLASS, hasMeasuringLeg, isSelected } from "./ranking-shared";
 import type { RankingViewProps } from "./ranking-shared";
 
 const CARD_CLASS =
@@ -55,10 +55,10 @@ export function RankingCards({ score, selectedCandidateId, onSelect }: RankingVi
                   {formatScore(candidate.overall)}
                 </span>
               </span>
-              {(candidate.tieWithPrev || hasTempLeg(legs)) && (
+              {(candidate.tieWithPrev || hasMeasuringLeg(legs)) && (
                 <span className="mt-1 flex flex-wrap gap-1">
                   {candidate.tieWithPrev && <Badge variant="outline">동률</Badge>}
-                  {hasTempLeg(legs) && (
+                  {hasMeasuringLeg(legs) && (
                     <Badge variant="outline" className="border-dashed text-muted-foreground">
                       측정 중
                     </Badge>

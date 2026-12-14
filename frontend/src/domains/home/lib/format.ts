@@ -81,10 +81,20 @@ export function formatKilometers(distanceM: number): string {
   return `${Number.isInteger(km) ? km : km.toFixed(1)}km`;
 }
 
-// 측정 신뢰도 안내. 서버가 신뢰도를 비워 두면 표본 수로 정한다(10개 이상·4개 이상·그 미만).
+// 구간의 유효 신뢰도. 서버가 신뢰도를 비워 두면 표본 수로 정한다(10개 이상·4개 이상·그 미만).
+function effectiveConfidence(confidence: Confidence | null, sampleCount: number): Confidence {
+  return confidence ?? (sampleCount >= 10 ? "STABLE" : sampleCount >= 4 ? "NORMAL" : "MEASURING");
+}
+
+// 측정 신뢰도 안내 "안정"·"보통"·"측정 중".
 export function confidenceLabel(confidence: Confidence | null, sampleCount: number): string {
-  const value = confidence ?? (sampleCount >= 10 ? "STABLE" : sampleCount >= 4 ? "NORMAL" : "MEASURING");
+  const value = effectiveConfidence(confidence, sampleCount);
   return CONFIDENCE_LABELS[value] ?? value;
+}
+
+// 아직 표본이 모자란 구간인가(신뢰도 "측정 중", n < 4).
+export function isMeasuring(confidence: Confidence | null, sampleCount: number): boolean {
+  return effectiveConfidence(confidence, sampleCount) === "MEASURING";
 }
 
 export function kindLabel(kind: CandidateKind): string {

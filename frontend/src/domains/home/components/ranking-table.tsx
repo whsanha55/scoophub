@@ -16,7 +16,7 @@ import type { ScoredCandidate, ScoredLeg } from "../lib/score";
 import type { Candidate, Destination } from "../types";
 import { LegCell } from "./leg-cell";
 import { RankingCards } from "./ranking-cards";
-import { FOCUS_CLASS, SELECTED_CLASS, hasTempLeg, isSelected } from "./ranking-shared";
+import { FOCUS_CLASS, SELECTED_CLASS, hasMeasuringLeg, isSelected } from "./ranking-shared";
 import type { RankingViewProps } from "./ranking-shared";
 
 const HEADERS = ["순위", "후보지", "평점", "월 총비용", "하루 왕복"];
@@ -73,7 +73,7 @@ function RankedRow({
       <div role="cell" className="flex flex-wrap items-center gap-1">
         <span className="text-sm font-semibold tabular-nums">{formatScore(candidate.overall)}</span>
         {candidate.tieWithPrev && <Badge variant="outline">동률</Badge>}
-        {hasTempLeg(candidate.legs) && (
+        {hasMeasuringLeg(candidate.legs) && (
           <Badge variant="outline" className="border-dashed text-muted-foreground">
             측정 중
           </Badge>
