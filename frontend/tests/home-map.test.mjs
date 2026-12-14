@@ -216,59 +216,34 @@ test("지도 처음 화면: 고른 위치가 있으면 그곳(핀 조정용 줌)
   assert.deepEqual(initialMapView(null, []), { lat: 37.5665, lng: 126.978, level: 6 });
 });
 
-const IDLE = { url: null, status: "idle" };
 const loading = (url) => ({ url, status: "loading" });
 const URL = "https://dapi.kakao.com/v2/maps/sdk.js?appkey=k";
 const MAPS = { Map: () => {} };
+const result = (url, status) => ({ type: "result", url, result: status });
 
-test("SDK 로딩 상태: 대기 → 불러오는 중 → 준비됨 | 실패 | 시간 초과", () => {
-  const start = kakaoSdkReducer(IDLE, { type: "start", url: URL });
-  assert.deepEqual(start, loading(URL));
-  assert.deepEqual(kakaoSdkReducer(start, { type: "result", url: URL, result: { status: "ready", maps: MAPS } }), {
+test("SDK 로딩 상태: 불러오는 중 → 준비됨 | 실패 | 시간 초과", () => {
+  const start = loading(URL);
+  assert.deepEqual(kakaoSdkReducer(start, result(URL, { status: "ready", maps: MAPS })), {
     url: URL,
     status: "ready",
     maps: MAPS,
   });
-  assert.deepEqual(kakaoSdkReducer(start, { type: "result", url: URL, result: { status: "failed" } }), {
-    url: URL,
-    status: "failed",
-  });
-  assert.deepEqual(kakaoSdkReducer(start, { type: "result", url: URL, result: { status: "timed out" } }), {
-    url: URL,
-    status: "timed out",
-  });
+  assert.deepEqual(kakaoSdkReducer(start, result(URL, { status: "failed" })), { url: URL, status: "failed" });
+  assert.deepEqual(kakaoSdkReducer(start, result(URL, { status: "timed out" })), { url: URL, status: "timed out" });
 });
 
-test("SDK 로딩 상태: 같은 주소의 결과를 이미 알면 다시 시작하지 않는다 — 다 열어도 스크립트를 다시 부르지 않는다", () => {
+test("SDK 로딩 상태: 먼저 온 결과가 남는다 — 준비됨·실패·시간 초과 뒤에 늦게 온 결과로 바뀌지 않는다", () => {
   const ready = { url: URL, status: "ready", maps: MAPS };
-  assert.equal(kakaoSdkReducer(ready, { type: "start", url: URL }), ready);
-  // 실패·시간 초과도 페이지에서 한 번이다(다시 열어서 재시도하지 않는다, 새로고침으로 다시 한다)
+  assert.equal(kakaoSdkReducer(ready, result(URL, { status: "failed" })), ready);
   const failed = { url: URL, status: "failed" };
-  assert.equal(kakaoSdkReducer(failed, { type: "start", url: URL }), failed);
-  // 불러오는 중에 또 시작해도 그대로다
-  assert.equal(kakaoSdkReducer(loading(URL), { type: "start", url: URL }).status, "loading");
+  assert.equal(kakaoSdkReducer(failed, result(URL, { status: "ready", maps: MAPS })), failed);
+  assert.equal(kakaoSdkReducer(failed, result(URL, { status: "timed out" })), failed);
 });
 
-test("SDK 로딩 상태: 먼저 온 결과가 남고 늦게 온 결과·다른 상태의 결과는 버린다", () => {
-  const failed = { url: URL, status: "failed" };
-  assert.equal(
-    kakaoSdkReducer(failed, { type: "result", url: URL, result: { status: "ready", maps: MAPS } }),
-    failed,
-  );
-  // 준비됨·실패 뒤에 다른 결과가 와도 바뀌지 않는다
-  const ready = { url: URL, status: "ready", maps: MAPS };
-  assert.equal(kakaoSdkReducer(ready, { type: "result", url: URL, result: { status: "failed" } }), ready);
-});
-
-test("SDK 로딩 상태: 주소가 바뀌면(다른 키·스텁) 옛 주소의 상태를 두고 새 주소로 다시 시작한다", () => {
+test("SDK 로딩 상태: 다른 주소의 결과가 오면 그 주소의 상태가 된다(키·스텁 주소가 실행 중에 바뀐 경우)", () => {
   const OTHER = "http://127.0.0.1:28089/kakao-map/v2/maps/sdk.js?appkey=k";
   const ready = { url: URL, status: "ready", maps: MAPS };
-  assert.deepEqual(kakaoSdkReducer(ready, { type: "start", url: OTHER }), loading(OTHER));
-  // 옛 주소로 끝난 뒤 새 주소의 결과가 오면 그것을 받는다
-  assert.deepEqual(kakaoSdkReducer(ready, { type: "result", url: OTHER, result: { status: "failed" } }), {
-    url: OTHER,
-    status: "failed",
-  });
-  // 같은 주소의 결과를 이미 알면 늦게 온 다른 결과로 바뀌지 않는다
-  assert.deepEqual(kakaoSdkReducer(ready, { type: "result", url: URL, result: { status: "timed out" } }), ready);
+  assert.deepEqual(kakaoSdkReducer(ready, result(OTHER, { status: "failed" })), { url: OTHER, status: "failed" });
+  // 다른 주소가 불러오는 중일 때 옛 주소의 결과가 와도 그 결과의 주소가 된다 — 화면은 지금 주소의 상태만 보인다
+  assert.deepEqual(kakaoSdkReducer(loading(OTHER), result(URL, { status: "timed out" })), { url: URL, status: "timed out" });
 });

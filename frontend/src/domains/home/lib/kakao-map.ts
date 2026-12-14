@@ -137,26 +137,18 @@ export function markerPositionsFor(places: Place[]): MarkerPosition[] {
 export type KakaoSdkResult = { status: "ready"; maps: KakaoMaps } | { status: "failed" } | { status: "timed out" };
 
 // 페이지에서 SDK 를 부르는 상태. url 은 함께 부른 SDK 주소다 — 키·스텁 주소가 바뀌면 그 주소의 상태로 다시 시작한다.
+// 처음 상태(대기·불러오는 중)는 use-place-map 의 initialSdkState 가 만들고, 리듀서는 그 뒤의 결과만 받는다.
 export type KakaoSdkState =
   | { url: null; status: "idle" }
   | { url: string; status: "loading" }
   | ({ url: string } & KakaoSdkResult);
 
-export const KAKAO_SDK_IDLE: KakaoSdkState = { url: null, status: "idle" };
+export type KakaoSdkEvent = { type: "result"; url: string; result: KakaoSdkResult };
 
-export type KakaoSdkEvent =
-  | { type: "start"; url: string }
-  | { type: "result"; url: string; result: KakaoSdkResult };
-
-// idle → loading → ready | failed | timed out. 끝난 상태는 같은 주소에 한 번뿐이다 — 대화창을 다시 열어도 스크립트를
-// 다시 부르지 않고(한 페이지에 스크립트 하나), 실패·시간 초과도 새로고침 전까지는 그대로다.
+// 불러오는 중 → 준비됨 | 실패 | 시간 초과. 끝난 상태는 같은 주소에 한 번뿐이다 — 대화창을 다시 열어도 스크립트를 다시
+// 부르지 않고(한 페이지에 스크립트 하나), 실패·시간 초과도 새로고침 전까지는 그대로다.
 export function kakaoSdkReducer(state: KakaoSdkState, event: KakaoSdkEvent): KakaoSdkState {
-  switch (event.type) {
-    case "start":
-      return state.url === event.url ? state : { url: event.url, status: "loading" };
-    case "result":
-      // 같은 주소의 결과를 이미 알고 있으면(늦게 온 중복) 그대로 둔다. 옛 주소의 결과가 늦게 와도 화면은 지금 주소의
-      // 상태만 보인다(use-place-map 이 상태의 주소가 지금 주소와 다르면 처음 상태로 계산한다).
-      return state.url === event.url && state.status !== "loading" ? state : { url: event.url, ...event.result };
-  }
+  // 같은 주소의 결과를 이미 알고 있으면(늦게 온 중복) 그대로 둔다. 다른 주소의 결과는 받는다 — 화면은 지금 주소의
+  // 상태만 보인다(use-place-map 이 상태의 주소가 지금 주소와 다르면 처음 상태로 계산한다).
+  return state.url === event.url && state.status !== "loading" ? state : { url: event.url, ...event.result };
 }
