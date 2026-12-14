@@ -139,6 +139,9 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     const geocoder = new maps.services.Geocoder();
     mapRef.current = map;
     pinRef.current = pin;
+    // 대화창이 벌어지는 애니메이션 동안은 영역 크기가 아직 확정되지 않는다 — 다음 프레임에 지도를 그 크기에 다시
+    // 맞춘다(다시 연 창의 지도가 한쪽으로 몰리거나 비지 않게).
+    const relayoutFrame = requestAnimationFrame(() => map.relayout());
     // 좌표→주소 시간 초과 타이머. 응답이 오면 지우고, 창이 닫히면 남은 것을 모두 지운다.
     const geocodeTimers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -210,6 +213,7 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     maps.event.addListener(pin, "dragend", onPinDragEnd);
 
     return () => {
+      cancelAnimationFrame(relayoutFrame);
       for (const timer of geocodeTimers) clearTimeout(timer);
       geocodeTimers.clear();
       maps.event.removeListener(map, "click", onMapClick);

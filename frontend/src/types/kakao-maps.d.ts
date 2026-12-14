@@ -17,6 +17,8 @@ export interface KakaoMap {
   panTo(latlng: KakaoLatLng): void;
   setLevel(level: number): void;
   getLevel(): number;
+  // 지도 영역 크기를 다시 맞춘다 — 영역이 애니메이션으로 크기를 정하는 동안 만들어졌을 때 부른다.
+  relayout(): void;
 }
 
 export interface KakaoMarker {
