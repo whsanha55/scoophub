@@ -133,7 +133,7 @@ export function SigmaSection({ sr }: { sr: SigmaReport }) {
 
         <p className="text-xs text-muted-foreground">
           변동성이 높았던 뒤에는 변동성이 꺼지며 밴드가 넓게 잡혀 이론값보다 덜 닿는다 — 그래서 변동성 구간 조건부가 걸어가며 점수를 얻는다. &apos;방향&apos;은 먼저 닿는 쪽 확률 차이가 5%p 이상일 때만
-          붙이며, 절반가량은 어느 밴드에도 닿지 않는다. 분석 전용.
+          붙이며, 절반가량은 어느 밴드에도 닿지 않는다. 발행 확률이 35% 이상인 날은 상단을 과소·하단을 과잉 발행하는 쏠림(2019~ 사후 통계: 상단 +3.8~+8.5%p · 하단 −5%p)이 있으니 &apos;더 위로 / 덜 아래로&apos; 읽는다. 분석 전용.
         </p>
       </CardContent>
     </Card>
