@@ -37,6 +37,8 @@ export interface DestinationForm {
   max_minutes: string;
   mode: TravelMode;
   parking_won: string;
+  // 측정·점수에 넣는지
+  enabled: boolean;
 }
 
 export interface CandidateForm {
@@ -67,6 +69,7 @@ export function emptyDestinationForm(): DestinationForm {
     max_minutes: "",
     mode: "TRANSIT",
     parking_won: "",
+    enabled: true,
   };
 }
 
@@ -89,6 +92,7 @@ export function destinationFormFrom(destination: Destination): DestinationForm {
     max_minutes: destination.max_minutes === null ? "" : String(destination.max_minutes),
     mode: destination.mode,
     parking_won: destination.parking_won === null ? "" : String(destination.parking_won),
+    enabled: destination.enabled,
   };
 }
 
@@ -110,6 +114,7 @@ export function validateDestinationForm(form: DestinationForm): string | null {
 }
 
 // 검증을 통과한 폼을 API 입력으로 바꾼다. 비운 최대 허용 시간·주차비는 null(없음)이고, 주차비는 자차 목적지일 때만 보낸다.
+// enabled 는 '측정·점수에 포함' 값이다.
 export function destinationInputFrom(form: DestinationForm): DestinationInput {
   const place = form.place;
   if (place === null) throw new Error("장소를 먼저 선택해야 합니다");
@@ -125,6 +130,7 @@ export function destinationInputFrom(form: DestinationForm): DestinationInput {
     max_minutes: form.max_minutes.trim() === "" ? null : Number(form.max_minutes),
     mode: form.mode,
     ...(form.mode === "CAR" ? { parking_won: form.parking_won.trim() === "" ? null : Number(form.parking_won) } : {}),
+    enabled: form.enabled,
   };
 }
 
@@ -148,6 +154,7 @@ export function destinationPatchFrom(saved: Destination, input: DestinationInput
   putIfChanged(patch, saved, input, "max_minutes");
   putIfChanged(patch, saved, input, "mode");
   putIfChanged(patch, saved, input, "parking_won");
+  putIfChanged(patch, saved, input, "enabled");
   return patch;
 }
 

@@ -27,13 +27,14 @@ const place = {
   lat: 37.4,
 };
 
-test("빈 목적지 폼의 기본값: 주 5회 · 08:30 도착 · 대중교통", () => {
+test("빈 목적지 폼의 기본값: 주 5회 · 08:30 도착 · 대중교통 · 측정·점수에 포함", () => {
   const form = emptyDestinationForm();
   assert.equal(form.visits_per_week, "5");
   assert.equal(form.arrive_time, "08:30");
   assert.equal(form.mode, "TRANSIT");
   assert.equal(form.max_minutes, "");
   assert.equal(form.parking_won, "");
+  assert.equal(form.enabled, true);
 });
 
 test("목적지 폼 검증: 이름·장소는 필수, 주 횟수는 1~7 정수, 최대 허용 시간은 비워도 된다", () => {
@@ -84,7 +85,10 @@ test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우
     arrive_time: "09:00",
     max_minutes: 60,
     mode: "TRANSIT",
+    enabled: true,
   });
+  // '측정·점수에 포함'을 끄면 enabled: false 로 보낸다
+  assert.equal(destinationInputFrom({ ...form, enabled: false }).enabled, false);
   assert.equal("parking_won" in transit, false);
   assert.equal(destinationInputFrom({ ...form, mode: "CAR" }).parking_won, 5000);
   // 비운 선택 항목은 null(없음)이다 — 추가에서는 기본값과 같고, 수정에서는 저장된 값을 지운다
@@ -156,6 +160,10 @@ test("목적지 수정 요청: 저장된 값과 다른 키만 보내고, 비운 
   // 값을 넣는 방향도 보낸다
   const filled = destinationInputFrom({ ...destinationFormFrom(unset), max_minutes: "45", parking_won: "3000" });
   assert.deepEqual(destinationPatchFrom(unset, filled), { max_minutes: 45, parking_won: 3000 });
+  // '측정·점수에 포함'을 끄면 enabled 만 보낸다
+  assert.deepEqual(destinationPatchFrom(saved, destinationInputFrom({ ...destinationFormFrom(saved), enabled: false })), {
+    enabled: false,
+  });
 });
 
 test("후보지 수정 요청: 비운 주거 평점은 null 로 보내 지우고, 메모는 건드리지 않는다", () => {
@@ -207,7 +215,7 @@ test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 �
     max_minutes: null,
     mode: "CAR",
     parking_won: 5000,
-    enabled: true,
+    enabled: false,
     sort_order: 0,
   };
   const form = destinationFormFrom(destination);
@@ -217,6 +225,7 @@ test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 �
   assert.equal(form.max_minutes, "");
   assert.equal(form.mode, "CAR");
   assert.equal(form.parking_won, "5000");
+  assert.equal(form.enabled, false);
   // 저장된 목적지에는 카테고리·전화번호가 없어서 비워 둔다
   assert.deepEqual(form.place, {
     place_name: "강남역",
@@ -228,7 +237,7 @@ test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 �
     lat: 37.0,
     lng: 127.0,
   });
-  // 다시 검색하지 않고 저장해도 주소·좌표가 그대로 남는다
+  // 다시 검색하지 않고 저장해도 주소·좌표가 그대로 남는다(포함 여부도 그대로)
   assert.deepEqual(destinationInputFrom(form), {
     name: "본사",
     place_name: "강남역",
@@ -240,6 +249,7 @@ test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 �
     max_minutes: null,
     mode: "CAR",
     parking_won: 5000,
+    enabled: false,
   });
 });
 

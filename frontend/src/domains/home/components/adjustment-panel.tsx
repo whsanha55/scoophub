@@ -5,12 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   CONVERSION_RATE_MAX,
+  DEFAULT_FUEL_EFFICIENCY,
+  DEFAULT_FUEL_PRICE,
   WEIGHT_MAX,
   WEIGHT_MIN,
   WEIGHT_STEP,
   numberFieldText,
   parseBudgetWan,
   parseConversionRate,
+  parseFuelEfficiency,
+  parseFuelPrice,
 } from "../lib/adjust";
 import type { AdjustmentValues, NumberDraft } from "../lib/adjust";
 import { budgetLabel } from "../lib/format";
@@ -127,7 +131,8 @@ function BudgetHint({ score }: { score: ScoreResult | null }) {
   );
 }
 
-// 평점 기준 조정: 가중치·예산·전환율. 바꾸면 바로 재점수되고 잠시 뒤 노트에 저장된다. 예산은 비우면 지워진다.
+// 평점 기준 조정: 가중치·예산·전환율과 자차 연비·유류비. 바꾸면 바로 재점수되고(연비·유류비는 서버가 쓴다) 잠시 뒤
+// 노트에 저장된다. 예산·연비·유류비는 비우면 지워진다.
 export function AdjustmentPanel({ values, score, saving, error, onChange }: AdjustmentPanelProps) {
   const headingId = useId();
   return (
@@ -179,6 +184,32 @@ export function AdjustmentPanel({ values, score, saving, error, onChange }: Adju
           }}
         />
       </div>
+      <div className="grid grid-cols-2 items-end gap-x-6 gap-y-3">
+        <NumberField
+          label="연비"
+          value={values.fuelEfficiency}
+          unit="km/L"
+          placeholder={String(DEFAULT_FUEL_EFFICIENCY)}
+          invalidMessage="연비는 0보다 큰 숫자(km/L)로 입력하거나 비워 두세요"
+          parse={parseFuelEfficiency}
+          allowEmpty
+          onChange={(fuelEfficiency) => onChange({ fuelEfficiency })}
+        />
+        <NumberField
+          label="유류비"
+          value={values.fuelPrice}
+          unit="원/L"
+          placeholder={String(DEFAULT_FUEL_PRICE)}
+          invalidMessage="유류비는 양의 정수(원/L)로 입력하거나 비워 두세요"
+          parse={parseFuelPrice}
+          allowEmpty
+          onChange={(fuelPrice) => onChange({ fuelPrice })}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        자차 구간 비용(유류비 + 통행료)에 쓰인다. 비워 두면 기본값(연비 {DEFAULT_FUEL_EFFICIENCY}km/L · 유류비{" "}
+        {DEFAULT_FUEL_PRICE.toLocaleString("ko-KR")}원/L)이다.
+      </p>
       <BudgetHint score={score} />
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">

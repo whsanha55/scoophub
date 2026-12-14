@@ -9,7 +9,8 @@ import type { NoteDetail, NoteSummary } from "../types";
 // 슬라이더를 놓은 뒤 이 시간이 지나면 저장한다(끌고 있는 동안 요청을 쌓지 않는다).
 const SAVE_DELAY_MS = 600;
 
-// 기준(평점 가중치·예산·전환율) 조정. 바꾸면 바로 로컬 점수에 반영하고, 잠시 뒤 노트에 저장한다.
+// 기준(평점 가중치·예산·전환율·연비·유류비) 조정. 바꾸면 바로 로컬 점수에 반영하고(연비·유류비는 점수에 쓰지 않는다),
+// 잠시 뒤 노트에 저장한다.
 // 입력 칸은 초안으로만 제어되고 서버 응답이 초안을 덮어쓰지 않아서 저장 중에도 포커스·캐럿이 유지된다.
 // 저장 응답에 서버가 실제로 저장한 값이 있어서, 서버가 다르게 저장한 값은 초안을 내려놓을 때 노트 값을 따른다.
 export function useHomeAdjust(note: NoteDetail | null, onSaved: (summary: NoteSummary) => void) {

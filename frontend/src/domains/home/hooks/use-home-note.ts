@@ -130,7 +130,7 @@ export function useHomeNote(noteId: number) {
     [mutate, noteId],
   );
 
-  // 기준(가중치·예산·전환율) 저장 응답. 그 사이에 바뀌었을 수 있는 목적지·후보지 목록은 덮어쓰지 않는다.
+  // 기준(가중치·예산·전환율·연비·유류비) 저장 응답. 그 사이에 바뀌었을 수 있는 목적지·후보지 목록은 덮어쓰지 않는다.
   // 서버가 실제로 저장한 값(예: null 로 보내 지운 예산)이 응답에 있다.
   const applySavedSettings = useCallback((summary: NoteSummary) => {
     setNote((prev) =>
