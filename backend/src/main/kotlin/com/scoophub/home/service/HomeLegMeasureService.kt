@@ -44,7 +44,8 @@ private val log = KotlinLogging.logger {}
  * 구간 측정 — 카카오를 부르고 home_leg_sample 을 쓰는 유일한 곳.
  *
  * - 대중교통: 출근 슬롯(잡) 또는 지금(NOW)에 한 번 불러 구간·슬롯·날짜마다 한 표본. 같은 날 다시 재면 덮어쓴다
- * - 자차: 오늘 이후 평일 [WEEKDAYS_TO_PREDICT]일마다 두 번(도착 60분 전 → 도착 − 첫 소요 시간) 불러 두 번째 값의 중앙값을 PRED 한 행으로
+ * - 자차: 내일부터 7일 안의 평일([MAX_PREDICT_DAYS_AHEAD], 공휴일 제외) 최대 [WEEKDAYS_TO_PREDICT]일마다 두 번
+ *   (도착 60분 전 → 도착 − 첫 소요 시간) 불러 두 번째 값의 중앙값을 PRED 한 행으로
  * - 노트 변경 뒤의 갱신([refreshLegsOfDestination]·[refreshLegsOfCandidate])은 영향 받는 구간만 수단에 맞게 잰다
  * - 외부 호출 전마다 [DAILY_CALL_CAP] 일일 상한을 home_api_usage 에 원자적으로 예약하고, 넘으면 부르지 않는다
  *
@@ -211,6 +212,18 @@ class HomeLegMeasureService(
      */
     private fun predictCar(leg: HomeLeg): HomeMeasureResult {
         val targets = nextWeekdays(today())
+        val candidateId = idOf(leg.candidate)
+        val destinationId = idOf(leg.destination)
+        if (targets.size < WEEKDAYS_TO_PREDICT) {
+            // 연휴·주말이 이어져 7일 안에 평일이 5일 미만이다 — 더 멀리는 카카오가 받지 않는다
+            log.warn {
+                "home car prediction has few weekdays. candidateId=$candidateId, destinationId=$destinationId, weekdays=${targets.size}"
+            }
+        }
+        if (targets.isEmpty()) {
+            return HomeMeasureResult.Failure(candidateId, destinationId, REASON_NO_WEEKDAY)
+        }
+
         val kept = mutableListOf<Pair<LocalDate, KakaoCarPrediction>>()
         var lastReason = REASON_CALL_FAILED
         for (target in targets) {
@@ -302,11 +315,7 @@ class HomeLegMeasureService(
         }
     }
 
-    private fun nextWeekdays(today: LocalDate): List<LocalDate> = generateSequence(today.plusDays(1)) { it.plusDays(1) }
-        .take(WEEKDAY_SCAN_DAYS)
-        .filterNot { it.dayOfWeek == DayOfWeek.SATURDAY || it.dayOfWeek == DayOfWeek.SUNDAY || holidays.isHoliday(it) }
-        .take(WEEKDAYS_TO_PREDICT)
-        .toList()
+    private fun nextWeekdays(today: LocalDate): List<LocalDate> = nextWeekdays(today, holidays::isHoliday)
 
     /** 중앙값 — 짝수 개수면 가운데 둘의 평균(소수 가능). 반올림은 [roundToInt] 에서 HALF_UP 으로 한다 */
     private fun median(values: List<Int>): BigDecimal {
@@ -361,22 +370,35 @@ class HomeLegMeasureService(
         /** 자차 예측에 쓰는 평일 수 — 요일마다 같은 도착 시각이라도 값이 최대 10분까지 달라져 여러 날의 중앙값을 쓴다 */
         const val WEEKDAYS_TO_PREDICT = 5
 
+        /** 자차 예측으로 볼 수 있는 최대 며칠 뒤(포함) — 카카오내비 미래 운행 API 가 7일 뒤의 출발 시각까지만 받는다 */
+        const val MAX_PREDICT_DAYS_AHEAD = 7
+
         /** 이 안에 연 노트만 슬롯 측정한다 */
         val ACTIVE_WINDOW: Duration = Duration.ofDays(14)
 
         const val REASON_CAP = "일일 상한 도달"
         const val REASON_NO_ROUTE = "경로 없음"
         const val REASON_CALL_FAILED = "호출 실패"
+        const val REASON_NO_WEEKDAY = "예측 가능한 평일 없음"
 
         private const val NOTE_NOT_FOUND = "노트를 찾을 수 없습니다"
 
-        /** 평일을 찾는 동안 살펴보는 최대 일수 — 연휴와 주말이 이어져도 그 안에 [WEEKDAYS_TO_PREDICT]일이 나온다 */
-        private const val WEEKDAY_SCAN_DAYS = 60
         private const val TWO = 2
         private val TWO_DECIMAL = BigDecimal(TWO)
         private val METRES_PER_KILOMETRE = BigDecimal(1_000)
         private const val KILOMETRE_SCALE = 3
         private const val FUEL_SCALE = 6
+
+        /**
+         * 자차 예측 대상 평일 — 내일부터 [MAX_PREDICT_DAYS_AHEAD]일째까지 보이는 평일(공휴일 제외) 중 이른 [WEEKDAYS_TO_PREDICT]일.
+         * 카카오내비 미래 운행 API 가 출발 시각을 7일 뒤까지만 받아서 그보다 먼 날은 보지 않는다
+         */
+        internal fun nextWeekdays(today: LocalDate, isHoliday: (LocalDate) -> Boolean): List<LocalDate> =
+            generateSequence(today.plusDays(1)) { it.plusDays(1) }
+                .take(MAX_PREDICT_DAYS_AHEAD)
+                .filterNot { it.dayOfWeek == DayOfWeek.SATURDAY || it.dayOfWeek == DayOfWeek.SUNDAY || isHoliday(it) }
+                .take(WEEKDAYS_TO_PREDICT)
+                .toList()
 
         /** 출근 슬롯 코드(0730) → 시각 */
         fun slotTime(slot: String): LocalTime = LocalTime.of(slot.substring(0, 2).toInt(), slot.substring(2, 4).toInt())

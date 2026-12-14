@@ -12,6 +12,7 @@ import com.scoophub.external.kakao.dto.KakaoTransitRoute
 import com.scoophub.home.repository.HomeApiUsageCommandRepository
 import com.scoophub.home.repository.HomeLegStatQueryRepository.Companion.MODE_CAR
 import com.scoophub.home.repository.HomeLegStatQueryRepository.Companion.MODE_TRANSIT
+import com.scoophub.home.service.HomeHolidayCalendar
 import com.scoophub.home.service.HomeLegMeasureService
 import com.scoophub.home.vo.HomeMeasureResult
 import io.mockk.every
@@ -24,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.core.io.DefaultResourceLoader
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
@@ -57,7 +59,12 @@ class HomeLegMeasureServiceTest @Autowired constructor(
     @MockkBean
     private lateinit var naviClient: KakaoNaviClient
 
+    /** 달력 목은 기본적으로 실제 목록(holidays.yml)을 그대로 읽는다 — 7일 안에 평일이 없는 날을 만드는 시험에서만 바꾼다 */
+    @MockkBean
+    private lateinit var holidays: HomeHolidayCalendar
+
     private val fixtures = HomeTestFixtures(jdbcClient, transactionTemplate)
+    private val realHolidays = HomeHolidayCalendar(DefaultResourceLoader())
 
     /** 2026-12-15(화) 07:30 KST — 출근 슬롯의 평일 아침 */
     private val fixedNow: Instant = Instant.parse("2026-12-14T22:30:00Z")
@@ -75,6 +82,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         clock.fix(fixedNow)
         departures.clear()
         every { naviClient.predict(any(), any(), any(), any(), capture(departures)) } returns firstPass
+        every { holidays.isHoliday(any()) } answers { realHolidays.isHoliday(firstArg()) }
     }
 
     @AfterEach
@@ -125,9 +133,9 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         }
         .list()
 
-    private fun usageCount(kind: String): Int? =
+    private fun usageCount(kind: String, date: LocalDate = today): Int? =
         jdbcClient.sql("SELECT call_count FROM home_api_usage WHERE usage_date = :date AND api_kind = :kind")
-            .param("date", today)
+            .param("date", date)
             .param("kind", kind)
             .query(Int::class.java)
             .optional()
@@ -636,8 +644,8 @@ class HomeLegMeasureServiceTest @Autowired constructor(
     }
 
     @Test
-    fun `자차 예측은 공휴일을 건너뛴다 — 추석 연휴과 대체공휴일을 빼고 그다음 평일을 잰다`() {
-        // given — 2026-09-23(수) 10:00 KST. 9/24·25(추석 연휴)·주말·10/5(개천절 대체공휴일)은 건너뛴다
+    fun `자차 예측은 공휴일을 건너뛴다 — 추석 연휴 다음의 평일 3일만 7일 안에 있다`() {
+        // given — 2026-09-23(수) 10:00 KST. 9/24·25(추석 연휴)과 주말을 건너뛴다. 10/1 부터는 8일 뒤라 보지 않는다
         clock.fix(Instant.parse("2026-09-23T01:00:00Z"))
         val noteId = fixtures.insertNote(lastOpenedAt = fixedNow)
         fixtures.insertCandidate(noteId, name = "A1")
@@ -645,17 +653,82 @@ class HomeLegMeasureServiceTest @Autowired constructor(
         every { naviClient.predict(any(), any(), any(), any(), capture(departures)) } returns prediction(24, 15400, 0)
 
         // when
-        measureService.refreshLegsOfDestination(noteId, destinationId)
+        val results = measureService.refreshLegsOfDestination(noteId, destinationId)
 
-        // then — 5일: 9/28 월 · 9/29 화 · 9/30 수 · 10/1 목 · 10/2 금 (10/5 월은 대체공휴일이라 넘어간다)
+        // then — 9/28 월 · 9/29 화 · 9/30 수. 5일 미만이어도 그 중앙값을 저장한다
         assertThat(departures.map { it.toLocalDate() }.distinct()).containsExactly(
             LocalDate.of(2026, 9, 28),
             LocalDate.of(2026, 9, 29),
             LocalDate.of(2026, 9, 30),
-            LocalDate.of(2026, 10, 1),
-            LocalDate.of(2026, 10, 2),
         )
+        assertThat(results.single()).isInstanceOf(HomeMeasureResult.Success::class.java)
+        assertThat(samples().single().summary).isEqualTo("15.4km, 유료도로 없음 · 3일 예측 중앙값")
         assertThat(samples().single().measuredDate).isEqualTo(LocalDate.of(2026, 9, 28))
+        assertThat(usageCount(MODE_CAR, LocalDate.of(2026, 9, 23))).isEqualTo(6)
+    }
+
+    @Test
+    fun `금요일에 돌리면 다음 주 평일 5일을 모아 10번 부른다`() {
+        // given — 2027-01-08(금) 10:00 KST. 주말을 건너뛴 1/11~1/15 가 모두 7일 안에 있다
+        clock.fix(Instant.parse("2027-01-08T01:00:00Z"))
+        val leg = placeLeg(destinationMode = MODE_CAR)
+        stubFiveWeekdays(keptFive)
+
+        // when
+        measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
+
+        // then
+        assertThat(departures.map { it.toLocalDate() }.distinct()).containsExactly(
+            LocalDate.of(2027, 1, 11),
+            LocalDate.of(2027, 1, 12),
+            LocalDate.of(2027, 1, 13),
+            LocalDate.of(2027, 1, 14),
+            LocalDate.of(2027, 1, 15),
+        )
+        assertThat(samples().single().summary).isEqualTo("15.8km, 유료도로 없음 · 5일 예측 중앙값")
+        assertThat(usageCount(MODE_CAR, LocalDate.of(2027, 1, 8))).isEqualTo(10)
+    }
+
+    @Test
+    fun `평일이 공휴일인 주는 7일 안의 나머지 평일 4일로 중앙값을 낸다`() {
+        // given — 2026-12-23(수) 10:00 KST. 12/25(금, 기독탄신일)과 주말을 건너뛴다. 12/31 부터는 8일 뒤라 보지 않는다
+        clock.fix(Instant.parse("2026-12-23T01:00:00Z"))
+        val leg = placeLeg(destinationMode = MODE_CAR)
+        stubFiveWeekdays(keptFive)
+
+        // when
+        measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
+
+        // then — 12/24 목 · 12/28 월 · 12/29 화 · 12/30 수. 5일 미만이어도 그 중앙값을 저장한다
+        assertThat(departures.map { it.toLocalDate() }.distinct()).containsExactly(
+            LocalDate.of(2026, 12, 24),
+            LocalDate.of(2026, 12, 28),
+            LocalDate.of(2026, 12, 29),
+            LocalDate.of(2026, 12, 30),
+        )
+        // then — 요약은 분 순 가운데(짝수면 아래쪽) 구간(24분)의 것
+        verify(exactly = 8) { naviClient.predict(any(), any(), any(), any(), any()) }
+        assertThat(samples().single().summary).isEqualTo("15.4km, 유료도로 없음 · 4일 예측 중앙값")
+        assertThat(samples().single().minutes).isEqualTo(25)
+        assertThat(samples().single().measuredDate).isEqualTo(LocalDate.of(2026, 12, 24))
+    }
+
+    @Test
+    fun `7일 안에 평일이 하나도 없으면 부르지 않고 예측 가능한 평일 없음으로 남긴다`() {
+        // given — 화요일. 다음 주 평일이 모두 공휴일이라고 친다
+        val leg = placeLeg(destinationMode = MODE_CAR)
+        every { holidays.isHoliday(any()) } returns true
+
+        // when
+        val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)
+
+        // then
+        assertThat(results).containsExactly(
+            HomeMeasureResult.Failure(leg.candidateId, leg.destinationId, "예측 가능한 평일 없음"),
+        )
+        verify(exactly = 0) { naviClient.predict(any(), any(), any(), any(), any()) }
+        assertThat(samples()).isEmpty()
+        assertThat(usageCount(MODE_CAR)).isNull()
     }
 
     @Test
