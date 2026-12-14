@@ -510,7 +510,7 @@ class HomeLegStatQueryRepositoryTest @Autowired constructor(
     }
 
     @Test
-    fun `자차 예측은 가장 최근 PRED 표본 하나를 돌려준다`() {
+    fun `자차 예측은 구간마다 가장 최근 PRED 표본 하나를 돌려준다`() {
         // given — PRED 2개(오래된 것·최근 것)와 그보다 최근의 대중교통 지금 측정 1개
         val leg = fixtures.insertLeg()
         val today = HomeTestFixtures.TODAY
@@ -551,11 +551,13 @@ class HomeLegStatQueryRepositoryTest @Autowired constructor(
         )
 
         // when
-        val prediction = repository.findLatestPrediction(leg.candidateId, leg.destinationId)
+        val predictions = repository.findLatestPredictions(leg.noteId)
 
         // then
-        assertThat(prediction).isNotNull
-        val predicted = requireNotNull(prediction)
+        assertThat(predictions).hasSize(1)
+        val predicted = predictions.single().prediction
+        assertThat(predictions.single().candidateId).isEqualTo(leg.candidateId)
+        assertThat(predictions.single().destinationId).isEqualTo(leg.destinationId)
         assertThat(predicted.minutes).isEqualTo(25)
         assertThat(predicted.fareWon).isEqualTo(3529)
         assertThat(predicted.distanceM).isEqualTo(24200)
@@ -566,18 +568,72 @@ class HomeLegStatQueryRepositoryTest @Autowired constructor(
     }
 
     @Test
-    fun `자차 예측이 없으면 없음을 돌려준다 — 다른 구간의 예측은 섞이지 않는다`() {
-        // given
-        val leg = fixtures.insertLeg()
-        val other = fixtures.insertLeg()
+    fun `노트의 자차 예측은 한 번에 구간별로 돌려준다 — 꺼진 목적지·다른 노트·PRED 가 아닌 표본은 섞이지 않는다`() {
+        // given — 이 노트: 자차 구간 2개(각 PRED 2개) · 꺼진 목적지의 PRED · 출근 슬롯 표본. 다른 노트: PRED
+        val noteId = fixtures.insertNote(title = "A")
+        val c1 = fixtures.insertCandidate(noteId, name = "A1")
+        val c2 = fixtures.insertCandidate(noteId, name = "A2")
+        val d1 = fixtures.insertDestination(noteId, name = "본사")
+        val d2 = fixtures.insertDestination(noteId, name = "꺼진 본사", enabled = false)
+        val today = HomeTestFixtures.TODAY
+        val kst = HomeTestFixtures.KST
+        val older = today.minusDays(2).atTime(20, 0).atZone(kst).toInstant()
+        val newer = today.minusDays(1).atTime(20, 0).atZone(kst).toInstant()
         fixtures.insertSample(
-            other.candidateId,
-            other.destinationId,
+            c1,
+            d1,
             mode = "CAR",
             slot = "PRED",
-            date = HomeTestFixtures.TODAY,
-            minutes = 30,
+            date = today.minusDays(5),
+            minutes = 24,
+            measuredAt = older,
         )
+        fixtures.insertSample(
+            c1,
+            d1,
+            mode = "CAR",
+            slot = "PRED",
+            date = today.minusDays(1),
+            minutes = 26,
+            measuredAt = newer,
+        )
+        fixtures.insertSample(
+            c2,
+            d1,
+            mode = "CAR",
+            slot = "PRED",
+            date = today.minusDays(1),
+            minutes = 30,
+            measuredAt = newer,
+        )
+        fixtures.insertSample(
+            c1,
+            d2,
+            mode = "CAR",
+            slot = "PRED",
+            date = today.minusDays(1),
+            minutes = 99,
+            measuredAt = newer,
+        )
+        fixtures.insertSample(c1, d1, slot = "NOW", date = today, minutes = 98, measuredAt = newer.plusSeconds(60))
+        fixtures.insertSample(c1, d1, slot = "0730", date = today, minutes = 97)
+        val otherNote = fixtures.insertNote(title = "B")
+        val otherCandidate = fixtures.insertCandidate(otherNote)
+        val otherDestination = fixtures.insertDestination(otherNote)
+        fixtures.insertSample(otherCandidate, otherDestination, mode = "CAR", slot = "PRED", date = today, minutes = 95)
+
+        // when
+        val predictions = repository.findLatestPredictions(noteId)
+
+        // then — 구간당 하나, 값은 measured_at 이 가장 최근인 행
+        val minutesByLeg = predictions.associate { (it.candidateId to it.destinationId) to it.prediction.minutes }
+        assertThat(minutesByLeg).hasSize(2).containsEntry(c1 to d1, 26).containsEntry(c2 to d1, 30)
+    }
+
+    @Test
+    fun `자차 예측이 없으면 빈 목록이다`() {
+        // given — 출근 슬롯 표본만 있다
+        val leg = fixtures.insertLeg()
         fixtures.insertSample(
             leg.candidateId,
             leg.destinationId,
@@ -586,10 +642,7 @@ class HomeLegStatQueryRepositoryTest @Autowired constructor(
             minutes = 22,
         )
 
-        // when
-        val prediction = repository.findLatestPrediction(leg.candidateId, leg.destinationId)
-
-        // then
-        assertThat(prediction).isNull()
+        // when / then
+        assertThat(repository.findLatestPredictions(leg.noteId)).isEmpty()
     }
 }

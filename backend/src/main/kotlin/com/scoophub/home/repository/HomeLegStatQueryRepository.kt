@@ -1,6 +1,7 @@
 package com.scoophub.home.repository
 
 import com.scoophub.home.enums.HomeConfidenceEnum
+import com.scoophub.home.vo.HomeLegPredictionRow
 import com.scoophub.home.vo.HomeLegStatRow
 import com.scoophub.home.vo.HomePredictionRow
 import org.springframework.jdbc.core.RowMapper
@@ -25,26 +26,30 @@ class HomeLegStatQueryRepository(private val jdbcClient: JdbcClient) {
         .query(statRowMapper)
         .list()
 
-    /** 자차 구간의 예측 — 가장 최근 PRED 표본. 없으면 null */
-    fun findLatestPrediction(candidateId: Long, destinationId: Long): HomePredictionRow? = jdbcClient.sql(
+    /**
+     * 노트의 자차 예측 — 켜진 목적지와 이루는 구간마다 가장 최근 PRED 표본 하나. 없는 구간은 행이 없다.
+     * 노트를 열 때 구간 수만큼 부르지 않고 이 한 번으로 다 받는다. 후보지·목적지 id 순
+     */
+    fun findLatestPredictions(noteId: Long): List<HomeLegPredictionRow> = jdbcClient.sql(
         """
-        SELECT minutes, fare_won, distance_m, summary, landing_url, measured_at, measured_date
-        FROM home_leg_sample
-        WHERE candidate_id = :candidateId
-            AND destination_id = :destinationId
-            AND mode = :carMode
-            AND slot = :predSlot
-        ORDER BY measured_at DESC, id DESC
-        LIMIT 1
+        SELECT DISTINCT ON (s.candidate_id, s.destination_id)
+               s.candidate_id, s.destination_id, s.minutes, s.fare_won, s.distance_m,
+               s.summary, s.landing_url, s.measured_at, s.measured_date
+        FROM home_leg_sample s
+        JOIN home_candidate c ON c.id = s.candidate_id
+        JOIN home_destination d ON d.id = s.destination_id
+        WHERE c.note_id = :noteId
+            AND d.enabled
+            AND s.mode = :carMode
+            AND s.slot = :predSlot
+        ORDER BY s.candidate_id, s.destination_id, s.measured_at DESC, s.id DESC
         """.trimIndent(),
     )
-        .param("candidateId", candidateId)
-        .param("destinationId", destinationId)
+        .param("noteId", noteId)
         .param("carMode", MODE_CAR)
         .param("predSlot", SLOT_PRED)
-        .query(predictionRowMapper)
-        .optional()
-        .orElse(null)
+        .query(legPredictionRowMapper)
+        .list()
 
     /**
      * 구간별 통상 시간 — 한 번의 집계로 노트의 모든 구간을 만든다.
@@ -189,6 +194,15 @@ class HomeLegStatQueryRepository(private val jdbcClient: JdbcClient) {
             landingUrl = rs.getString("landing_url"),
             measuredAt = rs.getTimestamp("measured_at").toInstant(),
             measuredDate = rs.getDate("measured_date").toLocalDate(),
+        )
+    }
+
+    /** 구간 id 와 예측값 — 예측값 열은 [predictionRowMapper] 와 같다 */
+    private val legPredictionRowMapper = RowMapper { rs, _ ->
+        HomeLegPredictionRow(
+            candidateId = rs.getLong("candidate_id"),
+            destinationId = rs.getLong("destination_id"),
+            prediction = predictionRowMapper.mapRow(rs, 0),
         )
     }
 

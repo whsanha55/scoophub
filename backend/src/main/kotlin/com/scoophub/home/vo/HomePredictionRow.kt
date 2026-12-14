@@ -16,3 +16,6 @@ data class HomePredictionRow(
     /** 목표 평일 (도착 시각 기준) */
     val measuredDate: LocalDate,
 )
+
+/** 노트의 구간(후보지, 목적지) 하나와 그 최신 자차 예측 — HomeLegStatQueryRepository.findLatestPredictions 의 한 행 */
+data class HomeLegPredictionRow(val candidateId: Long, val destinationId: Long, val prediction: HomePredictionRow)

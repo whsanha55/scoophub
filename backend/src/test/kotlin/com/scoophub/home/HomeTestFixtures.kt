@@ -21,44 +21,64 @@ class HomeTestFixtures(private val jdbcClient: JdbcClient, private val transacti
         jdbcClient.sql("DELETE FROM home_api_usage").update()
     }
 
-    fun insertNote(title: String = "2026년 겨울 이사"): Long =
-        jdbcClient.sql("INSERT INTO home_note (title) VALUES (:title) RETURNING id")
+    fun insertNote(title: String = "2026년 겨울 이사", lastOpenedAt: Instant? = null): Long {
+        val noteId = jdbcClient.sql("INSERT INTO home_note (title) VALUES (:title) RETURNING id")
             .param("title", title)
             .query(Long::class.java)
             .single()
+        if (lastOpenedAt != null) {
+            // pgjdbc 는 Instant 를 바인딩하지 못한다 — Timestamp 로 바꾼다
+            jdbcClient.sql("UPDATE home_note SET last_opened_at = :at WHERE id = :id")
+                .param("at", Timestamp.from(lastOpenedAt))
+                .param("id", noteId)
+                .update()
+        }
+        return noteId
+    }
 
     fun insertDestination(
         noteId: Long,
         name: String = "회사",
         arriveTime: LocalTime = DEFAULT_ARRIVE_TIME,
         enabled: Boolean = true,
+        mode: String = "TRANSIT",
+        placeName: String = "",
     ): Long = jdbcClient.sql(
         """
-        INSERT INTO home_destination (note_id, name, lat, lng, arrive_time, enabled)
-        VALUES (:noteId, :name, :lat, :lng, :arriveTime, :enabled)
+        INSERT INTO home_destination (note_id, name, place_name, lat, lng, arrive_time, mode, enabled)
+        VALUES (:noteId, :name, :placeName, :lat, :lng, :arriveTime, :mode, :enabled)
         RETURNING id
         """.trimIndent(),
     )
         .param("noteId", noteId)
         .param("name", name)
+        .param("placeName", placeName)
         .param("lat", 37.3948)
         .param("lng", 127.1116)
         .param("arriveTime", arriveTime)
+        .param("mode", mode)
         .param("enabled", enabled)
         .query(Long::class.java)
         .single()
 
-    fun insertCandidate(noteId: Long, name: String = "판교 백현동 아파트"): Long = jdbcClient.sql(
+    fun insertCandidate(
+        noteId: Long,
+        name: String = "판교 백현동 아파트",
+        placeName: String = "",
+        lat: Double = 37.4012,
+        lng: Double = 127.1082,
+    ): Long = jdbcClient.sql(
         """
-        INSERT INTO home_candidate (note_id, name, kind, lat, lng, deposit_wan, rent_wan)
-        VALUES (:noteId, :name, '아파트', :lat, :lng, 30000, 0)
+        INSERT INTO home_candidate (note_id, name, kind, place_name, lat, lng, deposit_wan, rent_wan)
+        VALUES (:noteId, :name, 'APARTMENT', :placeName, :lat, :lng, 30000, 0)
         RETURNING id
         """.trimIndent(),
     )
         .param("noteId", noteId)
         .param("name", name)
-        .param("lat", 37.4012)
-        .param("lng", 127.1082)
+        .param("placeName", placeName)
+        .param("lat", lat)
+        .param("lng", lng)
         .query(Long::class.java)
         .single()
 
