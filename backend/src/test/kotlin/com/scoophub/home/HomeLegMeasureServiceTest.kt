@@ -363,16 +363,11 @@ class HomeLegMeasureServiceTest @Autowired constructor(
             KakaoRouteNotFoundException("대중교통 경로 없음")
         reasons += measureService.measureNow(leg.noteId).failed.single().reason
 
-        // 카카오 예외가 아닌 뜻밖의 오류는 타입 이름만 적는다 — 메시지에 좌표가 들어 있어도 흘리지 않는다
-        every { transitClient.route(any(), any(), any(), any(), any(), any()) } throws
-            IllegalStateException("failed $requestUrl")
-        reasons += measureService.measureNow(leg.noteId).failed.single().reason
-
-        // then
-        assertThat(reasons).containsExactly("HTTP 429", "호출 실패", "경로 없음", "오류(IllegalStateException)")
+        // then — 카카오 예외가 아닌 뜻밖의 오류는 실패 결과로 감싸지 않고 번진다 (HomeLegMeasureServiceFailureTest)
+        assertThat(reasons).containsExactly("HTTP 429", "호출 실패", "경로 없음")
         assertThat(reasons.joinToString()).doesNotContain("127.1082", "http", "37.4012", "TimeoutException", "대중교통")
         assertThat(samples()).isEmpty()
-        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(4)
+        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(3)
     }
 
     @Test

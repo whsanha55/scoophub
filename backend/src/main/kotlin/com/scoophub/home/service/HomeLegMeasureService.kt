@@ -49,6 +49,7 @@ private val log = KotlinLogging.logger {}
  * - 외부 호출 전마다 [DAILY_CALL_CAP] 일일 상한을 home_api_usage 에 원자적으로 예약하고, 넘으면 부르지 않는다
  *
  * 트랜잭션은 걸지 않는다 — 저장은 한 문장(UPSERT)씩이고, 트랜잭션 안에서 외부 API 를 부르지 않는다 (spring.md 5절).
+ * 카카오 실패만 실패 결과로 돌려주고 저장 실패 등 그 밖의 예외는 그대로 번진다 — 호출자가 스택과 함께 기록한다.
  * 로그에는 구간 id 와 실패 종류만 남긴다 — 이름·좌표·주소·응답 본문은 쓰지 않는다
  */
 @Service
@@ -156,12 +157,16 @@ class HomeLegMeasureService(
 
     // ── 대중교통 ──────────────────────────────────────────────────────────
 
+    /**
+     * 카카오 실패(호출 실패·경로 없음)만 실패 결과로 바꾼다. 저장 실패 등 그 밖의 예외는 여기서 삼키지 않고 번진다 —
+     * 조용히 "측정 실패" 로 남기면 원인을 알 수 없어서다. 호출자가 스택과 함께 기록한다 (HomeNoteFacade·HomeMeasureJob)
+     */
     private fun measureTransit(leg: HomeLeg, slot: String): HomeMeasureResult {
         if (!reserve(MODE_TRANSIT)) {
             return failed(leg, REASON_CAP)
         }
-        return try {
-            val route = transitClient.route(
+        val route = try {
+            transitClient.route(
                 startLng = leg.candidate.lng,
                 startLat = leg.candidate.lat,
                 endLng = leg.destination.lng,
@@ -169,25 +174,27 @@ class HomeLegMeasureService(
                 startName = displayName(leg.candidate.placeName, leg.candidate.name),
                 endName = displayName(leg.destination.placeName, leg.destination.name),
             )
-            val sample = HomeSampleUpsert(
-                candidateId = idOf(leg.candidate),
-                destinationId = idOf(leg.destination),
-                mode = MODE_TRANSIT,
-                slot = slot,
-                measuredDate = today(),
-                minutes = route.minutes,
-                fareWon = route.fareWon,
-                distanceM = route.distanceM,
-                transfers = route.transfers,
-                summary = route.summary,
-                landingUrl = route.landingUrl,
-                measuredAt = clock.instant(),
-            )
-            sampleCommandRepository.upsert(sample)
-            HomeMeasureResult.Success(sample)
-        } catch (e: Exception) {
-            failed(leg, reasonOf(e))
+        } catch (e: KakaoApiException) {
+            return failed(leg, reasonOf(e))
+        } catch (e: KakaoRouteNotFoundException) {
+            return failed(leg, REASON_NO_ROUTE)
         }
+        val sample = HomeSampleUpsert(
+            candidateId = idOf(leg.candidate),
+            destinationId = idOf(leg.destination),
+            mode = MODE_TRANSIT,
+            slot = slot,
+            measuredDate = today(),
+            minutes = route.minutes,
+            fareWon = route.fareWon,
+            distanceM = route.distanceM,
+            transfers = route.transfers,
+            summary = route.summary,
+            landingUrl = route.landingUrl,
+            measuredAt = clock.instant(),
+        )
+        sampleCommandRepository.upsert(sample)
+        return HomeMeasureResult.Success(sample)
     }
 
     // ── 자차 ──────────────────────────────────────────────────────────────
@@ -287,8 +294,11 @@ class HomeLegMeasureService(
                     departureTime = departure,
                 ),
             )
-        } catch (e: Exception) {
+        } catch (e: KakaoApiException) {
+            // 대중교통과 같이 카카오 실패만 실패 결과로 바꾸고 나머지 예외는 번진다
             NaviCall.Failed(reasonOf(e))
+        } catch (e: KakaoRouteNotFoundException) {
+            NaviCall.Failed(REASON_NO_ROUTE)
         }
     }
 
@@ -341,12 +351,8 @@ class HomeLegMeasureService(
 
     private fun notFound(): Nothing = throw ResponseStatusException(HttpStatus.NOT_FOUND, NOTE_NOT_FOUND)
 
-    /** 실패 이유는 예외 종류와 HTTP 상태 코드로만 만든다 — 메시지에는 좌표·이름이 담긴 요청 주소가 있을 수 있다 */
-    private fun reasonOf(e: Exception): String = when (e) {
-        is KakaoRouteNotFoundException -> REASON_NO_ROUTE
-        is KakaoApiException -> e.statusCode?.let { "HTTP $it" } ?: REASON_CALL_FAILED
-        else -> "오류(${e.javaClass.simpleName})"
-    }
+    /** 실패 이유는 HTTP 상태 코드로만 만든다 — 카카오 예외 메시지에는 좌표·이름이 담긴 요청 주소가 있을 수 있다 */
+    private fun reasonOf(e: KakaoApiException): String = e.statusCode?.let { "HTTP $it" } ?: REASON_CALL_FAILED
 
     companion object {
         /** 대중교통·자차 각각의 하루 호출 상한 */
