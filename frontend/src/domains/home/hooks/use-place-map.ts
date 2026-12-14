@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { KakaoListener, KakaoMap, KakaoMarker } from "@/types/kakao-maps";
+import type { KakaoLatLng, KakaoListener, KakaoMap, KakaoMaps, KakaoMarker } from "@/types/kakao-maps";
 import { loadKakaoSdk, loadedKakaoSdk } from "../lib/kakao-sdk-loader";
 import {
   PICK_MAP_LEVEL,
@@ -42,6 +42,13 @@ function initialSdkState(url: string | null): KakaoSdkState {
   if (url === null) return { url: null, status: "idle" };
   const done = loadedKakaoSdk(url);
   return done === null ? { url, status: "loading" } : { url, ...done };
+}
+
+// 핀을 미세 조정할 수 있게 건물 단계까지 가까워진 뒤(이미 더 가까우면 그대로) 그곳으로 옮긴다. 줌을 먼저 바꾼다 —
+// 옮기는 도중에 배율이 바뀌면 도착 위치가 어긋난다.
+function zoomThenPan(map: KakaoMap, maps: KakaoMaps, position: KakaoLatLng) {
+  if (map.getLevel() > PICK_MAP_LEVEL) map.setLevel(PICK_MAP_LEVEL);
+  map.panTo(position);
 }
 
 // 장소 검색에 딸린 카카오 지도: 검색 결과 마커, 고른 위치의 드래그 가능한 핀, 지도 클릭·핀 드래그의 좌표→주소 변환.
@@ -140,6 +147,9 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
       pin.setMap(map);
       pin.setPosition(new maps.LatLng(lat, lng));
       pinAtRef.current = { lat, lng };
+      // 핀이 처음 생기는 클릭이다 — 넓은 처음 화면에서는 조금 옮겨도 수백 미터가 움직이니, 건물 단계로 가까워진 그
+      // 자리를 가운데 둔다. 이미 핀이 있을 때의 클릭·드래그는 화면을 흔들지 않는다.
+      if (previous === null) zoomThenPan(map, maps, pin.getPosition());
       const picked = pickedRef.current;
       select(mapPlaceWithoutAddress(lat, lng), "map");
       const request = geocodeRequests.next();
@@ -192,8 +202,9 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     };
   }, [sdk, containerRef, geocodeRequests, select]);
 
-  // 고른 위치를 핀에 맞춘다. 검색 결과를 고르면 핀이 그곳으로 옮겨지고 지도도 그곳으로 간다 — 지도 클릭·핀 드래그로
-  // 옮긴 자리는 pick 이 핀을 먼저 놓아서 옮길 필요가 없고(지도도 이미 그 자리를 보인다), 지도를 흔들지 않는다.
+  // 고른 위치를 핀에 맞춘다. 검색 결과를 고르면 핀이 그곳으로 옮겨지고 지도도 건물 단계로 가까워진 뒤 그곳으로
+  // 간다 — 지도 클릭·핀 드래그로 옮긴 자리는 pick 이 핀을 먼저 놓아서 옮길 필요가 없고(처음 클릭은 pick 이 화면을
+  // 옮긴다), 지도를 흔들지 않는다.
   useEffect(() => {
     const map = mapRef.current;
     const pin = pinRef.current;
@@ -209,10 +220,7 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     pin.setMap(map);
     pin.setPosition(position);
     pinAtRef.current = { lat: selected.lat, lng: selected.lng };
-    if (!moved) return;
-    map.panTo(position);
-    // 핀을 미세 조정할 수 있게 건물 단계까지 가까워진다(이미 더 가까우면 그대로 둔다).
-    if (map.getLevel() > PICK_MAP_LEVEL) map.setLevel(PICK_MAP_LEVEL);
+    if (moved) zoomThenPan(map, sdk.maps, position);
   }, [sdk, selected]);
 
   // 검색 결과를 마커로 보인다. 검색어가 바뀌면 결과는 한 번 비고 다시 채워지는데, 결과가 생긴 때 고른 위치가 없으면
