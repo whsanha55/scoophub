@@ -213,6 +213,9 @@ class HomeLegMeasureServiceTest @Autowired constructor(
 
     // ── 대중교통 ──────────────────────────────────────────────────────────
 
+    private val transitCap = HomeLegMeasureService.dailyCallCap(MODE_TRANSIT)
+    private val carCap = HomeLegMeasureService.dailyCallCap(MODE_CAR)
+
     @Test
     fun `지금 측정은 후보지를 출발지·목적지를 도착지로 넣어 NOW 표본을 클라이언트 값 그대로 저장한다`() {
         // given
@@ -471,19 +474,19 @@ class HomeLegMeasureServiceTest @Autowired constructor(
 
     @Test
     fun `슬롯 측정 중에 한 구간이 일일 상한에 닿으면 멈추고 남은 구간은 재지 않는다`() {
-        // given — 후보지 3개 · 대중교통 399건을 이미 썼다
+        // given — 후보지 3개 · 대중교통을 상한 직전까지 이미 썼다
         val noteId = fixtures.insertNote(lastOpenedAt = fixedNow)
         val c1 = fixtures.insertCandidate(noteId, name = "A1")
         val c2 = fixtures.insertCandidate(noteId, name = "A2")
         val c3 = fixtures.insertCandidate(noteId, name = "A3")
         val destinationId = fixtures.insertDestination(noteId, name = "회사")
-        setUsageCount(MODE_TRANSIT, 399)
+        setUsageCount(MODE_TRANSIT, transitCap - 1)
         stubRoute(minutes = 22)
 
         // when
         val report = measureService.measureCommuteSlot("0730")
 
-        // then — 첫 구간이 400번째 호출, 둘째 구간에서 상한에 닿아 멈춘다. 셋째 구간은 세지도 않는다
+        // then — 첫 구간이 상한 번째 호출, 둘째 구간에서 상한에 닿아 멈춘다. 셋째 구간은 세지도 않는다
         assertThat(report.legCount).isEqualTo(3)
         assertThat(report.succeeded).isEqualTo(1)
         assertThat(report.failed).containsExactly(HomeMeasureResult.Failure(c2, destinationId, "일일 상한 도달"))
@@ -497,9 +500,9 @@ class HomeLegMeasureServiceTest @Autowired constructor(
 
     @Test
     fun `일일 상한에 닿으면 카카오를 부르지 않고 일일 상한 도달로 남긴다`() {
-        // given — 오늘 대중교통 400건을 이미 썼다
+        // given — 오늘 대중교통을 상한만큼 이미 썼다
         val leg = placeLeg()
-        setUsageCount(MODE_TRANSIT, 400)
+        setUsageCount(MODE_TRANSIT, transitCap)
 
         // when
         val report = measureService.measureNow(leg.noteId)
@@ -515,13 +518,13 @@ class HomeLegMeasureServiceTest @Autowired constructor(
     }
 
     @Test
-    fun `400번째 호출은 허용되고 401번째부터는 막는다`() {
+    fun `상한 번째 호출은 허용되고 그다음부터는 막는다`() {
         // given
         val noteId = fixtures.insertNote(lastOpenedAt = fixedNow)
         val c1 = fixtures.insertCandidate(noteId, name = "A1")
         val c2 = fixtures.insertCandidate(noteId, name = "A2")
         val destinationId = fixtures.insertDestination(noteId, name = "회사")
-        setUsageCount(MODE_TRANSIT, 399)
+        setUsageCount(MODE_TRANSIT, transitCap - 1)
         stubRoute(minutes = 22)
 
         // when
@@ -539,7 +542,7 @@ class HomeLegMeasureServiceTest @Autowired constructor(
     fun `대중교통과 자차의 상한은 따로 센다`() {
         // given
         val leg = placeLeg(destinationMode = MODE_CAR)
-        setUsageCount(MODE_TRANSIT, 400)
+        setUsageCount(MODE_TRANSIT, transitCap)
         stubFiveWeekdays(keptFive)
 
         // when — 자차 예측은 대중교통 상한과 무관하다
@@ -547,48 +550,74 @@ class HomeLegMeasureServiceTest @Autowired constructor(
 
         // then
         assertThat(results.single()).isInstanceOf(HomeMeasureResult.Success::class.java)
-        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(400)
+        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(transitCap)
         assertThat(usageCount(MODE_CAR)).isEqualTo(10)
     }
 
     @Test
     fun `상한 예약은 동시에 불러도 정확히 한 번씩만 오른다`() {
-        // given — 8 스레드가 각 50번, 모두 상한(400) 안에서 예약한다
+        // given — 8 스레드가 각 50번(모두 400번), 상한 안에서 예약한다
         val executor = Executors.newFixedThreadPool(8)
 
         // when
         val counts = executor.invokeAll(
             List(8) {
                 Callable {
-                    List(50) { usageRepository.reserve(today, MODE_TRANSIT, HomeLegMeasureService.DAILY_CALL_CAP) }
+                    List(50) { usageRepository.reserve(today, MODE_TRANSIT, transitCap) }
                 }
             },
         ).flatMap { it.get() }
 
-        // then — 거절은 없고(400 건 안) 돌아온 번호는 1..400 이 하나씩 있다
+        // then — 거절은 없고(상한 안) 돌아온 번호는 1..400(호출 횟수)이 하나씩 있다
         assertThat(counts).doesNotContainNull()
         val numbers = counts.filterNotNull()
-        assertThat(numbers.distinct()).hasSize(400)
+        assertThat(numbers.distinct()).hasSize(400) // 호출 횟수 8 × 50
         assertThat(numbers.min()).isEqualTo(1)
-        assertThat(numbers.max()).isEqualTo(400)
-        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(400)
+        assertThat(numbers.max()).isEqualTo(400) // 호출 횟수
+        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(400) // 호출 횟수
         executor.shutdown()
     }
 
     @Test
     fun `상한에 닿은 뒤의 예약은 번호를 돌려주지 않고 call_count 도 더 오르지 않는다`() {
-        // given — 399건을 이미 썼다
-        setUsageCount(MODE_TRANSIT, 399)
+        // given — 상한 직전까지 썼다
+        setUsageCount(MODE_TRANSIT, transitCap - 1)
 
-        // when — 400번째는 허용되고(400), 그다음은 거절된다(null)
-        val allowed = usageRepository.reserve(today, MODE_TRANSIT, HomeLegMeasureService.DAILY_CALL_CAP)
-        val refused = List(5) { usageRepository.reserve(today, MODE_TRANSIT, HomeLegMeasureService.DAILY_CALL_CAP) }
+        // when — 상한 번째는 허용되고(상한), 그다음은 거절된다(null)
+        val allowed = usageRepository.reserve(today, MODE_TRANSIT, transitCap)
+        val refused = List(5) { usageRepository.reserve(today, MODE_TRANSIT, transitCap) }
 
         // then — 거절된 호출은 세지 않는다
-        assertThat(allowed).isEqualTo(400)
+        assertThat(allowed).isEqualTo(transitCap)
         assertThat(refused).containsOnlyNulls()
-        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(400)
+        assertThat(usageCount(MODE_TRANSIT)).isEqualTo(transitCap)
     }
+
+    @Test
+    fun `상한은 카카오 무료 쿼터와 같다 — 대중교통 1000건·자차 5000건`() {
+        // 자체 상한을 두지 않는다(소유자 결정, 2026-12-14) — 카카오 무료 쿼터가 곧 상한이다
+        assertThat(HomeLegMeasureService.dailyCallCap(MODE_TRANSIT)).isEqualTo(1_000)
+        assertThat(HomeLegMeasureService.dailyCallCap(MODE_CAR)).isEqualTo(5_000)
+    }
+
+    @Test
+    fun `자차 상한에 닿으면 더 부르지 않고 일일 상한 도달로 남긴다`() {
+        // given — 오늘 자차를 상한 10건 전까지 썼다(예측 한 번에 평일 5일 × 2회 = 10건이라 딱 한 번 더 가능하다)
+        val leg = placeLeg(destinationMode = MODE_CAR)
+        setUsageCount(MODE_CAR, carCap - 10)
+        stubFiveWeekdays(keptFive)
+
+        // when — 첫 예측은 10건을 다 쓰고(상한 도달), 그다음 예측은 한 번도 부르지 않는다
+        val first = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId).single()
+        val second = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId).single()
+
+        // then — 거절된 호출은 세지 않는다
+        assertThat(first).isInstanceOf(HomeMeasureResult.Success::class.java)
+        assertThat(second).isEqualTo(HomeMeasureResult.Failure(leg.candidateId, leg.destinationId, "일일 상한 도달"))
+        assertThat(usageCount(MODE_CAR)).isEqualTo(carCap)
+        verify(exactly = 10) { naviClient.predict(any(), any(), any(), any(), any()) }
+    }
+
 
     // ── 자차 예측 ─────────────────────────────────────────────────────────
 
@@ -828,9 +857,9 @@ class HomeLegMeasureServiceTest @Autowired constructor(
 
     @Test
     fun `자차 예측 중에 일일 상한에 닿으면 더 부르지 않고 남은 날은 실패로 친다`() {
-        // given — 자차 399건을 이미 썼다: 첫 호출이 400번째(허용), 두 번째가 401번째(막힘)
+        // given — 자차를 상한 직전까지 이미 썼다: 첫 호출이 상한 번째(허용), 두 번째가 그다음(막힘)
         val leg = placeLeg(destinationMode = MODE_CAR)
-        setUsageCount(MODE_CAR, 399)
+        setUsageCount(MODE_CAR, carCap - 1)
 
         // when
         val results = measureService.refreshLegsOfDestination(leg.noteId, leg.destinationId)

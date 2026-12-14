@@ -47,7 +47,7 @@ private val log = KotlinLogging.logger {}
  * - 자차: 내일부터 7일 안의 평일([MAX_PREDICT_DAYS_AHEAD], 공휴일 제외) 최대 [WEEKDAYS_TO_PREDICT]일마다 두 번
  *   (도착 60분 전 → 도착 − 첫 소요 시간) 불러 두 번째 값의 중앙값을 PRED 한 행으로
  * - 노트 변경 뒤의 갱신([refreshLegsOfDestination]·[refreshLegsOfCandidate])은 영향 받는 구간만 수단에 맞게 잰다
- * - 외부 호출 전마다 [DAILY_CALL_CAP] 일일 상한을 home_api_usage 에 원자적으로 예약하고, 넘으면 부르지 않는다
+ * - 외부 호출 전마다 [dailyCallCap] 일일 상한을 home_api_usage 에 원자적으로 예약하고, 넘으면 부르지 않는다
  *
  * 트랜잭션은 걸지 않는다 — 저장은 한 문장(UPSERT)씩이고, 트랜잭션 안에서 외부 API 를 부르지 않는다 (spring.md 5절).
  * 카카오 실패만 실패 결과로 돌려주고 저장 실패 등 그 밖의 예외는 그대로 번진다 — 호출자가 스택과 함께 기록한다.
@@ -340,8 +340,8 @@ class HomeLegMeasureService(
 
     // ── 공통 ──────────────────────────────────────────────────────────────
 
-    /** 외부 호출 전에 오늘(KST)의 호출 수를 예약(1 올린다)한다 — 이미 [DAILY_CALL_CAP] 에 닿았으면 false, 그때는 세지 않는다 */
-    private fun reserve(kind: String): Boolean = usageCommandRepository.reserve(today(), kind, DAILY_CALL_CAP) != null
+    /** 외부 호출 전에 오늘(KST)의 호출 수를 예약(1 올린다)한다 — 이미 [dailyCallCap] 에 닿았으면 false, 그때는 세지 않는다 */
+    private fun reserve(kind: String): Boolean = usageCommandRepository.reserve(today(), kind, dailyCallCap(kind)) != null
 
     private fun today(): LocalDate = HomeKst.today(clock)
 
@@ -366,8 +366,15 @@ class HomeLegMeasureService(
     private fun reasonOf(e: KakaoApiException): String = e.statusCode?.let { "HTTP $it" } ?: REASON_CALL_FAILED
 
     companion object {
-        /** 대중교통·자차 각각의 하루 호출 상한 */
-        const val DAILY_CALL_CAP = 400
+        /**
+         * 하루 호출 상한 — 카카오 무료 쿼터와 같은 값이다(대중교통 경로 1,000건/일, 자동차 길찾기 5,000건/일).
+         * 자체 상한은 두지 않는다: 사용자가 한 명이라 자동 측정이 쿼터를 다 쓸 규모가 아니라고 소유자가 정했다(2026-12-14).
+         * 상한은 호출이 쿼터를 넘어 계속 거절당하지 않게 세는 용도다 — 닿으면 그날 남은 측정을 멈추고 알린다
+         */
+        const val DAILY_CALL_CAP_TRANSIT = 1_000
+        const val DAILY_CALL_CAP_CAR = 5_000
+
+        fun dailyCallCap(kind: String): Int = if (kind == MODE_CAR) DAILY_CALL_CAP_CAR else DAILY_CALL_CAP_TRANSIT
 
         /** 자차 예측에 쓰는 평일 수 — 요일마다 같은 도착 시각이라도 값이 최대 10분까지 달라져 여러 날의 중앙값을 쓴다 */
         const val WEEKDAYS_TO_PREDICT = 5
