@@ -36,13 +36,13 @@ const request = {
 };
 const station = (id, name) => ({ id, name, distance_m: 420 });
 const access = { station: station(150, "성수"), minutes: 6, method: "WALK" };
-const cell = { minutes: 34, subway_minutes: 22, transfers: 1, legs: [], estimated: false, alternatives: [] };
+const cell = { minutes: 34, subway_minutes: 22, transfers: 1, legs: [], estimated: false, start: access, end: access };
 const timetable = {
   pins: [
-    { access, alternatives: [station(151, "뚝섬")] },
-    { access, alternatives: [] },
+    { candidates: [access, { station: station(151, "뚝섬"), minutes: 9, method: "ESTIMATE" }] },
+    { candidates: [access] },
   ],
-  destinations: [{ access }],
+  destinations: [{ candidates: [access] }],
   cells: [[cell], [cell]],
 };
 

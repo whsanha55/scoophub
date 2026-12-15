@@ -13,16 +13,20 @@ const cell = (minutes, transfers = minutes === null ? null : 0) => ({
   minutes,
   subway_minutes: minutes === null ? null : minutes - 8,
   transfers,
+  legs: [],
   estimated: false,
-  alternatives: [],
+  start: access(),
+  end: access(),
 });
-const access = (method = "WALK") => ({ station: { id: 1, name: "성수", distance_m: 400 }, minutes: 5, method });
+function access() {
+  return { station: { id: 1, name: "성수", distance_m: 400 }, minutes: 5, method: "WALK" };
+}
 
 // cells[i][j] = 핀 i → 목적지 j
-function timetableOf(cells, method = "WALK") {
+function timetableOf(cells) {
   return {
-    pins: cells.map(() => ({ access: access(method), alternatives: [] })),
-    destinations: (cells[0] ?? []).map(() => ({ access: access() })),
+    pins: cells.map(() => ({ candidates: [access()] })),
+    destinations: (cells[0] ?? []).map(() => ({ candidates: [access()] })),
     cells,
   };
 }
@@ -132,7 +136,7 @@ test("지하철로 이어졌는데 환승이 비어 있으면(같은 역) 환승
   assert.deepEqual(passing(rankItems(sameStation, conditions({ maxTransfers: 0 }))), [0]);
 });
 
-test("접근 구간 중 하나라도 공식 추정이면 안내를 띄운다", () => {
-  assert.equal(hasEstimatedAccess(timetableOf([[cell(10)]])), false);
-  assert.equal(hasEstimatedAccess(timetableOf([[cell(10)]], "ESTIMATE")), true);
+test("한 칸이라도 공식 추정을 썼으면 안내를 띄운다", () => {
+  assert.equal(hasEstimatedAccess(timetableOf([[cell(10), cell(20)]])), false);
+  assert.equal(hasEstimatedAccess(timetableOf([[cell(10), { ...cell(20), estimated: true }]])), true);
 });

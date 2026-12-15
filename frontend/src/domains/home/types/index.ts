@@ -39,31 +39,18 @@ export interface Station {
   distance_m: number;
 }
 
-// 점에서 가장 가까운 역(직선거리)과 그 역까지의 시간.
+// 점 ↔ 역(직선거리)과 그 사이 시간.
 export interface Access {
   station: Station;
   minutes: number;
   method: AccessMethod;
 }
 
-export interface PinTimes {
-  access: Access;
-  // 참고용 역 — 핀에서 두 번째부터 네 번째로 가까운 역
-  alternatives: Station[];
+// 점 하나의 후보 역(가까운 순). 첫 번째는 가장 가까운 역으로 카카오로 재고, 나머지는 1.2km 안의 역으로 공식 추정한다.
+export interface PointTimes {
+  candidates: Access[];
 }
 
-export interface DestinationTimes {
-  access: Access;
-}
-
-// 참고용 역으로 갔을 때의 전체 시간(공식 추정). faster 면 기본 경로보다 빠르다.
-export interface AlternativeTime {
-  station_id: number;
-  minutes: number;
-  faster: boolean;
-}
-
-// 핀 하나 → 목적지 하나. 지하철로 이어지지 않으면 minutes·subway_minutes·transfers 가 null 이다.
 // 한 노선을 탄 구간. to_station 은 다음 구간이 있으면 환승역이다.
 export interface RideLeg {
   line: string;
@@ -72,6 +59,8 @@ export interface RideLeg {
   stops: number;
 }
 
+// 핀 하나 → 목적지 하나. 양 끝 후보 역 중 가장 빠른 조합이다. 지하철로 이어지지 않으면 minutes·subway_minutes·transfers 가
+// null 이고 양 끝은 가장 가까운 역이다.
 export interface TimetableCell {
   // 핀 접근 + 승강장 2분 + 역→역 + 승강장 2분 + 목적지 접근
   minutes: number | null;
@@ -80,14 +69,16 @@ export interface TimetableCell {
   transfers: number | null;
   // 탄 구간(탄 순서). 같은 역이거나 이어지지 않으면 빈 목록
   legs: RideLeg[];
-  // 양 끝 접근 중 하나라도 공식 추정이다
+  // 고른 양 끝 접근 중 하나라도 공식 추정이다
   estimated: boolean;
-  alternatives: AlternativeTime[];
+  // 핀 → 탄 역, 내린 역 → 목적지
+  start: Access;
+  end: Access;
 }
 
 // POST /timetable 응답. pins·destinations 는 요청 순서이고, cells[i][j] 는 핀 i → 목적지 j 다.
 export interface Timetable {
-  pins: PinTimes[];
-  destinations: DestinationTimes[];
+  pins: PointTimes[];
+  destinations: PointTimes[];
   cells: TimetableCell[][];
 }

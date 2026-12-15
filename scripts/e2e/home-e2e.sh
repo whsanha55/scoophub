@@ -52,10 +52,11 @@ BODY='{"pins": [{"name": "집", "lat": 37.499, "lng": 127.000}], "destinations":
 expect_super_only POST /api/home/timetable "$BODY"
 step "시간표" 200 POST /api/home/timetable "$BODY" "$SUPER"
 # 200 + 120 + 900(역1→역4: 대기 120 + 240 + 환승 60 + 대기 300 + 180) + 120 + 200 = 1540초 → 26분
-expect '.data.pins[0].access.station.name' '역1'
-expect '.data.pins[0].access.method' 'WALK'
-expect '.data.pins[0].alternatives | length' '3'
-expect '.data.destinations[0].access.station.name' '역4'
+expect '.data.pins[0].candidates[0].station.name' '역1'
+expect '.data.pins[0].candidates[0].method' 'WALK'
+expect '.data.pins[0].candidates | length' '2'
+expect '.data.destinations[0].candidates[0].station.name' '역4'
+expect '.data.cells[0][0].start.station.name' '역1'
 expect '.data.cells[0][0].minutes' '26'
 expect '.data.cells[0][0].subway_minutes' '15'
 expect '.data.cells[0][0].transfers' '1'
