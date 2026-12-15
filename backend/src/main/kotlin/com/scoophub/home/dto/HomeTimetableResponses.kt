@@ -5,10 +5,8 @@ import com.scoophub.home.vo.HomeAccess
 import com.scoophub.home.vo.HomeCellTime
 import com.scoophub.home.vo.HomeNearStation
 import com.scoophub.home.vo.HomeTimetable
+import com.scoophub.home.vo.minutesOf
 import io.swagger.v3.oas.annotations.media.Schema
-
-/** 초를 분으로 반올림한다 */
-private fun minutesOf(seconds: Int): Int = (seconds + 30) / 60
 
 data class HomeStationResponse(
     @field:Schema(description = "역 ID (subway_stations)", example = "150")

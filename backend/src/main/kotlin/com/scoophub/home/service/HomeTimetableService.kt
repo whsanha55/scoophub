@@ -19,6 +19,7 @@ import com.scoophub.home.vo.HomeNearStation
 import com.scoophub.home.vo.HomePinAccess
 import com.scoophub.home.vo.HomeSubwayRide
 import com.scoophub.home.vo.HomeTimetable
+import com.scoophub.home.vo.minutesOf
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -54,11 +55,12 @@ class HomeTimetableService(
         if (graph.isEmpty()) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, NO_SUBWAY_DATA)
         }
+        val kakao = KakaoCalls()
         val pins = candidateRepository.findByNoteIdOrderById(noteId).map { candidate ->
             val near = graph.nearestStations(candidate.lat, candidate.lng, 1 + ALTERNATIVE_COUNT)
             HomePinAccess(
                 candidateId = requireNotNull(candidate.id),
-                access = measureAccess(candidate.lat, candidate.lng, near.first(), toStation = true),
+                access = measureAccess(kakao, candidate.lat, candidate.lng, near.first(), toStation = true),
                 alternatives = near.drop(1),
             )
         }
@@ -67,7 +69,7 @@ class HomeTimetableService(
             val near = graph.nearestStations(destination.lat, destination.lng, 1).first()
             HomeDestinationAccess(
                 destinationId = requireNotNull(destination.id),
-                access = measureAccess(destination.lat, destination.lng, near, toStation = false),
+                access = measureAccess(kakao, destination.lat, destination.lng, near, toStation = false),
             )
         }
 
@@ -89,7 +91,8 @@ class HomeTimetableService(
                     alternatives = pin.alternatives.mapNotNull { alt ->
                         ride(alt.station.id, end.station.station.id)?.let {
                             val altSeconds = total(estimateSeconds(alt.distanceM), it, end.seconds)
-                            val faster = seconds == null || altSeconds < seconds
+                            // 화면에 보이는 분으로 비교한다 — 30분 vs 30분을 "더 빠름"으로 내지 않는다
+                            val faster = seconds == null || minutesOf(altSeconds) < minutesOf(seconds)
                             HomeAlternativeTime(alt.station.id, altSeconds, faster)
                         }
                     },
@@ -105,17 +108,28 @@ class HomeTimetableService(
         return startSeconds + platform + ride.seconds + endSeconds
     }
 
+    /** 요청 하나의 카카오 상태 — 카카오가 막히면(429·5xx·timeout) 남은 점은 부르지 않는다. 점마다 순서대로 부르므로 timeout 이 쌓이지 않게 한다 */
+    private class KakaoCalls {
+        var down = false
+    }
+
     /**
      * 점 ↔ 역 접근 시간. [toStation] 이면 점 → 역(핀), 아니면 역 → 점(목적지) 방향으로 잰다.
      * 카카오 실패·경로 없음·일일 상한이면 직선 공식으로 추정한다
      */
-    private fun measureAccess(lat: Double, lng: Double, near: HomeNearStation, toStation: Boolean): HomeAccess {
+    private fun measureAccess(
+        kakao: KakaoCalls,
+        lat: Double,
+        lng: Double,
+        near: HomeNearStation,
+        toStation: Boolean,
+    ): HomeAccess {
         val walk = near.distanceM <= WALK_LIMIT_M
         val kind = if (walk) API_KIND_WALK else MODE_TRANSIT
         val station = near.station
         val (startLat, startLng, endLat, endLng) =
             if (toStation) listOf(lat, lng, station.lat, station.lng) else listOf(station.lat, station.lng, lat, lng)
-        val seconds = if (!reserve(kind)) {
+        val seconds = if (kakao.down || !reserve(kind)) {
             null
         } else {
             try {
@@ -127,6 +141,8 @@ class HomeTimetableService(
             } catch (e: KakaoApiException) {
                 // 로그에는 종류·상태 코드만 — 좌표는 남기지 않는다
                 log.warn { "home access measure failed. kind=$kind, status=${e.statusCode}" }
+                val status = e.statusCode
+                if (status == null || status == HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR) kakao.down = true
                 null
             } catch (e: KakaoRouteNotFoundException) {
                 null
@@ -159,6 +175,8 @@ class HomeTimetableService(
         private const val DETOUR = 1.3
         private const val METRES_PER_MINUTE = 65.0
         private const val SECONDS_PER_MINUTE = 60
+        private const val HTTP_TOO_MANY_REQUESTS = 429
+        private const val HTTP_SERVER_ERROR = 500
 
         private const val NOTE_NOT_FOUND = "노트를 찾을 수 없습니다"
         private const val NO_SUBWAY_DATA = "지하철 데이터가 없습니다"

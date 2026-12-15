@@ -16,13 +16,17 @@ import kotlin.math.sqrt
 
 /**
  * 수도권 지하철 그래프(#382) — 가까운 역 찾기와 역 → 역 최단 경로.
- * 노드는 노선별 역이다. 출발역의 노드에 탈 때 그 노선 배차 간격의 절반을, 환승 구간을 지날 때 갈아탈 노선 배차의 절반을 기다린다고 본다
+ * 노드는 노선별 역이다. 출발역의 노드에 탈 때 그 노선 배차 간격의 절반을, 환승 구간을 지날 때 갈아탈 노선 배차의 절반을 기다린다고 본다.
+ * 같은 노선 안에서 갈래가 나뉘는 역([BRANCH_TURNS])은 노드를 갈래별로 나눠, 직통이 없는 갈래 사이를 환승으로 잇는다
  */
 class HomeSubwayGraph(
     val stations: List<HomeSubwayStationRow>,
-    nodes: List<HomeSubwayNodeRow>,
-    edges: List<HomeSubwayEdgeRow>,
+    rawNodes: List<HomeSubwayNodeRow>,
+    rawEdges: List<HomeSubwayEdgeRow>,
 ) {
+    private val split = splitBranches(stations, rawNodes, rawEdges)
+    private val nodes = split.first
+    private val edges = split.second
     private val nodeIndex: Map<Long, Int> = nodes.withIndex().associate { (i, node) -> node.id to i }
     private val nodeStation: LongArray = LongArray(nodes.size) { nodes[it].stationId }
     private val halfHeadway: IntArray = IntArray(nodes.size) { nodes[it].headwaySeconds / 2 }
@@ -30,7 +34,8 @@ class HomeSubwayGraph(
     private val outgoing: List<List<HomeSubwayEdgeRow>> =
         edges.groupBy { it.fromNodeId }.let { byFrom -> nodes.map { byFrom[it.id].orEmpty() } }
 
-    fun isEmpty(): Boolean = stations.isEmpty()
+    /** 데이터를 넣는 도중(역만 있고 노드·구간이 없음)도 빈 그래프로 본다 */
+    fun isEmpty(): Boolean = stations.isEmpty() || nodes.isEmpty() || edges.isEmpty()
 
     /** 직선거리로 가까운 역 [count] 개 (가까운 순) */
     fun nearestStations(lat: Double, lng: Double, count: Int): List<HomeNearStation> = stations
@@ -79,6 +84,57 @@ class HomeSubwayGraph(
     companion object {
         private const val EARTH_RADIUS_M = 6_371_000.0
 
+        /**
+         * 같은 노선 안에서 갈래가 나뉘는 역 — (갈라지는 역, 갈래 A 쪽 옆 역, 갈래 B 쪽 옆 역). A ↔ B 는 직통 열차가 없어 갈아탄다.
+         * 노드가 노선별 역이라 데이터만으로는 갈래를 구분하지 못한다 (#387). 2호선 성수·신정지선은 데이터에서 이미 다른 노선이다.
+         * ponytail: 손으로 적은 목록이다 — 노선이 늘면 build.py 에서 갈래를 노선으로 나누는 쪽으로 옮긴다
+         */
+        val BRANCH_TURNS = listOf(
+            Triple("구로", "구일", "가산디지털단지"), // 1호선 경인선 ↔ 경부선
+            Triple("금천구청", "석수", "광명"), // 1호선 경부선 ↔ 광명셔틀
+            Triple("병점", "세마", "서동탄"), // 1호선 천안 방면 ↔ 서동탄
+            Triple("강동", "길동", "둔촌동"), // 5호선 하남 방면 ↔ 마천 방면
+            Triple("가좌", "홍대입구", "신촌"), // 경의중앙선 용산 방면 ↔ 서울역 방면
+            Triple("상봉", "중랑", "광운대"), // 경춘선 청량리 방면 ↔ 광운대
+        )
+
+        /**
+         * 갈라지는 역의 노드 J 를 J(갈래 B 를 뺀 쪽)와 J'(갈래 A 를 뺀 쪽)로 나눈다. J ↔ J' 는 0초 환승이라
+         * A → B 로 가면 J' 노선 배차 절반을 기다리고 환승 1회가 붙는다. 다른 구간(본선·다른 노선 환승)은 둘 다에 잇는다
+         */
+        private fun splitBranches(
+            stations: List<HomeSubwayStationRow>,
+            nodes: List<HomeSubwayNodeRow>,
+            edges: List<HomeSubwayEdgeRow>,
+        ): Pair<List<HomeSubwayNodeRow>, List<HomeSubwayEdgeRow>> {
+            val stationOf = nodes.associate { it.id to it.stationId }
+            val nameOf = stations.associate { it.id to it.name }
+            val outNodes = nodes.toMutableList()
+            var outEdges = edges
+            var nextId = (nodes.maxOfOrNull { it.id } ?: 0) + 1
+            for ((junction, armA, armB) in BRANCH_TURNS) {
+                for (node in nodes.filter { nameOf[it.stationId] == junction }) {
+                    fun rideNeighbor(arm: String) = outEdges.firstOrNull {
+                        !it.transfer && it.fromNodeId == node.id && nameOf[stationOf[it.toNodeId]] == arm
+                    }?.toNodeId
+                    val a = rideNeighbor(armA) ?: continue
+                    val b = rideNeighbor(armB) ?: continue
+                    val twin = node.copy(id = nextId++)
+                    outNodes += twin
+                    outEdges = outEdges.flatMap { e ->
+                        when {
+                            e.fromNodeId == node.id && e.toNodeId == b -> listOf(e.copy(fromNodeId = twin.id))
+                            e.fromNodeId == b && e.toNodeId == node.id -> listOf(e.copy(toNodeId = twin.id))
+                            e.fromNodeId == node.id && e.toNodeId != a -> listOf(e, e.copy(fromNodeId = twin.id))
+                            e.toNodeId == node.id && e.fromNodeId != a -> listOf(e, e.copy(toNodeId = twin.id))
+                            else -> listOf(e)
+                        }
+                    } + HomeSubwayEdgeRow(node.id, twin.id, true, 0) + HomeSubwayEdgeRow(twin.id, node.id, true, 0)
+                }
+            }
+            return outNodes to outEdges
+        }
+
         /** 두 좌표 사이 직선거리(m) — 하버사인 */
         fun distanceM(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
             val dLat = Math.toRadians(lat2 - lat1)
@@ -102,7 +158,7 @@ class HomeSubwayGraphLoader(private val subwayQueryRepository: HomeSubwayQueryRe
 
     fun graph(): HomeSubwayGraph = cached ?: HomeSubwayGraph(
         stations = subwayQueryRepository.findStations(),
-        nodes = subwayQueryRepository.findNodes(),
-        edges = subwayQueryRepository.findEdges(),
+        rawNodes = subwayQueryRepository.findNodes(),
+        rawEdges = subwayQueryRepository.findEdges(),
     ).also { if (!it.isEmpty()) cached = it }
 }
