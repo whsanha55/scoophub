@@ -71,9 +71,8 @@ scoophub:
     # 자동 라우트 생성(provisioner)이 쓰는 기본 채널: telegram | discord
     default-channel: ${NOTIFY_DEFAULT_CHANNEL:discord}
   kakao:
-    # 사는곳 비교 — 장소·주소 검색, 대중교통 경로, 카카오내비 예상 운행. 발급: developers.kakao.com (REST API 키)
+    # 사는곳 비교 — 장소·주소 검색, 대중교통·도보 경로. 발급: developers.kakao.com (REST API 키)
     rest-api-key: ${KAKAO_REST_API_KEY:}
     dapi-url: ${KAKAO_DAPI_URL:https://dapi.kakao.com}
-    navi-url: ${KAKAO_NAVI_URL:https://apis-navi.kakaomobility.com}
-    # 요청(다리 하나)당 연결·읽기 timeout
+    # 요청 하나당 연결·읽기 timeout
     timeout: ${KAKAO_TIMEOUT:5s}

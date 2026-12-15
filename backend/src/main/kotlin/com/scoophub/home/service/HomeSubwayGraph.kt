@@ -17,22 +17,37 @@ import kotlin.math.sqrt
 /**
  * 수도권 지하철 그래프(#382) — 가까운 역 찾기와 역 → 역 최단 경로.
  * 노드는 노선별 역이다. 출발역의 노드에 탈 때 그 노선 배차 간격의 절반을, 환승 구간을 지날 때 갈아탈 노선 배차의 절반을 기다린다고 본다.
- * 같은 노선 안에서 갈래가 나뉘는 역([BRANCH_TURNS])은 노드를 갈래별로 나눠, 직통이 없는 갈래 사이를 환승으로 잇는다
+ * 같은 노선 안에서 갈래가 나뉘는 역([BRANCH_TURNS])은 노드를 갈래별로 나눠, 직통이 없는 갈래 사이를 환승으로 잇는다.
+ * 같은 노선의 일반 ↔ 급행·직통 갈아타기(9호선 등)는 열차를 기다리지만 환승 횟수에는 넣지 않는다
  */
 class HomeSubwayGraph(
     val stations: List<HomeSubwayStationRow>,
     rawNodes: List<HomeSubwayNodeRow>,
     rawEdges: List<HomeSubwayEdgeRow>,
 ) {
+    /** 노드 사이 한 방향 이동 — [wait] 면 도착 노드 노선의 배차 절반을 기다리고, [change] 는 환승 횟수에 더할 값이다 */
+    private class Arc(val to: Int, val seconds: Int, val wait: Boolean, val change: Int)
+
     private val split = splitBranches(stations, rawNodes, rawEdges)
-    private val nodes = split.first
-    private val edges = split.second
+    private val nodes = split.nodes
+    private val edges = split.edges
     private val nodeIndex: Map<Long, Int> = nodes.withIndex().associate { (i, node) -> node.id to i }
     private val nodeStation: LongArray = LongArray(nodes.size) { nodes[it].stationId }
     private val halfHeadway: IntArray = IntArray(nodes.size) { nodes[it].headwaySeconds / 2 }
     private val nodesOfStation: Map<Long, List<Int>> = nodes.indices.groupBy { nodes[it].stationId }
-    private val outgoing: List<List<HomeSubwayEdgeRow>> =
-        edges.groupBy { it.fromNodeId }.let { byFrom -> nodes.map { byFrom[it.id].orEmpty() } }
+    private val outgoing: List<List<Arc>> = edges.groupBy { it.fromNodeId }.let { byFrom ->
+        nodes.map { node ->
+            byFrom[node.id].orEmpty().mapNotNull { edge ->
+                val next = nodeIndex[edge.toNodeId] ?: return@mapNotNull null
+                val change = edge.transfer &&
+                    (
+                        (edge.fromNodeId to edge.toNodeId) in split.branchChanges ||
+                            baseLine(node) != baseLine(nodes[next])
+                        )
+                Arc(next, edge.durationSeconds, edge.transfer, if (change) 1 else 0)
+            }
+        }
+    }
 
     /** 데이터를 넣는 도중(역만 있고 노드·구간이 없음)도 빈 그래프로 본다 */
     fun isEmpty(): Boolean = stations.isEmpty() || nodes.isEmpty() || edges.isEmpty()
@@ -58,10 +73,10 @@ class HomeSubwayGraph(
         while (queue.isNotEmpty()) {
             val (cost, changes, node) = queue.poll()
             if (cost > seconds[node] || (cost == seconds[node] && changes > transfers[node])) continue
-            for (edge in outgoing[node]) {
-                val next = nodeIndex[edge.toNodeId] ?: continue
-                val nextCost = cost + edge.durationSeconds + if (edge.transfer) halfHeadway[next] else 0
-                val nextChanges = changes + if (edge.transfer) 1 else 0
+            for (arc in outgoing[node]) {
+                val next = arc.to
+                val nextCost = cost + arc.seconds + if (arc.wait) halfHeadway[next] else 0
+                val nextChanges = changes + arc.change
                 if (nextCost < seconds[next] || (nextCost == seconds[next] && nextChanges < transfers[next])) {
                     seconds[next] = nextCost
                     transfers[next] = nextChanges
@@ -81,8 +96,20 @@ class HomeSubwayGraph(
         return rides
     }
 
+    /** [splitBranches] 결과 — [branchChanges] 는 갈래 사이를 잇는 환승 구간(노드 id 쌍)이다 */
+    private class Split(
+        val nodes: List<HomeSubwayNodeRow>,
+        val edges: List<HomeSubwayEdgeRow>,
+        val branchChanges: Set<Pair<Long, Long>>,
+    )
+
     companion object {
         private const val EARTH_RADIUS_M = 6_371_000.0
+
+        /** "9호선 급행"·"1호선 경부급행"·"공항철도 직통" → 본 노선 이름. 지선(성수지선 등)은 다른 노선으로 남는다 */
+        private val EXPRESS_SUFFIX = Regex("""\s\S*(급행|직통)$""")
+
+        private fun baseLine(node: HomeSubwayNodeRow): String = node.lineName.replace(EXPRESS_SUFFIX, "")
 
         /**
          * 같은 노선 안에서 갈래가 나뉘는 역 — (갈라지는 역, 갈래 A 쪽 옆 역, 갈래 B 쪽 옆 역). A ↔ B 는 직통 열차가 없어 갈아탄다.
@@ -106,12 +133,13 @@ class HomeSubwayGraph(
             stations: List<HomeSubwayStationRow>,
             nodes: List<HomeSubwayNodeRow>,
             edges: List<HomeSubwayEdgeRow>,
-        ): Pair<List<HomeSubwayNodeRow>, List<HomeSubwayEdgeRow>> {
+        ): Split {
             val stationOf = nodes.associate { it.id to it.stationId }
             val nameOf = stations.associate { it.id to it.name }
             val outNodes = nodes.toMutableList()
             var outEdges = edges
             var nextId = (nodes.maxOfOrNull { it.id } ?: 0) + 1
+            val branchChanges = mutableSetOf<Pair<Long, Long>>()
             for ((junction, armA, armB) in BRANCH_TURNS) {
                 for (node in nodes.filter { nameOf[it.stationId] == junction }) {
                     fun rideNeighbor(arm: String) = outEdges.firstOrNull {
@@ -130,9 +158,11 @@ class HomeSubwayGraph(
                             else -> listOf(e)
                         }
                     } + HomeSubwayEdgeRow(node.id, twin.id, true, 0) + HomeSubwayEdgeRow(twin.id, node.id, true, 0)
+                    branchChanges += (node.id to twin.id)
+                    branchChanges += (twin.id to node.id)
                 }
             }
-            return outNodes to outEdges
+            return Split(outNodes, outEdges, branchChanges)
         }
 
         /** 두 좌표 사이 직선거리(m) — 하버사인 */

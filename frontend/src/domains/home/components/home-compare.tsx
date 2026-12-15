@@ -1,43 +1,129 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useHomeNotes } from "../hooks/use-home-notes";
+import { useLocalValue } from "@/hooks/use-local-value";
+import { homeApi } from "../lib/api";
+import { pointFromHistory, toTimetablePoint } from "../lib/forms";
+import type { PointItem } from "../lib/forms";
+import { HISTORY_STORAGE_KEY, appendHistory, parseHistory, storedHistory } from "../lib/history";
+import type { HistoryEntry } from "../lib/history";
 import type { KakaoMapProps } from "../lib/kakao-map";
-import { NotePicker } from "./note-picker";
-import { NoteWorkspace } from "./note-workspace";
+import { RequestSequence } from "../lib/request-sequence";
+import { DEFAULT_CONDITIONS } from "../lib/timetable";
+import type { Conditions } from "../lib/timetable";
+import type { Timetable, TimetableRequest } from "../types";
+import { ConditionPanel } from "./condition-panel";
+import { HistoryPanel } from "./history-panel";
+import { PointList } from "./point-list";
+import { TimetableView } from "./timetable-view";
 
-// 사는곳 비교 화면: 비교 노트 고르기·만들기와, 고른 노트의 내용.
+// 받은 시간표와 그때의 요청. 이름은 요청에서 읽는다 — 입력을 고쳐도 표는 부른 때의 이름 그대로 남는다.
+interface TimetableResult {
+  request: TimetableRequest;
+  timetable: Timetable;
+}
+
+// 목록 줄의 React key. 화면 안에서만 쓰여 저장하지 않는다.
+let keySeed = 0;
+const newKey = () => {
+  keySeed += 1;
+  return `point-${keySeed}`;
+};
+
+// 사는곳 비교 화면: 핀·목적지 입력 → "시간표 보기" → 시간표·접근 구간·조건과 순위. 서버는 아무것도 저장하지 않고,
+// 입력과 조건은 버튼을 누를 때마다 이 브라우저의 이력(localStorage)에 남는다.
 export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
-  const { notes, loading, error, fetchNotes, createNote, deleteNote } = useHomeNotes();
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [pins, setPins] = useState<PointItem[]>([]);
+  const [destinations, setDestinations] = useState<PointItem[]>([]);
+  const [conditions, setConditions] = useState<Conditions>(DEFAULT_CONDITIONS);
+  const [result, setResult] = useState<TimetableResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // 이력을 되살리면 진행 중이던 요청의 응답은 받지 않는다(lib/request-sequence).
+  const [requests] = useState(() => new RequestSequence());
+  const [storedValue, setStoredValue] = useLocalValue<unknown>(HISTORY_STORAGE_KEY, null);
+  const history = useMemo(() => parseHistory(storedValue), [storedValue]);
 
-  useEffect(() => {
-    void fetchNotes();
-  }, [fetchNotes]);
+  const kakaoCalls = pins.length + destinations.length;
+  const canRun = pins.length > 0 && destinations.length > 0 && !loading;
 
-  // 고른 노트가 없거나 지워졌으면 목록의 첫 노트(최근에 연 노트)를 연다.
-  const activeId = notes.some((note) => note.id === selectedId) ? selectedId : (notes[0]?.id ?? null);
+  const showTimetable = async () => {
+    if (!canRun) return;
+    const request: TimetableRequest = {
+      pins: pins.map(toTimetablePoint),
+      destinations: destinations.map(toTimetablePoint),
+    };
+    setStoredValue(storedHistory(appendHistory(history, { savedAt: new Date().toISOString(), ...request, conditions })));
+    const id = requests.next();
+    setLoading(true);
+    setError(null);
+    try {
+      const timetable = await homeApi.timetable(request);
+      if (requests.isCurrent(id)) setResult({ request, timetable });
+    } catch (err) {
+      if (requests.isCurrent(id)) setError(err instanceof Error ? err.message : "시간표 조회 실패");
+    } finally {
+      if (requests.isCurrent(id)) setLoading(false);
+    }
+  };
 
-  const create = async (title: string): Promise<boolean> => {
-    const created = await createNote(title);
-    if (created === null) return false;
-    setSelectedId(created.id);
-    return true;
+  // 이력의 입력·조건을 입력칸에 되살린다. 지난 시간표는 다른 입력의 것이라 치운다.
+  const restore = (entry: HistoryEntry) => {
+    requests.next();
+    setPins(entry.pins.map((point) => pointFromHistory(point, newKey())));
+    setDestinations(entry.destinations.map((point) => pointFromHistory(point, newKey())));
+    setConditions(entry.conditions);
+    setResult(null);
+    setLoading(false);
+    setError(null);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="space-y-1">
         <h1 className="text-2xl font-bold">사는곳 비교</h1>
-        <NotePicker
-          notes={notes}
-          selectedId={activeId}
-          onSelect={setSelectedId}
-          onCreate={create}
-          onDelete={deleteNote}
+        <p className="text-sm text-muted-foreground">
+          핀(출발하는 곳)과 목적지를 넣고 지하철 기준 이동 시간을 한 표로 비교해요.
+        </p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <PointList
+          kindLabel="핀"
+          description="출발하는 곳 — 각자 사는 곳이나 후보 집"
+          namePlaceholder="예: 판교 백현동 아파트"
+          items={pins}
+          onChange={setPins}
+          newKey={newKey}
+          kakaoJsKey={kakaoJsKey}
+          kakaoJsSdkUrl={kakaoJsSdkUrl}
+        />
+        <PointList
+          kindLabel="목적지"
+          description="가는 곳 — 직장이나 모임 후보 장소"
+          namePlaceholder="예: 회사"
+          items={destinations}
+          onChange={setDestinations}
+          newKey={newKey}
+          kakaoJsKey={kakaoJsKey}
+          kakaoJsSdkUrl={kakaoJsSdkUrl}
         />
       </div>
+
+      <div className="space-y-2">
+        <Button onClick={() => void showTimetable()} disabled={!canRun} className="cursor-pointer">
+          {loading ? "시간표 계산 중…" : "시간표 보기"}
+        </Button>
+        <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+          <li>카카오 길찾기를 핀 수 + 목적지 수(= {kakaoCalls}건)만큼 부릅니다.</li>
+          <li>역까지 1.2km가 넘는 점의 대중교통 접근 시간은 조회 시각 기준이에요.</li>
+          {(pins.length === 0 || destinations.length === 0) && <li>핀과 목적지를 하나 이상씩 넣어 주세요.</li>}
+        </ul>
+      </div>
+
+      <HistoryPanel entries={history} onRestore={restore} />
 
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -45,16 +131,23 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
         </p>
       )}
 
-      {activeId === null ? (
-        loading ? (
-          <Skeleton className="h-40 rounded-xl" />
-        ) : (
-          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            비교 노트가 없습니다. 제목을 넣고 &quot;노트 생성&quot;을 누른 뒤 목적지와 후보지를 추가하세요.
-          </p>
-        )
-      ) : (
-        <NoteWorkspace key={activeId} noteId={activeId} kakaoJsKey={kakaoJsKey} kakaoJsSdkUrl={kakaoJsSdkUrl} />
+      {loading && result === null && (
+        <div className="space-y-3" aria-busy="true" aria-label="시간표 계산 중">
+          <Skeleton className="h-16 rounded-xl" />
+          <Skeleton className="h-48 rounded-xl" />
+        </div>
+      )}
+
+      {result !== null && (
+        <div className={loading ? "space-y-6 opacity-60" : "space-y-6"} aria-busy={loading}>
+          <TimetableView request={result.request} timetable={result.timetable} />
+          <ConditionPanel
+            conditions={conditions}
+            onChange={setConditions}
+            request={result.request}
+            timetable={result.timetable}
+          />
+        </div>
       )}
     </div>
   );

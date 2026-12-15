@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useLocalValue } from "../../lib/local-value";
+import { useLocalValue } from "@/hooks/use-local-value";
 import { ChessBoard, chessCapturedGlyph } from "./chess-board";
 import {
   CHESS_DEFAULT_RULE,

@@ -39,7 +39,6 @@ class KakaoPropertiesTest {
         // then
         assertThat(props.kakao.restApiKey).isEmpty()
         assertThat(props.kakao.dapiUrl).isEqualTo("https://dapi.kakao.com")
-        assertThat(props.kakao.naviUrl).isEqualTo("https://apis-navi.kakaomobility.com")
         assertThat(props.kakao.timeout).isEqualTo(Duration.ofSeconds(5))
     }
 
@@ -48,7 +47,6 @@ class KakaoPropertiesTest {
         // given
         val env = mapOf(
             "KAKAO_DAPI_URL" to "http://127.0.0.1:28089/kakao",
-            "KAKAO_NAVI_URL" to "http://127.0.0.1:28089/kakao-navi",
             "KAKAO_TIMEOUT" to "2s",
         )
 
@@ -57,7 +55,6 @@ class KakaoPropertiesTest {
 
         // then
         assertThat(props.kakao.dapiUrl).isEqualTo("http://127.0.0.1:28089/kakao")
-        assertThat(props.kakao.naviUrl).isEqualTo("http://127.0.0.1:28089/kakao-navi")
         assertThat(props.kakao.timeout).isEqualTo(Duration.ofSeconds(2))
     }
 
@@ -73,7 +70,6 @@ class KakaoPropertiesTest {
         // then
         assertThat(props.kakao.restApiKey).isEqualTo("e2e-kakao-key")
         assertThat(props.kakao.dapiUrl).isEqualTo("http://127.0.0.1:28089/kakao")
-        assertThat(props.kakao.naviUrl).isEqualTo("http://127.0.0.1:28089/kakao-navi")
         assertThat(props.kakao.timeout).isEqualTo(Duration.ofSeconds(5))
     }
 

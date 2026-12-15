@@ -1,6 +1,5 @@
 package com.scoophub.external.kakao
 
-import com.scoophub.external.kakao.dto.KakaoTransitRoute
 import com.scoophub.global.config.ScoophubProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.startsWith
@@ -32,13 +31,11 @@ class KakaoTransitClientTest @Autowired constructor(
     private val client: KakaoTransitClient,
     private val server: MockRestServiceServer,
 ) {
-    /** 좌표가 관심사인 첫 테스트만 client.route 에 직접 넘긴다. 나머지는 같은 좌표를 짧게 부른다 */
-    private fun findRoute(startName: String? = null, endName: String? = null) =
-        client.route(126.9413, 37.4826, 126.9816, 37.4745, startName, endName)
+    private fun findRoute() = client.minutes(126.9413, 37.4826, 126.9816, 37.4745)
 
     @Test
-    fun `출발 도착 좌표와 이름을 보내 시간순이 아닌 경로 중 가장 빠른 것을 고른다`() {
-        // given — routes 는 느린 것, 빠른 것, 가장 느린 것 순서다. queryParam 매처는 디코딩하지 않는다
+    fun `출발 도착 좌표를 보내 시간순이 아닌 경로 중 가장 빠른 것의 시간을 고른다`() {
+        // given — routes 는 느린 것, 빠른 것, 가장 느린 것 순서다
         server.expect(requestTo(startsWith("https://dapi.kakao.com/v2/routing/publictraffic?")))
             .andExpect(method(HttpMethod.GET))
             .andExpect(header("Authorization", "KakaoAK test-key"))
@@ -48,111 +45,14 @@ class KakaoTransitClientTest @Autowired constructor(
             .andExpect(queryParam("end_y", "37.4745"))
             .andExpect(queryParam("input_coord", "WGS84"))
             .andExpect(queryParam("output_coord", "WGS84"))
-            .andExpect(queryParam("s_name", "%EB%B4%89%EC%B2%9C%EB%8F%99"))
-            .andExpect(queryParam("e_name", "%EC%82%AC%EB%8B%B9%EC%97%AD"))
-            .andExpect(queryParamCount(8))
-            .andRespond(withSuccess(TRANSIT_RESPONSE, MediaType.APPLICATION_JSON))
-
-        // when
-        val route = client.route(126.9413, 37.4826, 126.9816, 37.4745, "봉천동", "사당역")
-
-        // then — 두 번째 경로(1,830초 → 31분). 30.5분을 31분으로 반올림한다
-        assertThat(route.minutes).isEqualTo(31)
-        assertThat(route.fareWon).isEqualTo(1500)
-        assertThat(route.transfers).isEqualTo(2)
-        assertThat(route.distanceM).isEqualTo(8150)
-        assertThat(route.routeType).isEqualTo("BUS_AND_SUBWAY")
-        server.verify()
-    }
-
-    @Test
-    fun `요약은 중복 없는 노선명과 환승 횟수를 담는다`() {
-        // given
-        server.expectTransit(TRANSIT_RESPONSE)
-
-        // when
-        val route = findRoute()
-
-        // then — 관악01 을 두 번 타지만 노선명은 한 번만. 도보 시간은 넣지 않는다(실제 응답의 단계에는 소요 시간이 없다)
-        assertThat(route.summary).isEqualTo("7호선 → 관악01, 환승 2회")
-        server.verify()
-    }
-
-    @Test
-    fun `요금 환승 거리가 없으면 비우고 노선이 없는 요약은 비워 둔다`() {
-        // given — 걷기만 있는 경로(노선 없음). 선택 필드(fare, transfers, totalDistance)는 응답에 없다
-        server.expectTransit(
-            """
-            {
-              "routes": [
-                {
-                  "properties": {"type": "BUS", "totalTime": 700},
-                  "steps": [
-                    {"properties": {"type": "WALKING", "duration": 400}},
-                    {"properties": {"type": "WALKING", "duration": 300}}
-                  ]
-                }
-              ]
-            }
-            """.trimIndent(),
-        )
-
-        // when
-        val route = findRoute()
-
-        // then
-        assertThat(route.minutes).isEqualTo(12)
-        assertThat(route.fareWon).isNull()
-        assertThat(route.transfers).isNull()
-        assertThat(route.distanceM).isNull()
-        assertThat(route.summary).isEmpty()
-        server.verify()
-    }
-
-    @Test
-    fun `카카오맵 링크는 출발 도착 이름을 인코딩해 이름 위도 경도 순으로 만든다`() {
-        // given
-        server.expectTransit(TRANSIT_RESPONSE)
-
-        // when
-        val route = findRoute("봉천동", "사당역")
-
-        // then
-        assertThat(route.landingUrl).isEqualTo(
-            "https://map.kakao.com/link/by/traffic/%EB%B4%89%EC%B2%9C%EB%8F%99,37.4826,126.9413/%EC%82%AC%EB%8B%B9%EC%97%AD,37.4745,126.9816",
-        )
-        server.verify()
-    }
-
-    @Test
-    fun `이름이 없으면 이름 파라미터를 보내지 않고 링크의 이름 칸을 비운다`() {
-        // given — 좌표 4개와 좌표계 2개만 보낸다
-        server.expect(requestTo(startsWith("$DAPI_TRANSIT_URL?")))
             .andExpect(queryParamCount(6))
             .andRespond(withSuccess(TRANSIT_RESPONSE, MediaType.APPLICATION_JSON))
 
         // when
-        val route = findRoute()
+        val minutes = findRoute()
 
-        // then
-        assertThat(route.landingUrl).isEqualTo(
-            "https://map.kakao.com/link/by/traffic/,37.4826,126.9413/,37.4745,126.9816",
-        )
-        server.verify()
-    }
-
-    @Test
-    fun `링크의 이름에 쉼표와 공백이 있으면 인코딩한다`() {
-        // given
-        server.expectTransit(TRANSIT_RESPONSE)
-
-        // when — 쉼표는 링크의 구분자라 그대로 두면 출발 칸이 둘로 쪼개진다
-        val route = findRoute("카페, 병원")
-
-        // then
-        assertThat(route.landingUrl).isEqualTo(
-            "https://map.kakao.com/link/by/traffic/%EC%B9%B4%ED%8E%98%2C%20%EB%B3%91%EC%9B%90,37.4826,126.9413/,37.4745,126.9816",
-        )
+        // then — 두 번째 경로(1,830초 → 31분). 30.5분을 31분으로 반올림한다
+        assertThat(minutes).isEqualTo(31)
         server.verify()
     }
 

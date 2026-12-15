@@ -37,7 +37,9 @@ object HomeSubwayFixture {
     )
     private val headways = mapOf(1L to 240, 2L to 600)
 
-    val nodes = nodeLines.map { (id, station, line) -> HomeSubwayNodeRow(id, station, headways.getValue(line)) }
+    val nodes = nodeLines.map { (id, station, line) ->
+        HomeSubwayNodeRow(id, station, "TEST_$line", headways.getValue(line))
+    }
 
     val edges = listOf(
         HomeSubwayEdgeRow(1, 2, false, 120),
@@ -140,7 +142,7 @@ class HomeSubwayGraphTest {
         val island = HomeSubwayStationRow(9005, "역5", 37.6, 127.1)
         val graph = HomeSubwayGraph(
             HomeSubwayFixture.stations + island,
-            HomeSubwayFixture.nodes + HomeSubwayNodeRow(6, island.id, 300),
+            HomeSubwayFixture.nodes + HomeSubwayNodeRow(6, island.id, "C선", 300),
             HomeSubwayFixture.edges,
         )
 
@@ -153,7 +155,7 @@ class HomeSubwayGraphTest {
         // given — 5호선(배차 240초): 천호 — 강동 — 길동, 강동 — 둔촌동. 길동 ↔ 둔촌동은 직통이 없다
         val names = listOf("천호", "강동", "길동", "둔촌동")
         val stations = names.mapIndexed { i, name -> HomeSubwayStationRow(100L + i, name, 37.5, 127.0 + i * 0.01) }
-        val nodes = stations.mapIndexed { i, station -> HomeSubwayNodeRow(10L + i, station.id, 240) }
+        val nodes = stations.mapIndexed { i, station -> HomeSubwayNodeRow(10L + i, station.id, "5호선", 240) }
         val edges = listOf(10L to 11L, 11L to 12L, 11L to 13L).flatMap { (a, b) ->
             listOf(HomeSubwayEdgeRow(a, b, false, 120), HomeSubwayEdgeRow(b, a, false, 120))
         }
@@ -175,5 +177,50 @@ class HomeSubwayGraphTest {
         assertThat(HomeSubwayGraph(HomeSubwayFixture.stations, HomeSubwayFixture.nodes, emptyList()).isEmpty()).isTrue()
         assertThat(HomeSubwayGraph(HomeSubwayFixture.stations, emptyList(), emptyList()).isEmpty()).isTrue()
         assertThat(graph.isEmpty()).isFalse()
+    }
+
+    @Test
+    fun `같은 노선 일반에서 급행으로 갈아타면 기다리지만 환승으로 세지 않는다`() {
+        // given — 9호선(배차 300초): 역1 — 역2 — 역3, 9호선 급행(배차 600초): 역2 — 역4. 역2에서 일반 ↔ 급행 30초
+        val stations = (1..4).map { HomeSubwayStationRow(200L + it, "역$it", 37.5, 127.0 + it * 0.01) }
+        val nodes = listOf(
+            HomeSubwayNodeRow(21, 201, "9호선", 300),
+            HomeSubwayNodeRow(22, 202, "9호선", 300),
+            HomeSubwayNodeRow(23, 203, "9호선", 300),
+            HomeSubwayNodeRow(32, 202, "9호선 급행", 600),
+            HomeSubwayNodeRow(34, 204, "9호선 급행", 600),
+        )
+        val edges = listOf(21L to 22L, 22L to 23L, 32L to 34L).flatMap { (a, b) ->
+            listOf(HomeSubwayEdgeRow(a, b, false, 120), HomeSubwayEdgeRow(b, a, false, 120))
+        } + HomeSubwayEdgeRow(22, 32, true, 30) + HomeSubwayEdgeRow(32, 22, true, 30)
+        val graph = HomeSubwayGraph(stations, nodes, edges)
+
+        // when / then — 대기 150 + 120 + 30 + 급행 대기 300 + 120 = 720초, 환승 0회
+        assertThat(graph.ridesFrom(201)[204]).isEqualTo(HomeSubwayRide(720, 0))
+    }
+
+    @Test
+    fun `시간이 같으면 환승이 적은 경로를 고른다`() {
+        // given — A선(배차 0): 역1 — 역2 직행 300초, 또는 역1 — 역3 100초에서 B선(배차 0)으로 갈아타 역3 — 역2 200초
+        val stations = (1..3).map { HomeSubwayStationRow(300L + it, "역$it", 37.5, 127.0 + it * 0.01) }
+        val nodes = listOf(
+            HomeSubwayNodeRow(41, 301, "A선", 0),
+            HomeSubwayNodeRow(42, 302, "A선", 0),
+            HomeSubwayNodeRow(43, 303, "A선", 0),
+            HomeSubwayNodeRow(53, 303, "B선", 0),
+            HomeSubwayNodeRow(52, 302, "B선", 0),
+        )
+        val edges = listOf(
+            HomeSubwayEdgeRow(41, 43, false, 100),
+            HomeSubwayEdgeRow(43, 53, true, 0),
+            HomeSubwayEdgeRow(53, 52, false, 200),
+            HomeSubwayEdgeRow(41, 42, false, 300),
+        )
+
+        // when / then — 둘 다 300초. 환승 없는 직행을 고른다
+        assertThat(HomeSubwayGraph(stations, nodes, edges).ridesFrom(301)[302]).isEqualTo(HomeSubwayRide(300, 0))
+        // 간선 순서를 바꿔도 같다 — 먼저 찾은 경로에 끌리지 않는다
+        assertThat(HomeSubwayGraph(stations, nodes, edges.reversed()).ridesFrom(301)[302])
+            .isEqualTo(HomeSubwayRide(300, 0))
     }
 }

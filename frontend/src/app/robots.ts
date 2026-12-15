@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      // 사는곳 비교(/where-to-live)는 개인 비교 노트라 로그인이 필요하다 — 검색 노출에서 뺀다.
+      // 사는곳 비교(/where-to-live)는 관리자 전용 개인 도구라 로그인이 필요하다 — 검색 노출에서 뺀다.
       disallow: ["/system", "/hotdeal", "/where-to-live", "/login", "/auth", "/api/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

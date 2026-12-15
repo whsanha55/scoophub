@@ -44,7 +44,7 @@ const navItems = [
 
 function AppSidebar() {
   const pathname = usePathname();
-  // 비로그인(user=null)은 '시스템 관리'를 숨김. '핫딜'은 개인 추천 피드라, '사는곳'은 개인 비교 노트라
+  // 비로그인(user=null)은 '시스템 관리'를 숨김. '핫딜'은 개인 추천 피드라, '사는곳'은 관리자 전용 개인 도구라
   // 관리자에게만 노출.
   const { user } = useAuth();
   const visibleNavItems = navItems.filter((item) => {
