@@ -34,7 +34,7 @@ CREATE TABLE subway_station_nodes (
 
 -- 열차 이동(ride: 다음 정차역까지, 그 역 정차 포함)과 환승 도보(transfer). 방향마다 한 행
 -- is_fallback: 환승 CSV에 그 방향이 없어 채운 환승 구간 (반대 방향 값, 같은 역 또는 CSV 전체의 가장 오래 걸리는 값,
---              같은 노선 일반↔급행 고정값)
+--              같은 노선 일반↔급행·같은 승강장 환승(scripts/subway/transfer_manual.csv) 고정값)
 CREATE TABLE subway_edges (
     id               BIGINT PRIMARY KEY,
     from_node_id     BIGINT NOT NULL REFERENCES subway_station_nodes (id),
