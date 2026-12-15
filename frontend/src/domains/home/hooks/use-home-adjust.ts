@@ -1,16 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { adjustmentError, adjustmentFromNote, notePatchFrom } from "../lib/adjust";
+import { adjustmentFromNote, notePatchFrom } from "../lib/adjust";
 import type { AdjustmentValues } from "../lib/adjust";
 import { homeApi } from "../lib/api";
 import type { NoteDetail, NoteSummary } from "../types";
 
-// 슬라이더를 놓은 뒤 이 시간이 지나면 저장한다(끌고 있는 동안 요청을 쌓지 않는다).
+// 입력을 멈춘 뒤 이 시간이 지나면 저장한다(입력하는 동안 요청을 쌓지 않는다).
 const SAVE_DELAY_MS = 600;
 
-// 기준(평점 가중치·예산·전환율·연비·유류비) 조정. 바꾸면 바로 로컬 점수에 반영하고(연비·유류비는 점수에 쓰지 않는다),
-// 잠시 뒤 노트에 저장한다.
+// 자차 기준(연비·유류비) 조정. 바꾸면 잠시 뒤 노트에 저장한다(자차 비용은 서버가 이 값으로 계산한다).
 // 입력 칸은 초안으로만 제어되고 서버 응답이 초안을 덮어쓰지 않아서 저장 중에도 포커스·캐럿이 유지된다.
 // 저장 응답에 서버가 실제로 저장한 값이 있어서, 서버가 다르게 저장한 값은 초안을 내려놓을 때 노트 값을 따른다.
 export function useHomeAdjust(note: NoteDetail | null, onSaved: (summary: NoteSummary) => void) {
@@ -24,7 +23,7 @@ export function useHomeAdjust(note: NoteDetail | null, onSaved: (summary: NoteSu
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
-  // 서버에 저장된 기준 값. 노트 객체가 바뀔 때만 다시 만들어 scoreCandidates 가 매 렌더에 도는 일이 없게 한다.
+  // 서버에 저장된 기준 값. 노트 객체가 바뀔 때만 다시 만든다.
   const savedValues = useMemo(() => (note === null ? null : adjustmentFromNote(note)), [note]);
   const values = draft ?? savedValues;
 
@@ -41,12 +40,6 @@ export function useHomeAdjust(note: NoteDetail | null, onSaved: (summary: NoteSu
       const latest = latestRef.current;
       const saved = savedRef.current;
       if (note === null || latest === null || saved === null) return;
-      // 서버가 거절할 기준(가중치 합 0)은 보내지 않고 바로 알린다.
-      const problem = adjustmentError(latest);
-      if (problem !== null) {
-        setError(problem);
-        return;
-      }
       const patch = notePatchFrom(latest, saved);
       if (Object.keys(patch).length === 0) return;
       setSaving(true);

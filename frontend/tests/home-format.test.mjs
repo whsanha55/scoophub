@@ -2,26 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./helpers/alias-hooks.mjs";
 
-// 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다(format 이 score 의 상수를 쓴다).
+// 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
 const {
-  budgetLabel,
   confidenceLabel,
-  costBreakdownLine,
-  costScoreReason,
-  formatDailyRoundTrip,
   formatDestinationLine,
-  formatHousingLine,
   formatKilometers,
   formatKstShort,
   formatLegMinutes,
   formatMeasureResult,
   formatMinutes,
-  formatPercent,
-  formatScore,
   formatWon,
-  formatWan,
   kakaoMapHref,
-  kindLabel,
   legFareLabel,
   legTimeLabel,
   legWarnings,
@@ -43,42 +34,10 @@ test("구간 통상 시간은 '분±오차분' — 22±2분, 41.5±2분. 오차�
   assert.equal(formatLegMinutes(21, null), "21분");
 });
 
-test("하루 왕복은 분을 정수로 반올림해 'N±오차분' — 50.4±4 → 50±4분", () => {
-  assert.equal(formatDailyRoundTrip(50.4, 4), "50±4분");
-  assert.equal(formatDailyRoundTrip(73.2, 4), "73±4분");
-  assert.equal(formatDailyRoundTrip(120.4, 4), "120±4분");
-  // 임시값·예측만 있는 후보는 오차가 없다
-  assert.equal(formatDailyRoundTrip(54.4, 0), "54분");
-});
-
-test("만원은 십진 반올림으로 소수 1자리 — 133.35만은 133.4만, 96.03만은 96.0만", () => {
-  assert.equal(formatWan(133.35), "133.4만");
-  assert.equal(formatWan(96.03), "96.0만");
-  assert.equal(formatWan(90.58333333333334), "90.6만");
-  // 기획서 5.4절 표의 주거·이동 비용(만원)
-  assert.equal(formatWan(127.5), "127.5만");
-  assert.equal(formatWan(5.85), "5.9만");
-  assert.equal(formatWan(7.28), "7.3만");
-  assert.equal(formatWan(7.583333333333333), "7.6만");
-  assert.equal(formatWan(88.75), "88.8만");
-});
-
-test("평점은 소수 1자리이고 ±를 붙이지 않는다", () => {
-  assert.equal(formatScore(4.172000000000001), "4.2");
-  assert.equal(formatScore(4.124), "4.1");
-  assert.equal(formatScore(3.1946666666666665), "3.2");
-  assert.equal(formatScore(4.32), "4.3");
-  assert.equal(formatScore(4.11), "4.1");
-  assert.equal(formatScore(4), "4.0");
-  assert.equal(formatScore(0.5), "0.5");
-});
-
-test("원은 쉼표를 넣어 정수 원으로, 예산 대비 비율은 정수 %", () => {
+test("원은 쉼표를 넣어 정수 원으로", () => {
   assert.equal(formatWon(1250), "1,250원");
   assert.equal(formatWon(175833.3333), "175,833원");
   assert.equal(formatWon(null), "-");
-  assert.equal(formatPercent(0.889), "89%");
-  assert.equal(formatPercent(1.17770009199632), "118%");
 });
 
 test("구간 요금: 재면 '1,250원', 요금을 재지 못한 구간(fare_won null)은 '요금 미측정'", () => {
@@ -97,19 +56,9 @@ test("측정 신뢰도: 10개 이상 안정, 4~9개 보통, 3개 이하 측정 �
   assert.equal(confidenceLabel(null, 0), "측정 중");
 });
 
-test("종류·이동 수단 코드는 한국어 이름으로", () => {
-  assert.deepEqual(
-    ["APARTMENT", "VILLA", "OFFICETEL", "DETACHED", "TOWN"].map(kindLabel),
-    ["아파트", "빌라·다세대", "오피스텔", "단독주택", "동네"],
-  );
+test("이동 수단 코드는 한국어 이름으로", () => {
   assert.equal(modeLabel("TRANSIT"), "대중교통");
   assert.equal(modeLabel("CAR"), "자차");
-});
-
-test("후보지 비용 줄: 전세는 '전세 3억·관리비 15만', 월세는 '보증 5,000만·월세 60만·관리비 10만'", () => {
-  assert.equal(formatHousingLine({ deposit_wan: 30000, rent_wan: 0, fee_wan: 15 }), "전세 3억·관리비 15만");
-  assert.equal(formatHousingLine({ deposit_wan: 5000, rent_wan: 60, fee_wan: 10 }), "보증 5,000만·월세 60만·관리비 10만");
-  assert.equal(formatHousingLine({ deposit_wan: 20000, rent_wan: 0, fee_wan: 0 }), "전세 2억");
 });
 
 test("목적지 줄: '회사 A · 판교테크노밸리 · 주4회 · 08:30 도착 · 60분 이내'", () => {
@@ -158,32 +107,6 @@ test("카카오맵 링크: https://map.kakao.com 주소만 걸고 그 밖(다른
   ]) {
     assert.equal(kakaoMapHref(bad), null, bad);
   }
-});
-
-test("비용 점수 근거: 예산이 있으면 '예산의 89%', 없으면(최저가 × 1.25) '기준액의 80%'", () => {
-  assert.equal(costScoreReason(0.889, false), "예산의 89%");
-  assert.equal(costScoreReason(0.8, true), "기준액의 80%");
-});
-
-test("비용 내역: '월 주거 비용 127.5만 + 월 이동 비용 5.9만 = 월 총비용 133.4만'(기획서 5.4절 표)", () => {
-  assert.equal(
-    costBreakdownLine({ housingWan: 127.5, commuteWon: 58500, totalWon: 1333500 }),
-    "월 주거 비용 127.5만 + 월 이동 비용 5.9만 = 월 총비용 133.4만",
-  );
-  assert.equal(
-    costBreakdownLine({ housingWan: 88.75, commuteWon: 72800, totalWon: 960300 }),
-    "월 주거 비용 88.8만 + 월 이동 비용 7.3만 = 월 총비용 96.0만",
-  );
-  assert.equal(
-    costBreakdownLine({ housingWan: 83, commuteWon: 75833.3333333333, totalWon: 905833.3333333334 }),
-    "월 주거 비용 83.0만 + 월 이동 비용 7.6만 = 월 총비용 90.6만",
-  );
-});
-
-test("기준 예산 안내: 예산은 '예산 150.0만', 없으면 '최저가 × 1.25 = 113.2만'", () => {
-  assert.equal(budgetLabel({ budgetWan: 150, budgetIsDefault: false }), "예산 150.0만");
-  assert.equal(budgetLabel({ budgetWan: 113.22916666666667, budgetIsDefault: true }), "최저가 × 1.25 = 113.2만");
-  assert.equal(budgetLabel({ budgetWan: null, budgetIsDefault: true }), "예산 없음");
 });
 
 test("자차 예측 거리는 km 소수 1자리 — 24200m → 24.2km, 900m → 0.9km, 0m → 0km", () => {

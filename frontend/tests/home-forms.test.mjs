@@ -28,7 +28,7 @@ const place = {
   lat: 37.4,
 };
 
-test("빈 목적지 폼의 기본값: 주 5회 · 08:30 도착 · 대중교통 · 측정·점수에 포함", () => {
+test("빈 목적지 폼의 기본값: 주 5회 · 08:30 도착 · 대중교통 · 측정에 포함", () => {
   const form = emptyDestinationForm();
   assert.equal(form.visits_per_week, "5");
   assert.equal(form.arrive_time, "08:30");
@@ -94,7 +94,7 @@ test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우
     mode: "TRANSIT",
     enabled: true,
   });
-  // '측정·점수에 포함'을 끄면 enabled: false 로 보낸다
+  // '측정에 포함'을 끄면 enabled: false 로 보낸다
   assert.equal(destinationInputFrom({ ...form, enabled: false }).enabled, false);
   assert.equal("parking_won" in transit, false);
   assert.equal(destinationInputFrom({ ...form, mode: "CAR" }).parking_won, 5000);
@@ -106,19 +106,13 @@ test("목적지 입력: 장소 검색 결과로 이름·주소·좌표를 채우
   assert.equal(destinationInputFrom({ ...form, place: noRoad }).address, "경기 성남시 분당구 삼평동 690");
 });
 
-test("선택 값(최대 허용 시간·주차비·주거 평점)은 비워도 된다 — 빈칸은 서버에 null 로 보내 지운다", () => {
+test("선택 값(최대 허용 시간·주차비)은 비워도 된다 — 빈칸은 서버에 null 로 보내 지운다", () => {
   const form = { ...emptyDestinationForm(), name: "회사", place, max_minutes: "" };
   assert.equal(validateDestinationForm(form), null);
   const car = { ...form, mode: "CAR", parking_won: "" };
   assert.equal(validateDestinationForm(car), null);
   // 대중교통에는 주차비 칸이 없다
   assert.equal(validateDestinationForm({ ...car, mode: "TRANSIT", parking_won: "" }), null);
-
-  const candidate = {
-    ...emptyCandidateForm(), kind: "APARTMENT", name: "판교 백현동 아파트", place, deposit_wan: "30000", rent_wan: "0", home_score: "",
-  };
-  assert.equal(validateCandidateForm(candidate), null);
-  assert.equal(validateCandidateForm({ ...candidate, home_score: "4.5" }), null);
 });
 
 test("목적지 수정 요청: 저장된 값과 다른 키만 보내고, 비운 선택 값은 null 로 보내 지운다", () => {
@@ -167,40 +161,28 @@ test("목적지 수정 요청: 저장된 값과 다른 키만 보내고, 비운 
   // 값을 넣는 방향도 보낸다
   const filled = destinationInputFrom({ ...destinationFormFrom(unset), max_minutes: "45", parking_won: "3000" });
   assert.deepEqual(destinationPatchFrom(unset, filled), { max_minutes: 45, parking_won: 3000 });
-  // '측정·점수에 포함'을 끄면 enabled 만 보낸다
+  // '측정에 포함'을 끄면 enabled 만 보낸다
   assert.deepEqual(destinationPatchFrom(saved, destinationInputFrom({ ...destinationFormFrom(saved), enabled: false })), {
     enabled: false,
   });
 });
 
-test("후보지 수정 요청: 비운 주거 평점은 null 로 보내 지우고, 메모는 건드리지 않는다", () => {
+test("후보지 수정 요청: 저장된 값과 다른 키만 보내고, 메모는 건드리지 않는다", () => {
   const saved = {
     id: 9,
     note_id: 7,
     name: "용인 수지 다세대",
-    kind: "VILLA",
     place_name: "수지구청",
     address: "용인시 수지구 수지로 117",
     lat: 37.3,
     lng: 127.1,
-    deposit_wan: 20000,
-    rent_wan: 0,
-    fee_wan: 8,
-    home_score: 4.5,
     memo: "남향",
     sort_order: 0,
   };
   assert.deepEqual(candidatePatchFrom(saved, candidateInputFrom(candidateFormFrom(saved))), {});
-  const cleared = candidatePatchFrom(saved, candidateInputFrom({ ...candidateFormFrom(saved), home_score: "" }));
-  assert.deepEqual(cleared, { home_score: null });
-  assert.equal("memo" in cleared, false);
-  // 처음부터 없던 주거 평점을 비워 두면 보내지 않는다
-  const unset = { ...saved, home_score: null };
-  assert.deepEqual(candidatePatchFrom(unset, candidateInputFrom(candidateFormFrom(unset))), {});
-  assert.deepEqual(
-    candidatePatchFrom(unset, candidateInputFrom({ ...candidateFormFrom(unset), home_score: "4" })),
-    { home_score: 4 },
-  );
+  const renamed = candidatePatchFrom(saved, candidateInputFrom({ ...candidateFormFrom(saved), name: "수지 다세대" }));
+  assert.deepEqual(renamed, { name: "수지 다세대" });
+  assert.equal("memo" in renamed, false);
   // 장소를 다시 고르면 그 장소의 이름·주소·좌표 중 바뀐 것만 보낸다(같은 경도는 보내지 않는다)
   const moved = { ...place, place_name: "수지구청사", lat: 37.31 };
   assert.deepEqual(
@@ -260,93 +242,46 @@ test("목적지 수정 폼: 저장된 목적지 값으로 채운다(장소는 �
   });
 });
 
-test("후보지 폼 검증: 종류·이름·장소·보증금·월세 필수, 관리비·주거 평점은 선택(메모는 상세 패널에서만 고친다)", () => {
-  const valid = {
-    ...emptyCandidateForm(),
-    kind: "APARTMENT",
-    name: "판교 백현동 아파트",
-    place,
-    deposit_wan: "30000",
-    rent_wan: "0",
-    fee_wan: "15",
-    home_score: "4.5",
-  };
+test("후보지 폼 검증: 이름·장소가 필수다(메모는 상세 패널에서만 고친다)", () => {
+  const valid = { ...emptyCandidateForm(), name: "판교 백현동 아파트", place };
   assert.equal(validateCandidateForm(valid), null);
   assert.match(validateCandidateForm(emptyCandidateForm()), /이름/);
+  assert.match(validateCandidateForm({ ...valid, name: "  " }), /이름/);
   assert.match(validateCandidateForm({ ...valid, place: null }), /장소/);
-  assert.match(validateCandidateForm({ ...valid, deposit_wan: "" }), /보증금/);
-  assert.match(validateCandidateForm({ ...valid, deposit_wan: "-1" }), /보증금/);
-  assert.match(validateCandidateForm({ ...valid, rent_wan: "60.5" }), /월세/);
-  assert.match(validateCandidateForm({ ...valid, fee_wan: "만원" }), /관리비/);
-  assert.match(validateCandidateForm({ ...valid, home_score: "5.5" }), /주거 평점/);
-  assert.match(validateCandidateForm({ ...valid, home_score: "-0.5" }), /주거 평점/);
-  assert.equal(validateCandidateForm({ ...valid, fee_wan: "", home_score: "" }), null);
-  assert.equal(validateCandidateForm({ ...valid, home_score: "5" }), null);
-  assert.equal(validateCandidateForm({ ...valid, home_score: "0" }), null);
 });
 
-test("후보지 입력: 만원은 숫자로, 비운 관리비는 0, 비운 주거 평점은 null. 메모는 보내지 않는다(상세 패널이 따로 저장한다)", () => {
-  const form = {
-    ...emptyCandidateForm(),
-    kind: "VILLA",
-    name: "서초 반포동 빌라",
-    place,
-    deposit_wan: "5000",
-    rent_wan: "60",
-    fee_wan: "10",
-    home_score: "3.5",
-  };
-  assert.deepEqual(candidateInputFrom(form), {
-    kind: "VILLA",
+test("후보지 입력: 장소 검색 결과로 이름·주소·좌표를 채운다. 메모는 보내지 않는다(상세 패널이 따로 저장한다)", () => {
+  const form = { ...emptyCandidateForm(), name: " 서초 반포동 빌라 ", place };
+  const input = candidateInputFrom(form);
+  assert.deepEqual(input, {
     name: "서초 반포동 빌라",
     place_name: "판교테크노밸리",
     address: "경기 성남시 분당구 판교로 242",
     lat: 37.4,
     lng: 127.1,
-    deposit_wan: 5000,
-    rent_wan: 60,
-    fee_wan: 10,
-    home_score: 3.5,
   });
-  const blank = candidateInputFrom({ ...form, fee_wan: "", home_score: "" });
-  assert.equal(blank.fee_wan, 0);
-  assert.equal(blank.home_score, null);
-  assert.equal("memo" in blank, false);
+  assert.equal("memo" in input, false);
 });
 
 test("후보지 수정 폼: 저장된 후보지 값으로 채운다(메모 칸은 없다 — 상세 패널에서 고친다)", () => {
   const candidate = {
     id: 9,
     name: "용인 수지 다세대",
-    kind: "VILLA",
     place_name: "수지구청",
     address: "용인시 수지구 수지로 117",
     lat: 37.3,
     lng: 127.1,
-    deposit_wan: 20000,
-    rent_wan: 0,
-    fee_wan: 8,
-    home_score: null,
     memo: "메모",
     sort_order: 0,
   };
   const form = candidateFormFrom(candidate);
-  assert.equal(form.kind, "VILLA");
-  assert.equal(form.deposit_wan, "20000");
-  assert.equal(form.rent_wan, "0");
-  assert.equal(form.fee_wan, "8");
-  assert.equal(form.home_score, "");
+  assert.equal(form.name, "용인 수지 다세대");
   assert.equal("memo" in form, false);
   assert.deepEqual(candidateInputFrom(form), {
-    kind: "VILLA",
     name: "용인 수지 다세대",
     place_name: "수지구청",
     address: "용인시 수지구 수지로 117",
     lat: 37.3,
     lng: 127.1,
-    deposit_wan: 20000,
-    rent_wan: 0,
-    fee_wan: 8,
-    home_score: null,
   });
 });

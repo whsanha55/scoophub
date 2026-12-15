@@ -79,23 +79,12 @@ class HomeNoteService(
     }
 
     @Transactional
-    fun create(request: HomeNoteRequest): HomeNoteEntity {
-        val weights = validWeights(
-            time = request.weightTime ?: DEFAULT_WEIGHT_TIME,
-            cost = request.weightCost ?: DEFAULT_WEIGHT_COST,
-            home = request.weightHome ?: DEFAULT_WEIGHT_HOME,
-        )
-        return noteRepository.save(
-            HomeNoteEntity(
-                title = requireText(request.title, "제목은 1~100자로 입력해주세요", MAX_TITLE_LENGTH),
-                weightTime = weights.time,
-                weightCost = weights.cost,
-                weightHome = weights.home,
-                budgetMonthlyWan = request.budgetMonthlyWan?.also(::requireNonNegative),
-                settings = initialSettings(request.settings),
-            ),
-        )
-    }
+    fun create(request: HomeNoteRequest): HomeNoteEntity = noteRepository.save(
+        HomeNoteEntity(
+            title = requireText(request.title, "제목은 1~100자로 입력해주세요", MAX_TITLE_LENGTH),
+            settings = initialSettings(request.settings),
+        ),
+    )
 
     /** 노트를 연 시각(last_opened_at)을 지금으로 갱신한다 — 측정 잡은 최근 14일 안에 연 노트만 잰다 */
     @Transactional
@@ -111,39 +100,18 @@ class HomeNoteService(
     }
 
     /**
-     * 변경 — [present] 에 있는 키만 바꾼다: 값이 있으면 검증해 넣고 null 이면 지운다(예산). 없을 수 없는 값(제목·가중치)의 null 은 400.
+     * 변경 — [present] 에 있는 키만 바꾼다. 없을 수 없는 값(제목)의 null 은 400.
      * 보내지 않은 키는 그대로다. 설정은 "settings.<키>" 가 있는 키만 본다
      */
     @Transactional
     fun patch(noteId: Long, request: HomeNoteRequest, present: Set<String>): HomeNoteEntity {
         val note = getNote(noteId)
-        val weights = validWeights(
-            time =
-            pick(PatchKey.WEIGHT_TIME, request.weightTime, note.weightTime, present)
-                ?: badRequest(WEIGHT_RANGE_MESSAGE),
-            cost =
-            pick(PatchKey.WEIGHT_COST, request.weightCost, note.weightCost, present)
-                ?: badRequest(WEIGHT_RANGE_MESSAGE),
-            home =
-            pick(PatchKey.WEIGHT_HOME, request.weightHome, note.weightHome, present)
-                ?: badRequest(WEIGHT_RANGE_MESSAGE),
-        )
         note.change(
             title = requireText(
                 pick(PatchKey.TITLE, request.title, note.title, present),
                 "제목은 1~100자로 입력해주세요",
                 MAX_TITLE_LENGTH,
             ),
-            weightTime = weights.time,
-            weightCost = weights.cost,
-            weightHome = weights.home,
-            budgetMonthlyWan = pick(
-                PatchKey.BUDGET_MONTHLY_WAN,
-                request.budgetMonthlyWan,
-                note.budgetMonthlyWan,
-                present,
-            )
-                ?.also(::requireNonNegative),
             settings = mergedSettings(note.settings as? ObjectNode, request.settings, present),
         )
         return note
@@ -191,22 +159,10 @@ class HomeNoteService(
         }
     }
 
-    private fun validWeights(time: Double, cost: Double, home: Double): Weights {
-        if (time !in WEIGHT_RANGE || cost !in WEIGHT_RANGE || home !in WEIGHT_RANGE) {
-            badRequest(WEIGHT_RANGE_MESSAGE)
-        }
-        val sum = time + cost + home
-        if (sum <= 0.0) {
-            badRequest("가중치의 합은 0보다 커야 합니다")
-        }
-        return Weights(time = time, cost = cost, home = home)
-    }
-
     /** 등록 — 보낸 설정 중 값이 있는 키만 저장한다. 없는 키의 유효값은 기본값이다 (HomeSettings.from) */
     private fun initialSettings(request: HomeSettingsRequest?): ObjectNode = jsonMapper.createObjectNode().apply {
         request?.fuelEfficiency?.also { requirePositive(it) }?.let { put(HomeSettings.KEY_FUEL_EFFICIENCY, it) }
         request?.fuelPrice?.also { requireNonNegative(it) }?.let { put(HomeSettings.KEY_FUEL_PRICE, it) }
-        request?.conversionRate?.also { requireNonNegative(it) }?.let { put(HomeSettings.KEY_CONVERSION_RATE, it) }
     }
 
     /**
@@ -224,9 +180,6 @@ class HomeNoteService(
         }
         merged.mergeSetting(present, HomeSettings.KEY_FUEL_EFFICIENCY, request.fuelEfficiency) { requirePositive(it) }
         merged.mergeSetting(present, HomeSettings.KEY_FUEL_PRICE, request.fuelPrice) { requireNonNegative(it) }
-        merged.mergeSetting(present, HomeSettings.KEY_CONVERSION_RATE, request.conversionRate) {
-            requireNonNegative(it)
-        }
         return merged
     }
 
@@ -397,15 +350,10 @@ class HomeNoteService(
             HomeCandidateEntity(
                 noteId = noteId,
                 name = values.name,
-                kind = values.kind,
                 placeName = values.placeName,
                 address = values.address,
                 lat = values.lat,
                 lng = values.lng,
-                depositWan = values.depositWan,
-                rentWan = values.rentWan,
-                feeWan = values.feeWan,
-                homeScore = values.homeScore,
                 memo = values.memo,
                 sortOrder = values.sortOrder,
             ),
@@ -426,15 +374,10 @@ class HomeNoteService(
         val values = candidateValues(request, candidate, present)
         val locationChanged = candidate.change(
             name = values.name,
-            kind = values.kind,
             placeName = values.placeName,
             address = values.address,
             lat = values.lat,
             lng = values.lng,
-            depositWan = values.depositWan,
-            rentWan = values.rentWan,
-            feeWan = values.feeWan,
-            homeScore = values.homeScore,
             memo = values.memo,
             sortOrder = values.sortOrder,
         )
@@ -463,7 +406,6 @@ class HomeNoteService(
             NAME_MESSAGE,
             MAX_NAME_LENGTH,
         ),
-        kind = pick(PatchKey.KIND, request.kind?.name, current?.kind, present) ?: badRequest(KIND_MESSAGE),
         placeName = requireMaxLength(
             pick(PatchKey.PLACE_NAME, request.placeName, current?.placeName, present) ?: "",
             MAX_PLACE_LENGTH,
@@ -476,17 +418,6 @@ class HomeNoteService(
         ),
         lat = requireCoordinate(pick(PatchKey.LAT, request.lat, current?.lat, present), LAT_RANGE, LAT_MESSAGE),
         lng = requireCoordinate(pick(PatchKey.LNG, request.lng, current?.lng, present), LNG_RANGE, LNG_MESSAGE),
-        depositWan = (
-            pick(PatchKey.DEPOSIT_WAN, request.depositWan, current?.depositWan, present)
-                ?: badRequest(DEPOSIT_MESSAGE)
-            ).also(::requireNonNegative),
-        rentWan = (
-            pick(PatchKey.RENT_WAN, request.rentWan, current?.rentWan, present)
-                ?: badRequest(RENT_MESSAGE)
-            ).also(::requireNonNegative),
-        feeWan = (pick(PatchKey.FEE_WAN, request.feeWan, current?.feeWan, present) ?: 0).also(::requireNonNegative),
-        homeScore = pick(PatchKey.HOME_SCORE, request.homeScore, current?.homeScore, present)
-            ?.also { if (it !in HOME_SCORE_RANGE) badRequest(HOME_SCORE_MESSAGE) },
         memo = requireMaxLength(
             pick(PatchKey.MEMO, request.memo, current?.memo, present) ?: "",
             MAX_MEMO_LENGTH,
@@ -496,8 +427,6 @@ class HomeNoteService(
     )
 
     // ── 검증 ──────────────────────────────────────────────────────────────
-
-    private data class Weights(val time: Double, val cost: Double, val home: Double)
 
     private data class DestinationValues(
         val name: String,
@@ -516,15 +445,10 @@ class HomeNoteService(
 
     private data class CandidateValues(
         val name: String,
-        val kind: String,
         val placeName: String,
         val address: String,
         val lat: Double,
         val lng: Double,
-        val depositWan: Int,
-        val rentWan: Int,
-        val feeWan: Int,
-        val homeScore: Double?,
         val memo: String,
         val sortOrder: Int,
     )
@@ -575,13 +499,6 @@ class HomeNoteService(
         return value
     }
 
-    private fun requireNonNegative(value: Double): Double {
-        if (value < 0.0 || value.isNaN()) {
-            badRequest("값은 0 이상이어야 합니다")
-        }
-        return value
-    }
-
     private fun requirePositive(value: Double): Double {
         if (value <= 0.0 || value.isNaN()) {
             badRequest("연비는 0보다 커야 합니다")
@@ -600,18 +517,12 @@ class HomeNoteService(
         private const val MAX_MEMO_LENGTH = 2000
 
         /** 엔티티 생성자의 기본값과 같다 — 등록 요청에서 생략한 값에 쓴다 */
-        private const val DEFAULT_WEIGHT_TIME = 0.4
-        private const val DEFAULT_WEIGHT_COST = 0.4
-        private const val DEFAULT_WEIGHT_HOME = 0.2
         private const val DEFAULT_VISITS_PER_WEEK = 5
 
-        private val WEIGHT_RANGE = 0.0..1.0
-        private val HOME_SCORE_RANGE = 0.0..5.0
         private val LAT_RANGE = 33.0..39.0
         private val LNG_RANGE = 124.0..133.0
         private val VISITS_RANGE = 1..7
 
-        private const val WEIGHT_RANGE_MESSAGE = "가중치는 0~1 사이의 값이어야 합니다"
         private const val MODE_MESSAGE = "이동 수단은 TRANSIT 또는 CAR 이어야 합니다"
         private const val NAME_MESSAGE = "이름은 1~100자로 입력해주세요"
         private const val PLACE_NAME_MESSAGE = "장소명은 200자 이내로 입력해주세요"
@@ -620,10 +531,6 @@ class HomeNoteService(
         private const val LNG_MESSAGE = "경도는 124~133 사이여야 합니다"
         private const val VISITS_MESSAGE = "주당 방문 횟수는 1~7 사이여야 합니다"
         private const val ARRIVE_TIME_MESSAGE = "도착 시각을 입력해주세요"
-        private const val KIND_MESSAGE = "종류를 선택해주세요"
-        private const val DEPOSIT_MESSAGE = "보증금을 입력해주세요"
-        private const val RENT_MESSAGE = "월세를 입력해주세요"
-        private const val HOME_SCORE_MESSAGE = "주거 점수는 0~5 사이여야 합니다"
         private const val MEMO_MESSAGE = "메모는 2000자 이내로 입력해주세요"
         private const val NOTE_NOT_FOUND = "노트를 찾을 수 없습니다"
         private const val DESTINATION_NOT_FOUND = "목적지를 찾을 수 없습니다"
@@ -634,10 +541,6 @@ class HomeNoteService(
 /** PATCH 본문의 키(snake_case) — 컨트롤러가 본문에 있는 키만 [HomeNoteService] 에 넘긴다 */
 private object PatchKey {
     const val TITLE = "title"
-    const val WEIGHT_TIME = "weight_time"
-    const val WEIGHT_COST = "weight_cost"
-    const val WEIGHT_HOME = "weight_home"
-    const val BUDGET_MONTHLY_WAN = "budget_monthly_wan"
     const val SETTINGS = "settings"
     const val SETTINGS_KEY_PREFIX = "settings."
 
@@ -654,10 +557,5 @@ private object PatchKey {
     const val ENABLED = "enabled"
     const val SORT_ORDER = "sort_order"
 
-    const val KIND = "kind"
-    const val DEPOSIT_WAN = "deposit_wan"
-    const val RENT_WAN = "rent_wan"
-    const val FEE_WAN = "fee_wan"
-    const val HOME_SCORE = "home_score"
     const val MEMO = "memo"
 }

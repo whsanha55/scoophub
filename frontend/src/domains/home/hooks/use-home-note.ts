@@ -185,8 +185,8 @@ export function useHomeNote(noteId: number) {
     [mutate, noteId],
   );
 
-  // 기준(가중치·예산·전환율·연비·유류비) 저장 응답. 그 사이에 바뀌었을 수 있는 목적지·후보지 목록은 덮어쓰지 않는다.
-  // 서버가 실제로 저장한 값(예: null 로 보내 지운 예산)이 응답에 있다.
+  // 기준(연비·유류비) 저장 응답. 그 사이에 바뀌었을 수 있는 목적지·후보지 목록은 덮어쓰지 않는다.
+  // 서버가 실제로 저장한 값(예: null 로 보내 기본값으로 되돌린 연비)이 응답에 있다.
   const applySavedSettings = useCallback((summary: NoteSummary) => {
     setNote((prev) =>
       prev === null
@@ -194,10 +194,6 @@ export function useHomeNote(noteId: number) {
         : {
             ...prev,
             title: summary.title,
-            weight_time: summary.weight_time,
-            weight_cost: summary.weight_cost,
-            weight_home: summary.weight_home,
-            budget_monthly_wan: summary.budget_monthly_wan,
             settings: summary.settings,
             last_opened_at: summary.last_opened_at,
           },

@@ -9,7 +9,6 @@ import com.scoophub.home.dto.HomeCandidateRequest
 import com.scoophub.home.dto.HomeDestinationRequest
 import com.scoophub.home.dto.HomeNoteRequest
 import com.scoophub.home.dto.HomeSettingsRequest
-import com.scoophub.home.enums.HomeCandidateKind
 import com.scoophub.home.repository.HomeNoteRepository
 import com.scoophub.home.service.HomeNoteService
 import com.scoophub.home.vo.HomeSettings
@@ -83,11 +82,8 @@ class HomeNoteServiceTest @Autowired constructor(
 
     private fun candidateRequest(name: String = "후보") = HomeCandidateRequest(
         name = name,
-        kind = HomeCandidateKind.APARTMENT,
         lat = 37.4012,
         lng = 127.1082,
-        depositWan = 0,
-        rentWan = 50,
     )
 
     private fun destinationRequest(name: String = "회사") =
@@ -96,36 +92,27 @@ class HomeNoteServiceTest @Autowired constructor(
     // ── 노트 ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `제목만 넣어 노트를 만들면 기본 가중치·기본 설정으로 저장한다`() {
+    fun `제목만 넣어 노트를 만들면 기본 설정으로 저장한다`() {
         // when
         val noteId = createNote("2026년 겨울 이사")
 
         // then — 생성 직후에는 아직 연 적이 없다 (조회할 때 last_opened_at 이 채워진다)
         val saved = noteRow(noteId)
         assertThat(saved.title).isEqualTo("2026년 겨울 이사")
-        assertThat(saved.weightTime).isEqualTo(0.4)
-        assertThat(saved.weightCost).isEqualTo(0.4)
-        assertThat(saved.weightHome).isEqualTo(0.2)
-        assertThat(saved.budgetMonthlyWan).isNull()
         assertThat(saved.lastOpenedAt).isNull()
         val settings = HomeSettings.from(saved.settings)
         assertThat(settings.fuelEfficiency).isEqualTo(12.0)
         assertThat(settings.fuelPrice).isEqualTo(1750)
-        assertThat(settings.conversionRate).isEqualTo(4.5)
     }
 
     @Test
-    fun `노트를 만들 때 가중치·예산·설정을 함께 넣으면 그대로 저장한다`() {
+    fun `노트를 만들 때 설정을 함께 넣으면 그대로 저장한다`() {
         // when
         val noteId = requireNotNull(
             noteService.create(
                 HomeNoteRequest(
                     title = " 내년 이사 ",
-                    weightTime = 0.5,
-                    weightCost = 0.3,
-                    weightHome = 0.2,
-                    budgetMonthlyWan = 150,
-                    settings = HomeSettingsRequest(fuelEfficiency = 10.5, fuelPrice = 1800, conversionRate = 5.0),
+                    settings = HomeSettingsRequest(fuelEfficiency = 10.5, fuelPrice = 1800),
                 ),
             ).id,
         )
@@ -133,19 +120,14 @@ class HomeNoteServiceTest @Autowired constructor(
         // then — 제목은 앞뒤 공백을 덜어 저장한다
         val saved = noteRow(noteId)
         assertThat(saved.title).isEqualTo("내년 이사")
-        assertThat(saved.weightTime).isEqualTo(0.5)
-        assertThat(saved.weightCost).isEqualTo(0.3)
-        assertThat(saved.weightHome).isEqualTo(0.2)
-        assertThat(saved.budgetMonthlyWan).isEqualTo(150)
         val settings = HomeSettings.from(saved.settings)
         assertThat(settings.fuelEfficiency).isEqualTo(10.5)
         assertThat(settings.fuelPrice).isEqualTo(1800)
-        assertThat(settings.conversionRate).isEqualTo(5.0)
     }
 
     @Test
     fun `설정을 일부만 넣으면 그 키만 저장하고 나머지는 기본값이다`() {
-        // when — 연비·전환율은 빼고 유류비만 바꾼다
+        // when — 연비는 빼고 유류비만 바꾼다
         val noteId =
             requireNotNull(
                 noteService.create(HomeNoteRequest(title = "A", settings = HomeSettingsRequest(fuelPrice = 2000))).id,
@@ -156,11 +138,9 @@ class HomeNoteServiceTest @Autowired constructor(
         assertThat(stored.size()).isEqualTo(1)
         assertThat(stored.has("fuel_price")).isTrue()
         assertThat(stored.has("fuel_efficiency")).isFalse()
-        assertThat(stored.has("conversion_rate")).isFalse()
         val settings = HomeSettings.from(stored)
         assertThat(settings.fuelEfficiency).isEqualTo(12.0)
         assertThat(settings.fuelPrice).isEqualTo(2000)
-        assertThat(settings.conversionRate).isEqualTo(4.5)
     }
 
     @Test
@@ -298,38 +278,28 @@ class HomeNoteServiceTest @Autowired constructor(
             noteService.create(
                 HomeNoteRequest(
                     title = "원래 제목",
-                    weightTime = 0.5,
-                    weightCost = 0.3,
-                    weightHome = 0.2,
-                    budgetMonthlyWan = 150,
                     settings = HomeSettingsRequest(fuelPrice = 2000),
                 ),
             ).id,
         )
 
-        // when — 제목과 예산만, 설정은 연비만 바꾼다
+        // when — 제목과, 설정은 연비만 바꾼다
         noteService.patch(
             noteId,
             HomeNoteRequest(
                 title = "바꾼 제목",
-                budgetMonthlyWan = 200,
                 settings = HomeSettingsRequest(fuelEfficiency = 10.0),
             ),
             // PATCH 본문에 있던 키 (snake_case) — settings 안의 키는 "settings.<키>" 다
-            setOf("title", "budget_monthly_wan", "settings", "settings.fuel_efficiency"),
+            setOf("title", "settings", "settings.fuel_efficiency"),
         )
 
-        // then — 가중치와 유류비는 그대로다
+        // then — 유류비는 그대로다
         val saved = noteRow(noteId)
         assertThat(saved.title).isEqualTo("바꾼 제목")
-        assertThat(saved.weightTime).isEqualTo(0.5)
-        assertThat(saved.weightCost).isEqualTo(0.3)
-        assertThat(saved.weightHome).isEqualTo(0.2)
-        assertThat(saved.budgetMonthlyWan).isEqualTo(200)
         val settings = HomeSettings.from(saved.settings)
         assertThat(settings.fuelEfficiency).isEqualTo(10.0)
         assertThat(settings.fuelPrice).isEqualTo(2000)
-        assertThat(settings.conversionRate).isEqualTo(4.5)
     }
 
     @Test
@@ -339,28 +309,25 @@ class HomeNoteServiceTest @Autowired constructor(
             noteService.create(
                 HomeNoteRequest(
                     title = "A",
-                    budgetMonthlyWan = 150,
-                    settings = HomeSettingsRequest(conversionRate = 3.0),
+                    settings = HomeSettingsRequest(fuelEfficiency = 10.0, fuelPrice = 2000),
                 ),
             ).id,
         )
 
-        // when — 예산과 전환율만 null 로 보낸다 (가중치 등 다른 키는 보내지 않았다)
+        // when — 유류비만 null 로 보낸다 (연비는 보내지 않았다)
         noteService.patch(
             noteId,
-            HomeNoteRequest(budgetMonthlyWan = null, settings = HomeSettingsRequest(conversionRate = null)),
-            setOf("budget_monthly_wan", "settings", "settings.conversion_rate"),
+            HomeNoteRequest(settings = HomeSettingsRequest(fuelPrice = null)),
+            setOf("settings", "settings.fuel_price"),
         )
 
-        // then — 예산은 비고 전환율만 기본값으로 돌아간다
-        val saved = noteRow(noteId)
-        assertThat(saved.budgetMonthlyWan).isNull()
-        assertThat(saved.weightTime).isEqualTo(0.4)
-        assertThat(HomeSettings.from(saved.settings).conversionRate).isEqualTo(4.5)
+        // then — 유류비만 기본값으로 돌아간다
+        val settings = HomeSettings.from(noteRow(noteId).settings)
+        assertThat(settings.fuelPrice).isEqualTo(1750)
+        assertThat(settings.fuelEfficiency).isEqualTo(10.0)
 
         // 없을 수 없는 값에 null 을 보내면 현재 값으로 덮지 않고 거절한다
         assertBadRequest { noteService.patch(noteId, HomeNoteRequest(title = null), setOf("title")) }
-        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(weightCost = null), setOf("weight_cost")) }
     }
 
     @Test
@@ -408,66 +375,12 @@ class HomeNoteServiceTest @Autowired constructor(
     }
 
     @Test
-    fun `가중치가 0~1 밖이거나 합이 0 이하면 400`() {
-        assertBadRequest {
-            noteService.create(HomeNoteRequest(title = "A", weightTime = 1.2, weightCost = 0.4, weightHome = 0.2))
-        }
-        assertBadRequest { noteService.create(HomeNoteRequest(title = "A", weightCost = -0.1)) }
-        assertBadRequest {
-            noteService.create(HomeNoteRequest(title = "A", weightTime = 0.0, weightCost = 0.0, weightHome = 0.0))
-        }
-    }
-
-    @Test
-    fun `가중치 합계는 1이 아니어도 된다 — 점수는 가중치 합으로 나눈다`() {
-        // when — 합 0.8
-        val noteId =
-            requireNotNull(
-                noteService.create(
-                    HomeNoteRequest(title = "A", weightTime = 0.4, weightCost = 0.3, weightHome = 0.1),
-                ).id,
-            )
-
-        // then
-        assertThat(noteRow(noteId).weightHome).isEqualTo(0.1)
-    }
-
-    @Test
-    fun `예산이 0보다 작으면 400`() {
-        assertBadRequest { noteService.create(HomeNoteRequest(title = "A", budgetMonthlyWan = -1)) }
-    }
-
-    @Test
-    fun `PATCH 의 가중치는 바꾼 뒤의 값으로 검증한다`() {
-        // given — 시간 0.9 / 비용 0.9
-        val noteId =
-            requireNotNull(
-                noteService.create(
-                    HomeNoteRequest(title = "A", weightTime = 0.9, weightCost = 0.9, weightHome = 0.0),
-                ).id,
-            )
-
-        // when — 시간만 0.2 로 줄인다 (합 1.1 도 정상)
-        noteService.patch(noteId, HomeNoteRequest(weightTime = 0.2), setOf("weight_time"))
-
-        // then — 범위 밖 값만 거른다
-        assertThat(noteRow(noteId).weightTime).isEqualTo(0.2)
-        assertBadRequest { noteService.patch(noteId, HomeNoteRequest(weightHome = 2.0), setOf("weight_home")) }
-        assertBadRequest {
-            noteService.patch(noteId, HomeNoteRequest(budgetMonthlyWan = -5), setOf("budget_monthly_wan"))
-        }
-    }
-
-    @Test
     fun `설정값이 범위를 벗어나면 400`() {
         assertBadRequest {
             noteService.create(HomeNoteRequest(title = "A", settings = HomeSettingsRequest(fuelEfficiency = 0.0)))
         }
         assertBadRequest {
             noteService.create(HomeNoteRequest(title = "A", settings = HomeSettingsRequest(fuelPrice = -1)))
-        }
-        assertBadRequest {
-            noteService.create(HomeNoteRequest(title = "A", settings = HomeSettingsRequest(conversionRate = -0.5)))
         }
     }
 
@@ -812,7 +725,7 @@ class HomeNoteServiceTest @Autowired constructor(
     }
 
     @Test
-    fun `후보지의 이름·금액을 바꾸면 표본을 지우지 않는다`() {
+    fun `후보지의 이름·메모를 바꾸면 표본을 지우지 않는다`() {
         // given
         val noteId = createNote()
         val destinationId = createDestination(noteId, destinationRequest())
@@ -823,14 +736,14 @@ class HomeNoteServiceTest @Autowired constructor(
         val change = noteService.patchCandidate(
             noteId,
             candidateId,
-            HomeCandidateRequest(name = "바꾼 이름", rentWan = 80),
-            setOf("name", "rent_wan"),
+            HomeCandidateRequest(name = "바꾼 이름", memo = "남향"),
+            setOf("name", "memo"),
         )
 
         // then
         assertThat(fixtures.countSamples()).isEqualTo(1)
         assertThat(change.candidate.name).isEqualTo("바꾼 이름")
-        assertThat(change.candidate.rentWan).isEqualTo(80)
+        assertThat(change.candidate.memo).isEqualTo("남향")
         assertThat(change.refreshNeeded).isFalse()
     }
 
@@ -934,16 +847,11 @@ class HomeNoteServiceTest @Autowired constructor(
         // when
         val candidate = noteService.addCandidate(noteId, candidateRequest("판교 백현동 아파트")).candidate
 
-        // then — 보증금·월세 외에는 기본값이다
+        // then — 이름·좌표 외에는 기본값이다
         assertThat(candidate.noteId).isEqualTo(noteId)
         assertThat(candidate.name).isEqualTo("판교 백현동 아파트")
-        assertThat(candidate.kind).isEqualTo("APARTMENT")
         assertThat(candidate.placeName).isEmpty()
         assertThat(candidate.address).isEmpty()
-        assertThat(candidate.depositWan).isZero()
-        assertThat(candidate.rentWan).isEqualTo(50)
-        assertThat(candidate.feeWan).isZero()
-        assertThat(candidate.homeScore).isNull()
         assertThat(candidate.memo).isEmpty()
         assertThat(candidate.sortOrder).isZero()
     }
@@ -956,30 +864,25 @@ class HomeNoteServiceTest @Autowired constructor(
             noteId,
             HomeCandidateRequest(
                 name = "서초 반포동 빌라",
-                kind = HomeCandidateKind.VILLA,
                 placeName = "반포동 일동미라주",
                 lat = 37.5042,
                 lng = 126.9957,
-                depositWan = 5000,
-                rentWan = 60,
-                feeWan = 10,
-                homeScore = 3.5,
                 memo = "남향",
             ),
         )
 
-        // when — 메모·관리비·주거 점수만
+        // when — 메모만
         noteService.patchCandidate(
             noteId,
             candidateId,
-            HomeCandidateRequest(memo = "남향, 2024년 준공", feeWan = 15, homeScore = 4.0),
-            setOf("memo", "fee_wan", "home_score"),
+            HomeCandidateRequest(memo = "남향, 2024년 준공"),
+            setOf("memo"),
         )
 
         // then
         val saved = jdbcClient.sql(
             """
-            SELECT name, kind, place_name, lat, lng, deposit_wan, rent_wan, fee_wan, home_score, memo, sort_order
+            SELECT name, place_name, lat, lng, memo, sort_order
             FROM home_candidate
             WHERE id = :id
             """,
@@ -988,51 +891,31 @@ class HomeNoteServiceTest @Autowired constructor(
             .query { rs, _ ->
                 listOf<Any?>(
                     rs.getString("name"),
-                    rs.getString("kind"),
                     rs.getString("place_name"),
                     rs.getDouble("lat"),
                     rs.getDouble("lng"),
-                    rs.getInt("deposit_wan"),
-                    rs.getInt("rent_wan"),
-                    rs.getInt("fee_wan"),
-                    rs.getObject("home_score") as Double?,
                     rs.getString("memo"),
                     rs.getInt("sort_order"),
                 )
             }
             .single()
-        assertThat(
-            saved,
-        ).containsExactly("서초 반포동 빌라", "VILLA", "반포동 일동미라주", 37.5042, 126.9957, 5000, 60, 15, 4.0, "남향, 2024년 준공", 0)
+        assertThat(saved).containsExactly("서초 반포동 빌라", "반포동 일동미라주", 37.5042, 126.9957, "남향, 2024년 준공", 0)
     }
 
     @Test
-    fun `후보지 PATCH 에 home_score null 을 보내면 지운다 — 없을 수 없는 값은 거절한다`() {
+    fun `후보지 PATCH 에 없을 수 없는 값을 null 로 보내면 거절한다`() {
         // given
         val noteId = createNote()
-        val candidateId = createCandidate(noteId, candidateRequest().copy(homeScore = 3.5))
+        val candidateId = createCandidate(noteId, candidateRequest())
 
-        // when
-        noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(homeScore = null), setOf("home_score"))
-
-        // then — 주거 점수만 비고 나머지는 그대로다
-        assertThat(candidateOptionalValues(candidateId)).containsExactly(null, 50)
-
-        // 없을 수 없는 값에 null 을 보내면 현재 값으로 덮지 않고 거절한다
+        // when / then — 현재 값으로 덮지 않고 거절한다
         assertBadRequest {
-            noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(kind = null), setOf("kind"))
+            noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(name = null), setOf("name"))
         }
         assertBadRequest {
-            noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(rentWan = null), setOf("rent_wan"))
+            noteService.patchCandidate(noteId, candidateId, HomeCandidateRequest(lat = null), setOf("lat"))
         }
     }
-
-    private fun candidateOptionalValues(candidateId: Long): List<Any?> = jdbcClient.sql(
-        "SELECT home_score, rent_wan FROM home_candidate WHERE id = :id",
-    )
-        .param("id", candidateId)
-        .query { rs, _ -> listOf(rs.getObject("home_score"), rs.getInt("rent_wan")) }
-        .single()
 
     @Test
     fun `후보지를 지우면 그 구간의 표본도 지워진다`() {
@@ -1070,40 +953,27 @@ class HomeNoteServiceTest @Autowired constructor(
     }
 
     @Test
-    fun `후보지 등록 검증 — 이름·종류·좌표·금액·점수·메모`() {
+    fun `후보지 등록 검증 — 이름·장소·좌표·메모`() {
         // given
         val noteId = createNote()
         fun candidate(
             name: String? = "후보",
-            kind: HomeCandidateKind? = HomeCandidateKind.APARTMENT,
             placeName: String? = "",
             address: String? = "",
             lat: Double? = 37.4012,
             lng: Double? = 127.1082,
-            depositWan: Int? = 0,
-            rentWan: Int? = 50,
-            feeWan: Int? = 0,
-            homeScore: Double? = null,
             memo: String? = "",
-        ) = HomeCandidateRequest(name, kind, placeName, address, lat, lng, depositWan, rentWan, feeWan, homeScore, memo)
+        ) = HomeCandidateRequest(name, placeName, address, lat, lng, memo)
 
         // when / then
         assertBadRequest { noteService.addCandidate(noteId, candidate(name = " ")) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(name = "가".repeat(101))) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(kind = null)) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(placeName = "가".repeat(201))) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(address = "가".repeat(201))) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(lat = null)) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(lng = null)) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(lat = 32.9)) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(lng = 133.1)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(depositWan = null)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(rentWan = null)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(depositWan = -1)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(rentWan = -1)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(feeWan = -1)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(homeScore = 5.1)) }
-        assertBadRequest { noteService.addCandidate(noteId, candidate(homeScore = -0.1)) }
         assertBadRequest { noteService.addCandidate(noteId, candidate(memo = "가".repeat(2001))) }
     }
 }

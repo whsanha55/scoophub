@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHomeAdjust } from "../hooks/use-home-adjust";
 import { useHomeNote } from "../hooks/use-home-note";
-import { useHomeScore } from "../hooks/use-home-score";
 import { candidatePatchFrom, destinationPatchFrom } from "../lib/forms";
 import type { KakaoMapProps } from "../lib/kakao-map";
+import { candidateLegs } from "../lib/legs";
 import type { Candidate, Destination } from "../types";
 import { AdjustmentPanel } from "./adjustment-panel";
 import { CandidateDetail } from "./candidate-detail";
@@ -22,11 +22,10 @@ interface DialogState<T> {
   value: T;
 }
 
-// 비교 노트 하나의 화면: 헤더 · 목적지 · 평점 기준 · 순위표 · 상세. 노트 id 가 바뀌면 새로 띄운다(key).
+// 비교 노트 하나의 화면: 헤더 · 목적지 · 자차 기준 · 후보지 표 · 상세. 노트 id 가 바뀌면 새로 띄운다(key).
 export function NoteWorkspace({ noteId, kakaoJsKey, kakaoJsSdkUrl }: { noteId: number } & KakaoMapProps) {
   const noteState = useHomeNote(noteId);
   const adjust = useHomeAdjust(noteState.note, noteState.applySavedSettings);
-  const score = useHomeScore(noteState.note, noteState.stats, adjust.values);
   const [selectedCandidateId, setSelectedCandidateId] = useState<number | null>(null);
   const [destinationDialog, setDestinationDialog] = useState<DialogState<Destination | null> | null>(null);
   const [candidateDialog, setCandidateDialog] = useState<DialogState<Candidate | null> | null>(null);
@@ -50,10 +49,9 @@ export function NoteWorkspace({ noteId, kakaoJsKey, kakaoJsSdkUrl }: { noteId: n
     );
   }
 
-  // 순위 보류 후보도 상세를 볼 수 있게 순위표의 모든 후보를 모은다.
-  const everyone = score === null ? [] : [...score.ranked, ...score.held];
-  // 고른 후보지가 없거나 지워졌으면 첫 순위를 보여 준다.
-  const selected = everyone.find((entry) => entry.candidate.id === selectedCandidateId) ?? everyone[0] ?? null;
+  const rows = candidateLegs(note.destinations, note.candidates, noteState.stats);
+  // 고른 후보지가 없거나 지워졌으면 첫 후보지를 보여 준다.
+  const selected = rows.find((row) => row.candidate.id === selectedCandidateId) ?? rows[0] ?? null;
   const destinationTarget = destinationDialog?.value ?? null;
   const candidateTarget = candidateDialog?.value ?? null;
 
@@ -91,28 +89,24 @@ export function NoteWorkspace({ noteId, kakaoJsKey, kakaoJsSdkUrl }: { noteId: n
 
       <AdjustmentPanel
         values={values}
-        score={score}
         saving={adjust.saving}
         error={adjust.error}
         onChange={adjust.change}
       />
 
-      {score !== null && (
-        <RankingTable
-          score={score}
-          destinations={note.destinations.filter((destination) => destination.enabled)}
-          selectedCandidateId={selected?.candidate.id ?? null}
-          onSelect={setSelectedCandidateId}
-          onAddCandidate={() => openCandidateDialog(null)}
-          refreshingStats={noteState.refreshingStats}
-        />
-      )}
+      <RankingTable
+        rows={rows}
+        destinations={note.destinations.filter((destination) => destination.enabled)}
+        selectedCandidateId={selected?.candidate.id ?? null}
+        onSelect={setSelectedCandidateId}
+        onAddCandidate={() => openCandidateDialog(null)}
+        refreshingStats={noteState.refreshingStats}
+      />
 
-      {selected !== null && score !== null && (
+      {selected !== null && (
         <CandidateDetail
           key={selected.candidate.id}
-          scored={selected}
-          score={score}
+          row={selected}
           onSaveMemo={(candidateId, memo) => noteState.patchCandidate(candidateId, { memo })}
           onEdit={openCandidateDialog}
         />

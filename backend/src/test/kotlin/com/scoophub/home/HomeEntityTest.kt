@@ -48,11 +48,7 @@ class HomeEntityTest @Autowired constructor(
         // given
         val note = HomeNoteEntity(
             title = "2026년 겨울 이사",
-            weightTime = 0.5,
-            weightCost = 0.3,
-            weightHome = 0.2,
-            budgetMonthlyWan = 150,
-            settings = jsonMapper.readTree("""{"fuel_efficiency": 12, "fuel_price": 1750, "conversion_rate": 4.5}"""),
+            settings = jsonMapper.readTree("""{"fuel_efficiency": 12, "fuel_price": 1750}"""),
             lastOpenedAt = Instant.parse("2026-12-14T00:00:00Z"),
         )
 
@@ -63,10 +59,6 @@ class HomeEntityTest @Autowired constructor(
         // then
         assertThat(loaded.id).isEqualTo(note.id)
         assertThat(loaded.title).isEqualTo("2026년 겨울 이사")
-        assertThat(loaded.weightTime).isEqualTo(0.5)
-        assertThat(loaded.weightCost).isEqualTo(0.3)
-        assertThat(loaded.weightHome).isEqualTo(0.2)
-        assertThat(loaded.budgetMonthlyWan).isEqualTo(150)
         assertThat(loaded.settings).isEqualTo(note.settings)
         assertThat(loaded.lastOpenedAt).isEqualTo(Instant.parse("2026-12-14T00:00:00Z"))
         // 감사 필드는 DB 기본값으로 채워진다
@@ -116,20 +108,15 @@ class HomeEntityTest @Autowired constructor(
     }
 
     @Test
-    fun `home_candidate 를 저장하고 다시 읽으면 보증금·월세·관리비(만원)와 메모까지 같다`() {
+    fun `home_candidate 를 저장하고 다시 읽으면 위치와 메모까지 같다`() {
         // given
         val candidate = HomeCandidateEntity(
             noteId = fixtures.insertNote(),
             name = "서초 반포동 빌라",
-            kind = "빌라",
             placeName = "반포동 일동미라주",
             address = "서울 서초구 반포동",
             lat = 37.5042,
             lng = 126.9957,
-            depositWan = 5000,
-            rentWan = 60,
-            feeWan = 10,
-            homeScore = 3.5,
             memo = "남향, 2024년 준공",
             sortOrder = 1,
         )
@@ -141,15 +128,10 @@ class HomeEntityTest @Autowired constructor(
         // then
         assertThat(loaded.noteId).isEqualTo(candidate.noteId)
         assertThat(loaded.name).isEqualTo("서초 반포동 빌라")
-        assertThat(loaded.kind).isEqualTo("빌라")
         assertThat(loaded.placeName).isEqualTo("반포동 일동미라주")
         assertThat(loaded.address).isEqualTo("서울 서초구 반포동")
         assertThat(loaded.lat).isEqualTo(37.5042)
         assertThat(loaded.lng).isEqualTo(126.9957)
-        assertThat(loaded.depositWan).isEqualTo(5000)
-        assertThat(loaded.rentWan).isEqualTo(60)
-        assertThat(loaded.feeWan).isEqualTo(10)
-        assertThat(loaded.homeScore).isEqualTo(3.5)
         assertThat(loaded.memo).isEqualTo("남향, 2024년 준공")
         assertThat(loaded.sortOrder).isEqualTo(1)
         assertThat(loaded.createdAt).isNotNull()

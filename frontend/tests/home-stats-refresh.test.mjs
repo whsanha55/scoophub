@@ -31,7 +31,7 @@ test("메모만 담은 변경은 구간 통계에 영향을 주지 않는다", (
 
 test("메모 외의 키가 하나라도 있으면 통계를 다시 읽는다(빈 본문도 다시 읽는다)", () => {
   assert.equal(affectsStats({ memo: "남향", name: "판교 백현동 아파트" }), true);
-  assert.equal(affectsStats({ home_score: null }), true);
+  assert.equal(affectsStats({ address: "수지로 117" }), true);
   assert.equal(affectsStats({ enabled: false }), true);
   assert.equal(affectsStats({}), true);
 });
@@ -45,7 +45,7 @@ test("수정 본문에 위치(좌표)·이동 수단 키가 있으면 서버가 
   // 목적지는 이동 수단이 바뀌어도 다시 잰다
   assert.equal(destinationPatchRemeasures({ mode: "CAR", parking_won: 3000 }), true);
 
-  assert.equal(candidatePatchRemeasures({ name: "용인 수지 다세대", home_score: null }), false);
+  assert.equal(candidatePatchRemeasures({ name: "용인 수지 다세대" }), false);
   assert.equal(candidatePatchRemeasures({ place_name: "수지구청", address: "수지로 117" }), false);
   assert.equal(candidatePatchRemeasures({ lat: 37.31, lng: 127.12 }), true);
 });

@@ -16,18 +16,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** V54 home_note — 비교 노트. 목적지·후보지·평점 가중치·예산을 담고 저장·불러오기의 단위다 */
+/** V54 home_note — 비교 노트. 목적지·후보지·설정을 담고 저장·불러오기의 단위다 */
 @Entity
 @Table(name = "home_note")
 class HomeNoteEntity(
     title: String,
-    /** 평점 가중치 — 기본 시간 0.4 · 비용 0.4 · 주거 0.2 */
-    weightTime: Double = 0.4,
-    weightCost: Double = 0.4,
-    weightHome: Double = 0.2,
-    /** 월 총비용 예산 (만원). 없으면 비용 점수가 후보 중 최저가 기준이 된다 */
-    budgetMonthlyWan: Int? = null,
-    /** 자차 연비·유류비, 전월세 전환율 */
+    /** 자차 연비·유류비 */
     settings: JsonNode,
     /** 비즈니스 시각 — Service 가 Clock 으로 채운다 (최근 14일 안에 연 노트만 잰다) */
     lastOpenedAt: Instant? = null,
@@ -45,18 +39,6 @@ class HomeNoteEntity(
     var title: String = title
         protected set
 
-    var weightTime: Double = weightTime
-        protected set
-
-    var weightCost: Double = weightCost
-        protected set
-
-    var weightHome: Double = weightHome
-        protected set
-
-    var budgetMonthlyWan: Int? = budgetMonthlyWan
-        protected set
-
     /** 바꾼 키만 남는다 — 없는 키의 유효값은 기본값이다 (HomeSettings) */
     @JdbcTypeCode(SqlTypes.JSON)
     var settings: JsonNode = settings
@@ -66,19 +48,8 @@ class HomeNoteEntity(
         protected set
 
     /** 설정을 바꾼다 — Service 가 검증해 합친 값을 그대로 넣는다 */
-    fun change(
-        title: String,
-        weightTime: Double,
-        weightCost: Double,
-        weightHome: Double,
-        budgetMonthlyWan: Int?,
-        settings: JsonNode,
-    ) {
+    fun change(title: String, settings: JsonNode) {
         this.title = title
-        this.weightTime = weightTime
-        this.weightCost = weightCost
-        this.weightHome = weightHome
-        this.budgetMonthlyWan = budgetMonthlyWan
         this.settings = settings
     }
 
@@ -195,23 +166,16 @@ class HomeDestinationEntity(
     }
 }
 
-/** V54 home_candidate — 후보지. 종류·위치·보증금·월세·관리비(만원)·메모를 둔다 */
+/** V54 home_candidate — 후보지. 위치와 메모를 둔다 */
 @Entity
 @Table(name = "home_candidate")
 class HomeCandidateEntity(
     val noteId: Long,
     name: String,
-    /** 아파트·빌라·다세대·오피스텔·단독·동네 — HomeCandidateKind 코드 */
-    kind: String,
     placeName: String = "",
     address: String = "",
     lat: Double,
     lng: Double,
-    depositWan: Int,
-    rentWan: Int,
-    feeWan: Int = 0,
-    /** 사용자가 직접 매긴 주거 점수 0~5 (선택). 없으면 주거 항목을 빼고 가중치를 재정규화한다 */
-    homeScore: Double? = null,
     memo: String = "",
     sortOrder: Int = 0,
     @Column(insertable = false, updatable = false)
@@ -227,9 +191,6 @@ class HomeCandidateEntity(
     var name: String = name
         protected set
 
-    var kind: String = kind
-        protected set
-
     var placeName: String = placeName
         protected set
 
@@ -242,18 +203,6 @@ class HomeCandidateEntity(
     var lng: Double = lng
         protected set
 
-    var depositWan: Int = depositWan
-        protected set
-
-    var rentWan: Int = rentWan
-        protected set
-
-    var feeWan: Int = feeWan
-        protected set
-
-    var homeScore: Double? = homeScore
-        protected set
-
     var memo: String = memo
         protected set
 
@@ -263,29 +212,19 @@ class HomeCandidateEntity(
     /** 값을 바꾸고 좌표가 달라졌는지 돌려준다 — 바뀌면 그 후보지 구간의 표본을 지우고 자차 예측을 다시 받는다 */
     fun change(
         name: String,
-        kind: String,
         placeName: String,
         address: String,
         lat: Double,
         lng: Double,
-        depositWan: Int,
-        rentWan: Int,
-        feeWan: Int,
-        homeScore: Double?,
         memo: String,
         sortOrder: Int,
     ): Boolean {
         val locationChanged = this.lat != lat || this.lng != lng
         this.name = name
-        this.kind = kind
         this.placeName = placeName
         this.address = address
         this.lat = lat
         this.lng = lng
-        this.depositWan = depositWan
-        this.rentWan = rentWan
-        this.feeWan = feeWan
-        this.homeScore = homeScore
         this.memo = memo
         this.sortOrder = sortOrder
         return locationChanged

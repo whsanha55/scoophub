@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 사는곳 비교: 노트 → 목적지·후보지 등록 → 지금 측정(스텁 대중교통 경로) → 통계(임시값·출근 슬롯 표본·자차 예측)
-#            → 변경(PATCH null 로 선택 입력 지우기·좌표를 바꾼 구간의 표본 삭제와 재측정) → 삭제 → 일일 사용량.
+#            → 변경(PATCH null 로 선택 입력 지우기·좌표를 바꾼 구간의 표본 삭제와 재측정) → 삭제 → 일일 사용량 → 시간표(지하철 그래프).
 # 등록·변경 뒤의 구간 갱신은 요청이 돌아간 뒤 비동기로 돌기 때문에 스텁 호출 수를 기다린다(wait_count).
 source "$(dirname "$0")/lib.sh"
 stub_reset
@@ -53,15 +53,8 @@ expect '.detail' '검색어는 2자 이상 입력해주세요'
 step "노트 생성(기본값)" 200 POST /api/home/notes "{\"title\": \"E2E 이사 $ID\"}" "$SUPER"
 NOTE_ID="$(json '.data.id')"
 expect '.data.title' "E2E 이사 $ID"
-expect '.data.weight_time' '0.4'
-expect '.data.weight_cost' '0.4'
-expect '.data.weight_home' '0.2'
-# 선택 입력은 없어도 키가 null 로 실린다 — 지운 값이 사라지지 않게
-expect '.data | has("budget_monthly_wan")' 'true'
-expect '.data.budget_monthly_wan' 'null'
 expect '.data.settings.fuel_efficiency' '12.0'
 expect '.data.settings.fuel_price' '1750'
-expect '.data.settings.conversion_rate' '4.5'
 expect '.data.destination_count' '0'
 expect '.data.candidate_count' '0'
 expect '.data | has("last_opened_at")' 'true'
@@ -70,8 +63,8 @@ expect '.data.last_opened_at' 'null'
 step "노트 목록" 200 GET /api/home/notes "" "$SUPER"
 expect "[.data[] | select(.id == $NOTE_ID)] | length" '1'
 
-step "가중치 합이 0" 400 POST /api/home/notes '{"title": "x", "weight_time": 0, "weight_cost": 0, "weight_home": 0}' "$SUPER"
-expect '.detail' '가중치의 합은 0보다 커야 합니다'
+step "제목이 비었다" 400 POST /api/home/notes '{"title": " "}' "$SUPER"
+expect '.detail' '제목은 1~100자로 입력해주세요'
 step "없는 노트" 404 GET /api/home/notes/999999999 "" "$SUPER"
 expect '.detail' '노트를 찾을 수 없습니다'
 
@@ -90,23 +83,16 @@ step "한국 밖 좌표" 400 POST "/api/home/notes/$NOTE_ID/destinations" \
   '{"name": "도쿄", "address": "x", "lat": 35.6, "lng": 139.7, "arrive_time": "08:30"}' "$SUPER"
 step "없는 노트에 목적지" 404 POST /api/home/notes/999999999/destinations "$DEST_BODY" "$SUPER"
 
-CAND_BODY='{"name": "판교 백현동 아파트", "kind": "APARTMENT", "place_name": "백현동 힐스테이트", "address": "경기 성남시 분당구 백현동", "lat": 37.4012, "lng": 127.1082, "deposit_wan": 30000, "rent_wan": 0, "fee_wan": 15}'
+CAND_BODY='{"name": "판교 백현동 아파트", "place_name": "백현동 힐스테이트", "address": "경기 성남시 분당구 백현동", "lat": 37.4012, "lng": 127.1082}'
 step "후보지 추가" 200 POST "/api/home/notes/$NOTE_ID/candidates" "$CAND_BODY" "$SUPER"
 CAND_ID="$(json '.data.id')"
 expect '.data.note_id' "$NOTE_ID"
-expect '.data.kind' 'APARTMENT'
 expect '.data.place_name' '백현동 힐스테이트'
-expect '.data.deposit_wan' '30000'
-expect '.data.rent_wan' '0'
-expect '.data.fee_wan' '15'
-expect '.data | has("home_score")' 'true'
-expect '.data.home_score' 'null'
 expect '.data.memo' ''
 # 후보지를 등록하면 노트의 대중교통 목적지와 이루는 구간이 요청 뒤에 비동기로 지금 측정된다
 wait_count GET /kakao/v2/routing/publictraffic 1
 
-step "모르는 종류 코드" 400 POST "/api/home/notes/$NOTE_ID/candidates" \
-  '{"name": "x", "kind": "별관", "lat": 37.4, "lng": 127.1, "deposit_wan": 0, "rent_wan": 0}' "$SUPER"
+step "후보지 좌표 없음" 400 POST "/api/home/notes/$NOTE_ID/candidates" '{"name": "x"}' "$SUPER"
 
 # ---- 지금 측정(대중교통) → 임시값 ----
 
@@ -189,37 +175,26 @@ expect '.data.destinations[1].arrive_time' '08:30'
 # ---- 변경 ----
 
 step "노트 변경 — 보낸 설정 키만 바뀐다" 200 PATCH "/api/home/notes/$NOTE_ID" \
-  '{"budget_monthly_wan": 150, "settings": {"fuel_efficiency": 10.0}}' "$SUPER"
+  '{"settings": {"fuel_efficiency": 10.0}}' "$SUPER"
 expect '.data.title' "E2E 이사 $ID"
-expect '.data.budget_monthly_wan' '150'
 expect '.data.settings.fuel_efficiency' '10.0'
 expect '.data.settings.fuel_price' '1750'
-expect '.data.settings.conversion_rate' '4.5'
 expect '.data.destination_count' '2'
 
 step "노트 변경 — settings 의 키를 null 로 보내면 기본값으로 되돌린다" 200 PATCH "/api/home/notes/$NOTE_ID" \
-  '{"settings": {"conversion_rate": 3.0}}' "$SUPER"
-expect '.data.settings.conversion_rate' '3.0'
+  '{"settings": {"fuel_price": 2000}}' "$SUPER"
+expect '.data.settings.fuel_price' '2000'
 step "노트 변경 — null 로 보낸 settings 키는 지운다" 200 PATCH "/api/home/notes/$NOTE_ID" \
-  '{"settings": {"conversion_rate": null}}' "$SUPER"
-expect '.data.settings.conversion_rate' '4.5'
+  '{"settings": {"fuel_price": null}}' "$SUPER"
+expect '.data.settings.fuel_price' '1750'
 expect '.data.settings.fuel_efficiency' '10.0'
 
-step "노트 변경 — null 을 보내면 예산을 지운다" 200 PATCH "/api/home/notes/$NOTE_ID" '{"budget_monthly_wan": null}' "$SUPER"
-expect '.data.title' "E2E 이사 $ID"
-expect '.data | has("budget_monthly_wan")' 'true'
-expect '.data.budget_monthly_wan' 'null'
-
-step "후보지 변경" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"home_score": 4.5, "memo": "남향"}' "$SUPER"
+step "후보지 변경" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"memo": "남향"}' "$SUPER"
 expect '.data.name' '판교 백현동 아파트'
-expect '.data.home_score' '4.5'
 expect '.data.memo' '남향'
-step "후보지 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"memo": "남향, 2024년 준공"}' "$SUPER"
-expect '.data.home_score' '4.5'
-step "후보지 변경 — null 을 보내면 주거 점수를 지운다" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"home_score": null}' "$SUPER"
-expect '.data | has("home_score")' 'true'
-expect '.data.home_score' 'null'
-expect '.data.memo' '남향, 2024년 준공'
+step "후보지 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"sort_order": 1}' "$SUPER"
+expect '.data.memo' '남향'
+expect '.data.place_name' '백현동 힐스테이트'
 
 step "목적지 좌표 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/destinations/$DEST_ID" '{"lat": 37.395, "max_minutes": 60}' "$SUPER"
 expect '.data.lat' '37.395'
@@ -258,5 +233,41 @@ step "삭제한 노트" 404 GET "/api/home/notes/$NOTE_ID" "" "$SUPER"
 USAGE="$(sql "SELECT string_agg(api_kind || ':' || call_count, ',' ORDER BY api_kind) FROM home_api_usage WHERE usage_date = (now() AT TIME ZONE 'Asia/Seoul')::date")"
 # TRANSIT 3 = 후보지 등록 뒤 갱신 1 + 지금 측정 1 + 좌표 변경 뒤 갱신 1
 [ "$USAGE" = "CAR:10,TRANSIT:3" ] || fail "일일 사용량이 다르다: '$USAGE'"
+
+# ---- 시간표 — 점마다 가장 가까운 역까지 카카오 도보 1번 + 지하철 그래프 ----
+# 노선도는 운영에서 손으로 넣는 기준 데이터라 SQL 로 넣는다: A선(배차 240초) 역1—역2—역3, B선(배차 600초) 역3—역4, 역3 환승 60초
+sql "INSERT INTO subway_lines (id, code, name, headway_seconds) VALUES (9001, 'E2E_A', 'A선', 240), (9002, 'E2E_B', 'B선', 600) ON CONFLICT DO NOTHING;
+INSERT INTO subway_stations (id, name, lat, lng, bjd_code, road_address) VALUES
+  (9001, '역1', 37.500, 127.000, '', ''), (9002, '역2', 37.500, 127.010, '', ''),
+  (9003, '역3', 37.500, 127.020, '', ''), (9004, '역4', 37.510, 127.020, '', '') ON CONFLICT DO NOTHING;
+INSERT INTO subway_station_nodes (id, station_id, line_id, station_code) VALUES
+  (9001, 9001, 9001, 'E1'), (9002, 9002, 9001, 'E2'), (9003, 9003, 9001, 'E3'), (9004, 9003, 9002, 'E3'), (9005, 9004, 9002, 'E4') ON CONFLICT DO NOTHING;
+INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds) VALUES
+  (9001, 9001, 9002, 'ride', 120), (9002, 9002, 9001, 'ride', 120), (9003, 9002, 9003, 'ride', 120), (9004, 9003, 9002, 'ride', 120),
+  (9005, 9004, 9005, 'ride', 180), (9006, 9005, 9004, 'ride', 180), (9007, 9003, 9004, 'transfer', 60), (9008, 9004, 9003, 'transfer', 60)
+  ON CONFLICT DO NOTHING" >/dev/null
+
+stub_json GET /kakao/v2/routing/walk '{"status": "OK", "route": {"properties": {"totalDistance": 150, "totalTime": 200}}}'
+
+step "시간표용 노트" 200 POST /api/home/notes "{\"title\": \"E2E 시간표 $ID\"}" "$SUPER"
+TT_NOTE="$(json '.data.id')"
+# 핀은 역1 남쪽 약 111m, 목적지는 역4 북쪽 약 111m
+step "시간표 목적지" 200 POST "/api/home/notes/$TT_NOTE/destinations" \
+  '{"name": "회사", "lat": 37.511, "lng": 127.020, "arrive_time": "08:30"}' "$SUPER"
+step "시간표 핀" 200 POST "/api/home/notes/$TT_NOTE/candidates" '{"name": "집", "lat": 37.499, "lng": 127.000}' "$SUPER"
+
+expect_super_only POST "/api/home/notes/$TT_NOTE/timetable"
+step "시간표" 200 POST "/api/home/notes/$TT_NOTE/timetable" "" "$SUPER"
+# 200 + 120 + 900(역1→역4: 대기 120 + 240 + 환승 60 + 대기 300 + 180) + 120 + 200 = 1540초 → 26분
+expect '.data.pins[0].access.station.name' '역1'
+expect '.data.pins[0].access.method' 'WALK'
+expect '.data.pins[0].alternatives | length' '3'
+expect '.data.destinations[0].access.station.name' '역4'
+expect '.data.cells[0].minutes' '26'
+expect '.data.cells[0].subway_minutes' '15'
+expect '.data.cells[0].transfers' '1'
+expect '.data.cells[0].estimated' 'false'
+[ "$(stub_count GET /kakao/v2/routing/walk)" = "2" ] || fail "도보는 핀 1 + 목적지 1 = 2 번 불러야 한다"
+step "없는 노트의 시간표" 404 POST /api/home/notes/999999999/timetable "" "$SUPER"
 
 ok "home"

@@ -3,7 +3,6 @@
 // 바뀌면 이 파일과 lib/api.ts만 고치면 된다.
 
 export type TravelMode = "TRANSIT" | "CAR";
-export type CandidateKind = "APARTMENT" | "VILLA" | "OFFICETEL" | "DETACHED" | "TOWN";
 // 측정 신뢰도: 10개 이상 "안정", 4~9개 "보통", 3개 이하 "측정 중"
 export type Confidence = "STABLE" | "NORMAL" | "MEASURING";
 
@@ -25,25 +24,18 @@ export interface Place {
 export interface NoteSettings {
   fuel_efficiency: number | null;
   fuel_price: number | null;
-  // 전월세 전환율(연 %)
-  conversion_rate: number | null;
 }
 
 // PATCH /notes/{id} 의 settings — 보낸 키만 바꾼다. 키를 null 로 보내면 그 키를 기본값으로 되돌린다.
 export interface NoteSettingsPatch {
   fuel_efficiency?: number | null;
   fuel_price?: number | null;
-  conversion_rate?: number | null;
 }
 
 // 노트의 기준값. GET /notes 의 한 줄이자 PATCH /notes/{id} 의 응답이다.
 export interface NoteSummary {
   id: number;
   title: string;
-  weight_time: number;
-  weight_cost: number;
-  weight_home: number;
-  budget_monthly_wan: number | null;
   settings: NoteSettings;
   // 노트를 연 가장 최근 시각. 한 번도 안 열었으면 null
   last_opened_at: string | null;
@@ -68,10 +60,6 @@ export interface NoteDetailResponse {
 
 export interface NoteCreateInput {
   title: string;
-  weight_time?: number;
-  weight_cost?: number;
-  weight_home?: number;
-  budget_monthly_wan?: number;
   settings?: NoteSettingsPatch;
 }
 
@@ -79,11 +67,6 @@ export interface NoteCreateInput {
 // settings 는 보낸 키만 바뀌고, null 을 보내면 그 키가 기본값으로 돌아간다.
 export interface NotePatchInput {
   title?: string;
-  weight_time?: number;
-  weight_cost?: number;
-  weight_home?: number;
-  // null 이면 예산 없음
-  budget_monthly_wan?: number | null;
   settings?: NoteSettingsPatch;
 }
 
@@ -131,33 +114,21 @@ export interface Candidate {
   id: number;
   note_id: number;
   name: string;
-  kind: CandidateKind;
   place_name: string;
   address: string;
   lat: number;
   lng: number;
-  deposit_wan: number;
-  rent_wan: number;
-  fee_wan: number;
-  home_score: number | null;
   memo: string;
   sort_order: number;
 }
 
-// POST 는 name·kind·lat·lng·deposit_wan·rent_wan 이 필요하고 나머지는 생략하면 기본값이다.
-// home_score 의 null 은 "없음"(주거 항목을 빼고 가중치를 재정규화)이다 — PATCH 에서 키가 있으면 저장된 주거 점수를 지우고,
-// 키가 없으면 그대로 둔다(화면의 수정 요청은 비운 주거 평점을 null 로 보낸다, lib/forms candidatePatchFrom).
+// POST 는 name·lat·lng 이 필요하고 나머지는 생략하면 기본값이다.
 export interface CandidateInput {
-  kind: CandidateKind;
   name: string;
   place_name?: string;
   address?: string;
   lat: number;
   lng: number;
-  deposit_wan: number;
-  rent_wan: number;
-  fee_wan?: number;
-  home_score?: number | null;
   memo?: string;
   sort_order?: number;
 }
