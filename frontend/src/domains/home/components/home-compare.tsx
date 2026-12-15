@@ -13,7 +13,7 @@ import type { KakaoMapProps } from "../lib/kakao-map";
 import { RequestSequence } from "../lib/request-sequence";
 import { DEFAULT_CONDITIONS } from "../lib/timetable";
 import type { Conditions } from "../lib/timetable";
-import type { Timetable, TimetableRequest } from "../types";
+import type { Timetable, TimetablePoint, TimetableRequest } from "../types";
 import { ConditionPanel } from "./condition-panel";
 import { HistoryPanel } from "./history-panel";
 import { PointList } from "./point-list";
@@ -32,19 +32,23 @@ const newKey = () => {
   return `point-${keySeed}`;
 };
 
-// 사는곳 비교 화면: 핀·목적지 입력 → "시간표 보기" → 시간표·접근 구간·조건과 순위. 서버는 아무것도 저장하지 않고,
+const toItems = (points: TimetablePoint[] = []) => points.map((point) => pointFromHistory(point, newKey()));
+
+// 사는곳 비교 화면: 핀·목적지 입력 → "이동 시간 계산" → 시간표·접근 구간·조건과 순위. 서버는 아무것도 저장하지 않고,
 // 입력과 조건은 버튼을 누를 때마다 이 브라우저의 이력(localStorage)에 남는다.
 export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
-  const [pins, setPins] = useState<PointItem[]>([]);
-  const [destinations, setDestinations] = useState<PointItem[]>([]);
-  const [conditions, setConditions] = useState<Conditions>(DEFAULT_CONDITIONS);
+  const [storedValue, setStoredValue] = useLocalValue<unknown>(HISTORY_STORAGE_KEY, null);
+  const history = useMemo(() => parseHistory(storedValue), [storedValue]);
+  // 화면을 열면 가장 최근 이력의 입력·조건으로 시작한다(시간표는 부르지 않는다). 이 화면은 로그인 확인 뒤에
+  // 마운트돼(where-to-live-page) 첫 렌더부터 localStorage 값을 읽으므로 effect 없이 초기값으로 넣는다.
+  const [pins, setPins] = useState<PointItem[]>(() => toItems(history[0]?.pins));
+  const [destinations, setDestinations] = useState<PointItem[]>(() => toItems(history[0]?.destinations));
+  const [conditions, setConditions] = useState<Conditions>(() => history[0]?.conditions ?? DEFAULT_CONDITIONS);
   const [result, setResult] = useState<TimetableResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 이력을 되살리면 진행 중이던 요청의 응답은 받지 않는다(lib/request-sequence).
   const [requests] = useState(() => new RequestSequence());
-  const [storedValue, setStoredValue] = useLocalValue<unknown>(HISTORY_STORAGE_KEY, null);
-  const history = useMemo(() => parseHistory(storedValue), [storedValue]);
 
   const kakaoCalls = pins.length + destinations.length;
   const canRun = pins.length > 0 && destinations.length > 0 && !loading;
@@ -72,8 +76,8 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   // 이력의 입력·조건을 입력칸에 되살린다. 지난 시간표는 다른 입력의 것이라 치운다.
   const restore = (entry: HistoryEntry) => {
     requests.next();
-    setPins(entry.pins.map((point) => pointFromHistory(point, newKey())));
-    setDestinations(entry.destinations.map((point) => pointFromHistory(point, newKey())));
+    setPins(toItems(entry.pins));
+    setDestinations(toItems(entry.destinations));
     setConditions(entry.conditions);
     setResult(null);
     setLoading(false);
@@ -114,7 +118,7 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
 
       <div className="space-y-2">
         <Button onClick={() => void showTimetable()} disabled={!canRun} className="cursor-pointer">
-          {loading ? "시간표 계산 중…" : "시간표 보기"}
+          {loading ? "이동 시간 계산 중…" : "이동 시간 계산"}
         </Button>
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           <li>카카오 길찾기를 핀 수 + 목적지 수(= {kakaoCalls}건)만큼 부릅니다.</li>
@@ -132,7 +136,7 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
       )}
 
       {loading && result === null && (
-        <div className="space-y-3" aria-busy="true" aria-label="시간표 계산 중">
+        <div className="space-y-3" aria-busy="true" aria-label="이동 시간 계산 중">
           <Skeleton className="h-16 rounded-xl" />
           <Skeleton className="h-48 rounded-xl" />
         </div>

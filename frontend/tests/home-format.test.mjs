@@ -9,6 +9,7 @@ const {
   formatDistance,
   formatKstShort,
   formatMinutes,
+  kakaoTransitUrl,
   routeSummary,
   transfersLabel,
 } = await import("../src/domains/home/lib/format.ts");
@@ -75,4 +76,11 @@ test("경로 요약: 접근 → 노선·환승역 → 하차 → 접근, 합계�
     summary: null,
   });
   assert.equal(routeSummary({ ...cell, minutes: null, legs: [] }), null);
+});
+
+test("카카오맵 대중교통 링크는 이름·위도·경도 순이고 이름의 쉼표·공백은 인코딩한다", () => {
+  assert.equal(
+    kakaoTransitUrl({ name: "집 A,1", lat: 37.5, lng: 127.1 }, { name: "회사", lat: 37.4, lng: 127.2 }),
+    "https://map.kakao.com/link/by/traffic/%EC%A7%91%20A%2C1,37.5,127.1/%ED%9A%8C%EC%82%AC,37.4,127.2",
+  );
 });

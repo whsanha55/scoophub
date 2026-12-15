@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { accessMethodLabel, formatAggregateMinutes, formatDistance, routeSummary } from "../lib/format";
+import { accessMethodLabel, formatAggregateMinutes, formatDistance, kakaoTransitUrl, routeSummary } from "../lib/format";
 import { aggregate, columnCells, hasEstimatedAccess, rowCells } from "../lib/timetable";
 import type { Aggregate } from "../lib/timetable";
 import type { Access, PointTimes, Timetable, TimetableCell, TimetablePoint, TimetableRequest } from "../types";
@@ -76,14 +76,32 @@ function AccessSection({ request, timetable }: { request: TimetableRequest; time
   );
 }
 
-// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시.
-function Cell({ cell }: { cell: TimetableCell }) {
+// 카카오맵 대중교통 길찾기(버스 포함)를 새 탭으로 연다. 지하철로 이어지지 않는 칸에서도 경로를 볼 수 있다.
+function KakaoMapLink({ from, to }: { from: TimetablePoint; to: TimetablePoint }) {
+  return (
+    <a
+      href={kakaoTransitUrl(from, to)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+    >
+      카카오맵<span className="sr-only">에서 {from.name} → {to.name} 길찾기 (새 탭)</span>
+    </a>
+  );
+}
+
+// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시, 카카오맵 링크.
+function Cell({ cell, from, to }: { cell: TimetableCell; from?: TimetablePoint; to?: TimetablePoint }) {
   const route = routeSummary(cell);
+  const link = from !== undefined && to !== undefined && <KakaoMapLink from={from} to={to} />;
   if (cell.minutes === null) {
     return (
-      <span className="text-muted-foreground" title="지하철로 이어지지 않아요">
-        —<span className="sr-only">지하철로 이어지지 않음</span>
-      </span>
+      <div className="space-y-0.5">
+        <span className="text-muted-foreground" title="지하철로 이어지지 않아요">
+          —<span className="sr-only">지하철로 이어지지 않음</span>
+        </span>
+        {link && <p>{link}</p>}
+      </div>
     );
   }
   return (
@@ -98,6 +116,7 @@ function Cell({ cell }: { cell: TimetableCell }) {
       </p>
       {route !== null && <p className="text-xs [overflow-wrap:anywhere]">{route.steps}</p>}
       {route?.summary != null && <p className="text-xs text-muted-foreground">{route.summary}</p>}
+      {link && <p>{link}</p>}
     </div>
   );
 }
@@ -149,7 +168,11 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
                 </th>
                 {cells.map((cell, destinationIndex) => (
                   <td key={destinationIndex} className="max-w-56 px-3 py-2 align-top">
-                    <Cell cell={cell} />
+                    <Cell
+                      cell={cell}
+                      from={request.pins[pinIndex]}
+                      to={request.destinations[destinationIndex]}
+                    />
                   </td>
                 ))}
                 <AggregateCells stats={stats} />

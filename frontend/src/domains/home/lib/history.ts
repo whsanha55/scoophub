@@ -1,4 +1,4 @@
-// 시간표 입력 이력(localStorage). "시간표 보기"를 누를 때마다 입력(핀·목적지)과 조건을 한 건씩 맨 앞에 쌓는다.
+// 시간표 입력 이력(localStorage). "이동 시간 계산"을 누를 때마다 입력(핀·목적지)과 조건을 한 건씩 맨 앞에 쌓는다.
 // 시간표 응답은 저장하지 않는다 — 카카오 실측값이 들어 있고, 다시 불러도 쿼터 부담이 작다.
 import type { TimetablePoint } from "../types";
 import { DEFAULT_CONDITIONS } from "./timetable";
