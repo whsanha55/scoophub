@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { accessMethodLabel, formatAggregateMinutes, formatDistance, routeSummary } from "../lib/format";
 import { aggregate, columnCells, hasEstimatedAccess, rowCells } from "../lib/timetable";
 import type { Aggregate } from "../lib/timetable";
-import type { Access, PinTimes, Timetable, TimetableCell, TimetablePoint, TimetableRequest } from "../types";
+import type { Access, PointTimes, Timetable, TimetableCell, TimetablePoint, TimetableRequest } from "../types";
 
 const AGGREGATE_COLUMNS = [
   { key: "max", label: "최대" },
@@ -14,24 +14,43 @@ const AGGREGATE_COLUMNS = [
 
 const MISSING_NOTE = "연결 없는 칸 있음";
 
-function AccessLine({ point, access }: { point: TimetablePoint; access: Access }) {
+function AccessText({ access }: { access: Access }) {
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 text-sm">
-      <span className="font-medium [overflow-wrap:anywhere]">{point.name}</span>
-      <span className="text-muted-foreground">
-        {access.station.name} · 직선 {formatDistance(access.station.distance_m)} · {accessMethodLabel(access.method)}{" "}
-        {access.minutes}분
+    <>
+      {access.station.name} · 직선 {formatDistance(access.station.distance_m)} · {accessMethodLabel(access.method)}{" "}
+      {access.minutes}분
+    </>
+  );
+}
+
+// 점 하나의 후보 역: 가장 가까운 역(카카오로 잰 시간)과, 걸어갈 만한 다른 역(추정).
+function AccessLine({ point, times }: { point: TimetablePoint; times: PointTimes }) {
+  const [nearest, ...others] = times.candidates;
+  if (nearest === undefined) return null;
+  return (
+    <li className="text-sm">
+      <span className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-medium [overflow-wrap:anywhere]">{point.name}</span>
+        <span className="text-muted-foreground">
+          <AccessText access={nearest} />
+        </span>
       </span>
-      {access.method === "ESTIMATE" && (
-        <Badge variant="outline" className="border-dashed text-muted-foreground">
-          추정
-        </Badge>
+      {others.length > 0 && (
+        <span className="block text-xs text-muted-foreground">
+          다른 후보:{" "}
+          {others.map((access, index) => (
+            <span key={access.station.id}>
+              {index > 0 && ", "}
+              <AccessText access={access} />
+            </span>
+          ))}
+        </span>
       )}
     </li>
   );
 }
 
-// 접근 구간: 점마다 가장 가까운 역, 직선거리, 접근 방법과 시간.
+// 접근 구간: 점마다 후보 역, 직선거리, 접근 방법과 시간. 칸은 이 중 가장 빠른 조합을 쓴다.
 function AccessSection({ request, timetable }: { request: TimetableRequest; timetable: Timetable }) {
   return (
     <section aria-label="접근 구간" className="grid gap-4 sm:grid-cols-2">
@@ -40,7 +59,7 @@ function AccessSection({ request, timetable }: { request: TimetableRequest; time
         <ul className="space-y-1">
           {timetable.pins.map((pin, index) => {
             const point = request.pins[index];
-            return point === undefined ? null : <AccessLine key={index} point={point} access={pin.access} />;
+            return point === undefined ? null : <AccessLine key={index} point={point} times={pin} />;
           })}
         </ul>
       </div>
@@ -49,7 +68,7 @@ function AccessSection({ request, timetable }: { request: TimetableRequest; time
         <ul className="space-y-1">
           {timetable.destinations.map((destination, index) => {
             const point = request.destinations[index];
-            return point === undefined ? null : <AccessLine key={index} point={point} access={destination.access} />;
+            return point === undefined ? null : <AccessLine key={index} point={point} times={destination} />;
           })}
         </ul>
       </div>
@@ -57,16 +76,9 @@ function AccessSection({ request, timetable }: { request: TimetableRequest; time
   );
 }
 
-interface CellProps {
-  cell: TimetableCell;
-  pin: PinTimes;
-  destination: Access | undefined;
-}
-
-// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시, 더 빠를 수 있는 참고용 역.
-// 참고용 역은 기본 값을 바꾸지 않는다.
-function Cell({ cell, pin, destination }: CellProps) {
-  const route = destination === undefined ? null : routeSummary(cell, pin.access, destination);
+// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시.
+function Cell({ cell }: { cell: TimetableCell }) {
+  const route = routeSummary(cell);
   if (cell.minutes === null) {
     return (
       <span className="text-muted-foreground" title="지하철로 이어지지 않아요">
@@ -74,11 +86,6 @@ function Cell({ cell, pin, destination }: CellProps) {
       </span>
     );
   }
-  const faster = cell.alternatives.flatMap((alternative) => {
-    if (!alternative.faster) return [];
-    const station = pin.alternatives.find((candidate) => candidate.id === alternative.station_id);
-    return station === undefined ? [] : [{ name: station.name, minutes: alternative.minutes }];
-  });
   return (
     <div className={cn("space-y-0.5", cell.estimated && "text-muted-foreground")}>
       <p className="flex flex-wrap items-center gap-1">
@@ -91,11 +98,6 @@ function Cell({ cell, pin, destination }: CellProps) {
       </p>
       {route !== null && <p className="text-xs [overflow-wrap:anywhere]">{route.steps}</p>}
       {route?.summary != null && <p className="text-xs text-muted-foreground">{route.summary}</p>}
-      {faster.map((station) => (
-        <p key={station.name} className="text-xs text-primary [overflow-wrap:anywhere]">
-          이 역이 더 빠를 수 있음: {station.name} {station.minutes}분
-        </p>
-      ))}
     </div>
   );
 }
@@ -134,7 +136,7 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
           </tr>
         </thead>
         <tbody>
-          {timetable.pins.map((pin, pinIndex) => {
+          {timetable.pins.map((_, pinIndex) => {
             const cells = rowCells(timetable, pinIndex);
             const stats = aggregate(cells);
             return (
@@ -147,7 +149,7 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
                 </th>
                 {cells.map((cell, destinationIndex) => (
                   <td key={destinationIndex} className="max-w-56 px-3 py-2 align-top">
-                    <Cell cell={cell} pin={pin} destination={timetable.destinations[destinationIndex]?.access} />
+                    <Cell cell={cell} />
                   </td>
                 ))}
                 <AggregateCells stats={stats} />
@@ -181,7 +183,7 @@ export function TimetableView({ request, timetable }: { request: TimetableReques
     <section aria-label="시간표" className="space-y-4">
       {hasEstimatedAccess(timetable) && (
         <p role="status" className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-          일부 칸은 카카오 길찾기 대신 직선거리로 추정했어요.
+          일부 칸은 걷는 시간을 카카오 길찾기 대신 직선거리로 추정했어요.
         </p>
       )}
       <AccessSection request={request} timetable={timetable} />

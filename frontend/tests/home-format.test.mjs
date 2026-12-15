@@ -62,16 +62,17 @@ test("경로 요약: 접근 → 노선·환승역 → 하차 → 접근, 합계�
       { line: "신분당선", from_station: "강남", to_station: "판교", stops: 4 },
     ],
     estimated: false,
-    alternatives: [],
+    start: access("WALK", 4),
+    end: access("TRANSIT", 3),
   };
-  assert.deepEqual(routeSummary(cell, access("WALK", 4), access("TRANSIT", 3)), {
+  assert.deepEqual(routeSummary(cell), {
     steps: "도보 4분 → 신림 2호선 → 강남 환승 신분당선 → 판교 하차 → 버스 3분",
     summary: "도보·버스 7분 · 지하철 41분 · 환승 1회",
   });
   // 같은 역이라 타지 않으면 걷기만, 이어지지 않은 칸은 없음
-  assert.deepEqual(routeSummary({ ...cell, minutes: 9, legs: [] }, access("WALK", 4), access("WALK", 3)), {
+  assert.deepEqual(routeSummary({ ...cell, minutes: 9, legs: [] }), {
     steps: "도보 9분",
     summary: null,
   });
-  assert.equal(routeSummary({ ...cell, minutes: null, legs: [] }, access("WALK", 4), access("WALK", 3)), null);
+  assert.equal(routeSummary({ ...cell, minutes: null, legs: [] }), null);
 });

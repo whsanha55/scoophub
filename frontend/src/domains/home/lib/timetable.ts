@@ -131,7 +131,7 @@ export function rankItems(timetable: Timetable, conditions: Conditions): RankedI
   return items.sort((a, b) => compareItems(a, b, conditions.sortBy));
 }
 
-// 접근 구간 중 하나라도 공식 추정인가(표 위에 안내를 띄운다).
+// 한 칸이라도 공식 추정을 썼는가(표 위에 안내를 띄운다).
 export function hasEstimatedAccess(timetable: Timetable): boolean {
-  return [...timetable.pins, ...timetable.destinations].some((point) => point.access.method === "ESTIMATE");
+  return timetable.cells.some((row) => row.some((cell) => cell.estimated));
 }

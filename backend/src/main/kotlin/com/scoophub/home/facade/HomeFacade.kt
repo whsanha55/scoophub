@@ -8,14 +8,13 @@ import com.scoophub.external.kakao.KakaoWalkClient
 import com.scoophub.home.dto.HomePlaceResponse
 import com.scoophub.home.enums.HomeApiKindEnum
 import com.scoophub.home.service.HomeTimetableService
-import com.scoophub.home.service.HomeTimetableService.Companion.ALTERNATIVE_COUNT
+import com.scoophub.home.service.HomeTimetableService.Companion.CANDIDATE_COUNT
 import com.scoophub.home.service.HomeTimetableService.Companion.WALK_LIMIT_M
 import com.scoophub.home.vo.HomeAccess
 import com.scoophub.home.vo.HomeAccessMethod
-import com.scoophub.home.vo.HomeDestinationAccess
 import com.scoophub.home.vo.HomeNearStation
-import com.scoophub.home.vo.HomePinAccess
 import com.scoophub.home.vo.HomePoint
+import com.scoophub.home.vo.HomePointAccess
 import com.scoophub.home.vo.HomeTimetable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
@@ -29,6 +28,7 @@ private val log = KotlinLogging.logger {}
  *
  * 접근 구간은 점마다 가장 가까운 역(직선거리)까지 카카오를 한 번만 부른다 — 역이 [WALK_LIMIT_M] 안이면 도보, 더 멀면 대중교통.
  * 그래서 호출은 핀 수 + 목적지 수 이하다. 실패·쿼터 소진이면 직선 공식으로 추정한다.
+ * [WALK_LIMIT_M] 안의 다른 역도 후보로 넣되 직선 공식으로만 추정한다(#390) — 가장 가까운 역이 가장 빠른 역은 아니다.
  * 카카오 응답은 저장하지 않는다(요청에서 쓰고 버린다, #367 6.2절)
  */
 @Component
@@ -58,14 +58,15 @@ class HomeFacade(
     fun timetable(pins: List<HomePoint>, destinations: List<HomePoint>): HomeTimetable {
         val graph = timetableService.graph()
         val kakao = KakaoCalls()
-        val pinAccesses = pins.map { point ->
-            val near = graph.nearestStations(point.lat, point.lng, 1 + ALTERNATIVE_COUNT)
-            HomePinAccess(point, measureAccess(kakao, point, near.first(), toStation = true), near.drop(1))
+        fun access(point: HomePoint, toStation: Boolean): HomePointAccess {
+            val near = graph.nearestStations(point.lat, point.lng, CANDIDATE_COUNT)
+            val others = near.drop(1).filter { it.distanceM <= WALK_LIMIT_M }.map {
+                HomeAccess(it, HomeTimetableService.estimateSeconds(it.distanceM), HomeAccessMethod.ESTIMATE)
+            }
+            return HomePointAccess(point, listOf(measureAccess(kakao, point, near.first(), toStation)) + others)
         }
-        val destinationAccesses = destinations.map { point ->
-            val near = graph.nearestStations(point.lat, point.lng, 1).first()
-            HomeDestinationAccess(point, measureAccess(kakao, point, near, toStation = false))
-        }
+        val pinAccesses = pins.map { access(it, toStation = true) }
+        val destinationAccesses = destinations.map { access(it, toStation = false) }
         return timetableService.timetable(graph, pinAccesses, destinationAccesses)
     }
 

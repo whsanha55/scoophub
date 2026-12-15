@@ -53,12 +53,9 @@ function accessStep(access: Access): string {
 
 // 칸의 경로 요약. steps 는 "도보 4분 → 신림 2호선 → 강남 환승 신분당선 → 판교 하차 → 도보 3분",
 // summary 는 "도보 7분 · 지하철 41분 · 환승 1회". 같은 역이라 지하철을 타지 않으면 걷기만, 이어지지 않은 칸은 null.
-export function routeSummary(
-  cell: TimetableCell,
-  pin: Access,
-  destination: Access,
-): { steps: string; summary: string | null } | null {
+export function routeSummary(cell: TimetableCell): { steps: string; summary: string | null } | null {
   if (cell.minutes === null) return null;
+  const { start: pin, end: destination } = cell;
   const first = cell.legs[0];
   const last = cell.legs.at(-1);
   if (first === undefined || last === undefined) return { steps: `도보 ${cell.minutes}분`, summary: null };

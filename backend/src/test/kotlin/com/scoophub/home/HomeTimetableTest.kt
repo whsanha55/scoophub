@@ -9,7 +9,6 @@ import com.scoophub.external.kakao.KakaoWalkClient
 import com.scoophub.global.auth.JwtService
 import com.scoophub.home.HomeSubwayFixture.S1
 import com.scoophub.home.HomeSubwayFixture.S2
-import com.scoophub.home.HomeSubwayFixture.S3
 import com.scoophub.home.HomeSubwayFixture.S4
 import com.scoophub.home.enums.HomeApiKindEnum
 import com.scoophub.home.facade.HomeFacade
@@ -17,10 +16,9 @@ import com.scoophub.home.service.HomeSubwayGraph
 import com.scoophub.home.service.HomeTimetableService
 import com.scoophub.home.vo.HomeAccess
 import com.scoophub.home.vo.HomeAccessMethod
-import com.scoophub.home.vo.HomeDestinationAccess
 import com.scoophub.home.vo.HomeNearStation
-import com.scoophub.home.vo.HomePinAccess
 import com.scoophub.home.vo.HomePoint
+import com.scoophub.home.vo.HomePointAccess
 import com.scoophub.home.vo.HomeSubwayNodeRow
 import com.scoophub.home.vo.HomeSubwayStationRow
 import io.mockk.every
@@ -41,7 +39,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * 핀 × 목적지 시간표 — 가장 가까운 역 접근(도보·대중교통·추정), 역→역(배차 절반 대기), 참고용 역, 호출 수.
+ * 핀 × 목적지 시간표 — 가장 가까운 역 접근(도보·대중교통·추정), 1.2km 안 후보 역 중 가장 빠른 조합, 역→역(배차 절반 대기), 호출 수.
  * 노선도는 [HomeSubwayFixture]. 핀은 역1 남쪽 약 111m, 목적지는 역4 북쪽 약 111m 에 둔다
  */
 @SpringBootTest
@@ -100,11 +98,13 @@ class HomeTimetableTest @Autowired constructor(
 
         // then — 200 + 120 + 900(역1→역4, 환승 1회) + 120 + 150 = 1490초
         val pinAccess = timetable.pins.single()
-        assertThat(pinAccess.access.station.station.id).isEqualTo(S1)
-        assertThat(pinAccess.access.method).isEqualTo(HomeAccessMethod.WALK)
-        assertThat(timetable.destinations.single().access.station.station.id).isEqualTo(S4)
+        assertThat(pinAccess.candidates.first().station.station.id).isEqualTo(S1)
+        assertThat(pinAccess.candidates.first().method).isEqualTo(HomeAccessMethod.WALK)
+        assertThat(timetable.destinations.single().candidates.first().station.station.id).isEqualTo(S4)
         val cell = timetable.cells.single().single()
         assertThat(cell.seconds).isEqualTo(1490)
+        assertThat(cell.start.station.station.id).isEqualTo(S1)
+        assertThat(cell.end.station.station.id).isEqualTo(S4)
         assertThat(cell.ride).extracting("seconds", "transfers").containsExactly(900, 1)
         assertThat(cell.estimated).isFalse()
         assertThat(usageCount(HomeApiKindEnum.WALK)).isEqualTo(2)
@@ -131,72 +131,67 @@ class HomeTimetableTest @Autowired constructor(
     }
 
     @Test
-    fun `핀 쪽 참고용 역 3개는 공식으로만 추정하고 기본 경로보다 빠를 때만 표시한다`() {
-        // given — 역2 까지 889.2m: × 1.3 ÷ 65m/분 = 1067초, + 240 + 780(역2→역4) + 150
-
+    fun `1,2km 안의 다른 역도 후보로 두되 카카오는 부르지 않고 공식으로 추정한다`() {
         // when
-        val cell = single()
+        val timetable = facade.timetable(listOf(pin), listOf(destination))
 
-        // then — 참고용 역은 카카오를 부르지 않는다(도보 호출은 핀·목적지 2번뿐)
-        assertThat(cell.alternatives.map { it.stationId }).containsExactly(S2, S3, S4)
-        assertThat(cell.alternatives.first().seconds).isEqualTo(2237)
-        assertThat(cell.alternatives.map { it.faster }).containsOnly(false)
+        // then — 핀: 역1(111m, 카카오) + 역2(889m, 889.2m × 1.3 ÷ 65m/분 = 1067초). 역3(1.8km)은 빠진다.
+        // 목적지: 역4 만 (역3 은 1.22km)
+        val candidates = timetable.pins.single().candidates
+        assertThat(candidates.map { it.station.station.id }).containsExactly(S1, S2)
+        assertThat(candidates.map { it.method }).containsExactly(HomeAccessMethod.WALK, HomeAccessMethod.ESTIMATE)
+        assertThat(candidates.last().seconds).isEqualTo(1067)
+        assertThat(timetable.destinations.single().candidates.map { it.station.station.id }).containsExactly(S4)
         verify(exactly = 2) { walkClient.walkSeconds(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `가장 가까운 역까지 오래 걸리면 참고용 역이 더 빠르다고 표시한다`() {
-        // given — 핀 → 역1 도보가 3,000초 (철길 등으로 돌아간다)
+    fun `칸은 양 끝 후보 역 조합 중 가장 빠른 것을 쓰고, 추정 접근을 썼으면 추정이다`() {
+        // given — 핀 → 역1 도보가 3,000초 (철길 등으로 돌아간다): 역1 경로 4290초
         every { walkClient.walkSeconds(127.000, 37.499, 127.000, 37.500) } returns 3000
 
         // when
         val cell = single()
 
-        // then — 기본 경로는 그대로 역1 이다(4290초). 표시만 한다
-        assertThat(cell.seconds).isEqualTo(4290)
-        assertThat(cell.alternatives.map { it.faster }).containsOnly(true)
+        // then — 역2 경로: 1067 + 120 + 780(역2→역4) + 120 + 150 = 2237초
+        assertThat(cell.seconds).isEqualTo(2237)
+        assertThat(cell.start.station.station.id).isEqualTo(S2)
+        assertThat(cell.estimated).isTrue()
     }
 
     @Test
-    fun `참고용 역은 분으로 반올림해 더 빠를 때만 표시한다`() {
-        // given — 기본 950 + 120 + 900 + 120 + 150 = 2240초(37분), 참고용 역2 2237초(37분)
-        every { walkClient.walkSeconds(127.000, 37.499, 127.000, 37.500) } returns 950
-
-        // when
-        val cell = single()
-
-        // then
-        assertThat(cell.seconds).isEqualTo(2240)
-        assertThat(cell.alternatives.first().seconds).isEqualTo(2237)
-        assertThat(cell.alternatives.first().faster).isFalse()
-    }
-
-    @Test
-    fun `기본 역에서 지하철로 이어지지 않으면 이어지는 참고용 역은 더 빠르다고 표시한다`() {
-        // given — 핀의 가장 가까운 역5 는 섬이다. 참고용 역은 역1
+    fun `가장 가까운 역이 지하철로 이어지지 않으면 이어지는 후보 역을 쓰고, 모두 안 이어지면 빈 칸이다`() {
+        // given — 핀의 가장 가까운 역5 는 섬이다. 다음 후보는 역1
         val island = HomeSubwayStationRow(9005, "역5", 37.499, 127.000)
         val graph = HomeSubwayGraph(
             HomeSubwayFixture.stations + island,
             HomeSubwayFixture.nodes + HomeSubwayNodeRow(6, island.id, "C선", 300),
             HomeSubwayFixture.edges,
         )
-        val pinAccess = HomePinAccess(
-            point = pin,
-            access = HomeAccess(HomeNearStation(island, 0.0), 0, HomeAccessMethod.WALK),
-            alternatives = listOf(HomeNearStation(HomeSubwayFixture.stations.first(), 111.0)),
-        )
-        val end = HomeDestinationAccess(
+        val islandAccess = HomeAccess(HomeNearStation(island, 0.0), 0, HomeAccessMethod.WALK)
+        val station1Access =
+            HomeAccess(HomeNearStation(HomeSubwayFixture.stations.first(), 111.0), 133, HomeAccessMethod.ESTIMATE)
+        val end = HomePointAccess(
             destination,
-            HomeAccess(HomeNearStation(HomeSubwayFixture.stations.last(), 111.0), 150, HomeAccessMethod.WALK),
+            listOf(HomeAccess(HomeNearStation(HomeSubwayFixture.stations.last(), 111.0), 150, HomeAccessMethod.WALK)),
         )
 
         // when
-        val cell = timetableService.timetable(graph, listOf(pinAccess), listOf(end)).cells.single().single()
+        val reached = timetableService.timetable(
+            graph,
+            listOf(HomePointAccess(pin, listOf(islandAccess, station1Access))),
+            listOf(end),
+        )
+            .cells.single().single()
+        val island1 = timetableService.timetable(graph, listOf(HomePointAccess(pin, listOf(islandAccess))), listOf(end))
+            .cells.single().single()
 
-        // then
-        assertThat(cell.seconds).isNull()
-        assertThat(cell.ride).isNull()
-        assertThat(cell.alternatives.single().faster).isTrue()
+        // then — 133 + 120 + 900 + 120 + 150
+        assertThat(reached.seconds).isEqualTo(1423)
+        assertThat(reached.start.station.station.id).isEqualTo(S1)
+        assertThat(island1.seconds).isNull()
+        assertThat(island1.ride).isNull()
+        assertThat(island1.start.station.station.id).isEqualTo(island.id)
     }
 
     @Test
@@ -208,7 +203,7 @@ class HomeTimetableTest @Autowired constructor(
         val timetable = facade.timetable(listOf(HomePoint("먼 핀", 37.480, 127.000)), listOf(destination))
 
         // then — 600 + 120 + 900 + 120 + 150
-        assertThat(timetable.pins.single().access.method).isEqualTo(HomeAccessMethod.TRANSIT)
+        assertThat(timetable.pins.single().candidates.first().method).isEqualTo(HomeAccessMethod.TRANSIT)
         assertThat(timetable.cells.single().single().seconds).isEqualTo(1890)
         assertThat(usageCount(HomeApiKindEnum.TRANSIT)).isEqualTo(1)
         assertThat(usageCount(HomeApiKindEnum.WALK)).isEqualTo(1)
@@ -225,8 +220,8 @@ class HomeTimetableTest @Autowired constructor(
         val timetable = facade.timetable(listOf(pin), listOf(destination))
 
         // then — 111m × 1.3 ÷ 65m/분 = 133초씩: 133 + 120 + 900 + 120 + 133
-        assertThat(timetable.pins.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
-        assertThat(timetable.destinations.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
+        assertThat(timetable.pins.single().candidates.first().method).isEqualTo(HomeAccessMethod.ESTIMATE)
+        assertThat(timetable.destinations.single().candidates.first().method).isEqualTo(HomeAccessMethod.ESTIMATE)
         val cell = timetable.cells.single().single()
         assertThat(cell.seconds).isEqualTo(1406)
         assertThat(cell.estimated).isTrue()
@@ -243,8 +238,8 @@ class HomeTimetableTest @Autowired constructor(
             val timetable = facade.timetable(listOf(pin), listOf(destination))
 
             // then — 목적지 쪽은 실측 그대로다
-            assertThat(timetable.pins.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
-            assertThat(timetable.destinations.single().access.method).isEqualTo(HomeAccessMethod.WALK)
+            assertThat(timetable.pins.single().candidates.first().method).isEqualTo(HomeAccessMethod.ESTIMATE)
+            assertThat(timetable.destinations.single().candidates.first().method).isEqualTo(HomeAccessMethod.WALK)
             assertThat(timetable.cells.single().single().estimated).isTrue()
         }
     }
@@ -261,8 +256,8 @@ class HomeTimetableTest @Autowired constructor(
             val timetable = facade.timetable(listOf(pin), listOf(destination))
 
             // then — 목적지 쪽은 부르지 않아 사용량도 1건이다
-            assertThat(timetable.pins.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
-            assertThat(timetable.destinations.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
+            assertThat(timetable.pins.single().candidates.first().method).isEqualTo(HomeAccessMethod.ESTIMATE)
+            assertThat(timetable.destinations.single().candidates.first().method).isEqualTo(HomeAccessMethod.ESTIMATE)
             verify(exactly = 0) { walkClient.walkSeconds(127.020, 37.510, 127.020, 37.511) }
             assertThat(usageCount(HomeApiKindEnum.WALK)).isEqualTo(1)
         }
@@ -319,17 +314,19 @@ class HomeTimetableTest @Autowired constructor(
             """
         }.andExpect {
             status { isOk() }
-            jsonPath("$.data.pins[0].access.station.name") { value("역1") }
-            jsonPath("$.data.pins[0].access.station.distance_m") { value(111) }
-            jsonPath("$.data.pins[0].access.method") { value("WALK") }
-            jsonPath("$.data.pins[0].alternatives.length()") { value(3) }
-            jsonPath("$.data.destinations[0].access.station.name") { value("역4") }
+            jsonPath("$.data.pins[0].candidates[0].station.name") { value("역1") }
+            jsonPath("$.data.pins[0].candidates[0].station.distance_m") { value(111) }
+            jsonPath("$.data.pins[0].candidates[0].method") { value("WALK") }
+            jsonPath("$.data.pins[0].candidates[1].method") { value("ESTIMATE") }
+            jsonPath("$.data.destinations[0].candidates[0].station.name") { value("역4") }
             jsonPath("$.data.cells[0][0].minutes") { value(25) }
             jsonPath("$.data.cells[0][0].subway_minutes") { value(15) }
             jsonPath("$.data.cells[0][0].transfers") { value(1) }
             jsonPath("$.data.cells[0][0].estimated") { value(false) }
-            jsonPath("$.data.cells[0][0].alternatives[0].station_id") { value(S2) }
-            jsonPath("$.data.cells[0][0].alternatives[1].station_id") { value(S3) }
+            jsonPath("$.data.cells[0][0].start.station.name") { value("역1") }
+            jsonPath("$.data.cells[0][0].start.minutes") { value(3) }
+            jsonPath("$.data.cells[0][0].end.station.name") { value("역4") }
+            jsonPath("$.data.cells[0][0].legs.length()") { value(2) }
         }
     }
 }

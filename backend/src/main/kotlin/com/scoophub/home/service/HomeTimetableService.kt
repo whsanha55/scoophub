@@ -2,15 +2,13 @@ package com.scoophub.home.service
 
 import com.scoophub.home.enums.HomeApiKindEnum
 import com.scoophub.home.repository.HomeApiUsageCommandRepository
+import com.scoophub.home.vo.HomeAccess
 import com.scoophub.home.vo.HomeAccessMethod
-import com.scoophub.home.vo.HomeAlternativeTime
 import com.scoophub.home.vo.HomeCellTime
-import com.scoophub.home.vo.HomeDestinationAccess
 import com.scoophub.home.vo.HomeKst
-import com.scoophub.home.vo.HomePinAccess
+import com.scoophub.home.vo.HomePointAccess
 import com.scoophub.home.vo.HomeSubwayRide
 import com.scoophub.home.vo.HomeTimetable
-import com.scoophub.home.vo.minutesOf
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -40,52 +38,48 @@ class HomeTimetableService(
 
     fun timetable(
         graph: HomeSubwayGraph,
-        pins: List<HomePinAccess>,
-        destinations: List<HomeDestinationAccess>,
+        pins: List<HomePointAccess>,
+        destinations: List<HomePointAccess>,
     ): HomeTimetable {
         val ridesByStation = mutableMapOf<Long, Map<Long, HomeSubwayRide>>()
         fun ride(from: Long, to: Long): HomeSubwayRide? = ridesByStation.getOrPut(from) { graph.ridesFrom(from) }[to]
 
         val cells = pins.map { pin ->
             destinations.map { destination ->
-                val from = pin.access.station.station.id
-                val to = destination.access.station.station.id
-                val end = destination.access.seconds
-                val main = ride(from, to)
-                var seconds = main?.let { total(from, to, pin.access.seconds, it, end) }
-                var estimated = pin.access.method == HomeAccessMethod.ESTIMATE ||
-                    destination.access.method == HomeAccessMethod.ESTIMATE
-                if (from == to) {
-                    // 같은 역이면 역을 거쳐 걷는 것보다 점 ↔ 점으로 바로 가는 게 짧을 수 있다
-                    val direct = estimateSeconds(
-                        HomeSubwayGraph.distanceM(
-                            pin.point.lat,
-                            pin.point.lng,
-                            destination.point.lat,
-                            destination.point.lng,
-                        ),
-                    )
-                    if (seconds == null || direct < seconds) {
-                        seconds = direct
-                        estimated = true
+                // 양 끝 후보 역의 모든 조합 중 전체 시간이 가장 짧은 것 — 같으면 환승이 적은 쪽, 그다음 가까운 역 순서
+                val best = pin.candidates.flatMap { start ->
+                    destination.candidates.mapNotNull { end ->
+                        val from = start.station.station.id
+                        val to = end.station.station.id
+                        ride(from, to)?.let { Route(start, end, it, total(from, to, start.seconds, it, end.seconds)) }
                     }
+                }.minWithOrNull(compareBy<Route> { it.seconds }.thenBy { it.ride.transfers })
+                if (best == null) {
+                    HomeCellTime(null, null, false, pin.candidates.first(), destination.candidates.first())
+                } else {
+                    cell(pin, destination, best)
                 }
-                HomeCellTime(
-                    seconds = seconds,
-                    ride = main,
-                    estimated = estimated,
-                    alternatives = pin.alternatives.mapNotNull { alt ->
-                        ride(alt.station.id, to)?.let {
-                            val altSeconds = total(alt.station.id, to, estimateSeconds(alt.distanceM), it, end)
-                            // 화면에 보이는 분으로 비교한다 — 30분 vs 30분을 "더 빠름"으로 내지 않는다
-                            val faster = seconds == null || minutesOf(altSeconds) < minutesOf(seconds)
-                            HomeAlternativeTime(alt.station.id, altSeconds, faster)
-                        }
-                    },
-                )
             }
         }
         return HomeTimetable(pins, destinations, cells)
+    }
+
+    private class Route(val start: HomeAccess, val end: HomeAccess, val ride: HomeSubwayRide, val seconds: Int)
+
+    private fun cell(pin: HomePointAccess, destination: HomePointAccess, route: Route): HomeCellTime {
+        var seconds = route.seconds
+        var estimated = route.start.method == HomeAccessMethod.ESTIMATE || route.end.method == HomeAccessMethod.ESTIMATE
+        if (route.start.station.station.id == route.end.station.station.id) {
+            // 같은 역이면 역을 거쳐 걷는 것보다 점 ↔ 점으로 바로 가는 게 짧을 수 있다
+            val direct = estimateSeconds(
+                HomeSubwayGraph.distanceM(pin.point.lat, pin.point.lng, destination.point.lat, destination.point.lng),
+            )
+            if (direct < seconds) {
+                seconds = direct
+                estimated = true
+            }
+        }
+        return HomeCellTime(seconds, route.ride, estimated, route.start, route.end)
     }
 
     /** 승강장 상수는 지하철을 탈 때만 더한다 — 양 끝이 같은 역이면 역을 지나 걷기만 한다 */
@@ -98,8 +92,8 @@ class HomeTimetableService(
         /** 이 거리 안의 역은 걸어서, 더 먼 역은 대중교통으로 잰다 (#381) */
         const val WALK_LIMIT_M = 1_200.0
 
-        /** 핀 쪽 참고용 역 수 — 두 번째부터 네 번째로 가까운 역 */
-        const val ALTERNATIVE_COUNT = 3
+        /** 점마다 후보 역 수 — 가장 가까운 역과, [WALK_LIMIT_M] 안의 그다음 가까운 역들 */
+        const val CANDIDATE_COUNT = 3
 
         /** 역 입구 ↔ 승강장 (출발역·도착역 각각) */
         const val PLATFORM_SECONDS = 120
