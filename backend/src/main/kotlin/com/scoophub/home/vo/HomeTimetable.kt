@@ -1,5 +1,8 @@
 package com.scoophub.home.vo
 
+/** 초를 분으로 반올림한다 — 응답과 참고용 역 비교가 같은 값을 쓴다 */
+fun minutesOf(seconds: Int): Int = (seconds + 30) / 60
+
 /** 접근 구간을 잰 방법 — 카카오 도보·카카오 대중교통(역에서 먼 점)·직선 공식 추정(실패·쿼터 소진) */
 enum class HomeAccessMethod { WALK, TRANSIT, ESTIMATE }
 

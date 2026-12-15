@@ -175,10 +175,10 @@ class HomeTimetableTest @Autowired constructor(
     }
 
     @Test
-    fun `카카오 호출이 실패한 점만 추정으로 바뀐다`() {
+    fun `카카오가 그 점만 거절하면(4xx) 그 점만 추정으로 바뀐다`() {
         // given
         val (noteId) = note()
-        every { walkClient.walkSeconds(127.000, 37.499, 127.000, 37.500) } throws KakaoApiException(500, "HTTP 500")
+        every { walkClient.walkSeconds(127.000, 37.499, 127.000, 37.500) } throws KakaoApiException(400, "HTTP 400")
 
         // when
         val timetable = timetableService.compute(noteId)
@@ -187,6 +187,41 @@ class HomeTimetableTest @Autowired constructor(
         assertThat(timetable.pins.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
         assertThat(timetable.destinations.single().access.method).isEqualTo(HomeAccessMethod.WALK)
         assertThat(timetable.cells.single().estimated).isTrue()
+    }
+
+    @Test
+    fun `카카오가 막히면(429·5xx·timeout) 남은 점은 부르지 않고 추정한다`() {
+        listOf(429, 503, null).forEach { status ->
+            // given
+            fixtures.clean()
+            val (noteId) = note()
+            every { walkClient.walkSeconds(127.000, 37.499, 127.000, 37.500) } throws
+                KakaoApiException(status, "HTTP $status")
+
+            // when
+            val timetable = timetableService.compute(noteId)
+
+            // then — 목적지 쪽은 부르지 않아 사용량도 1건이다
+            assertThat(timetable.pins.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
+            assertThat(timetable.destinations.single().access.method).isEqualTo(HomeAccessMethod.ESTIMATE)
+            verify(exactly = 0) { walkClient.walkSeconds(127.020, 37.510, 127.020, 37.511) }
+            assertThat(usageCount(HomeTimetableService.API_KIND_WALK)).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `참고용 역은 분으로 반올림해 더 빠를 때만 표시한다`() {
+        // given — 기본 950 + 120 + 900 + 120 + 150 = 2240초(37분), 참고용 역2 2237초(37분)
+        val (noteId) = note()
+        every { walkClient.walkSeconds(127.000, 37.499, 127.000, 37.500) } returns 950
+
+        // when
+        val cell = timetableService.compute(noteId).cells.single()
+
+        // then
+        assertThat(cell.seconds).isEqualTo(2240)
+        assertThat(cell.alternatives.first().seconds).isEqualTo(2237)
+        assertThat(cell.alternatives.first().faster).isFalse()
     }
 
     @Test

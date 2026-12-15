@@ -147,4 +147,33 @@ class HomeSubwayGraphTest {
         // when / then
         assertThat(graph.ridesFrom(HomeSubwayFixture.S1)).doesNotContainKey(island.id)
     }
+
+    @Test
+    fun `같은 노선 안 갈래끼리는 갈라지는 역에서 갈아탄다`() {
+        // given — 5호선(배차 240초): 천호 — 강동 — 길동, 강동 — 둔촌동. 길동 ↔ 둔촌동은 직통이 없다
+        val names = listOf("천호", "강동", "길동", "둔촌동")
+        val stations = names.mapIndexed { i, name -> HomeSubwayStationRow(100L + i, name, 37.5, 127.0 + i * 0.01) }
+        val nodes = stations.mapIndexed { i, station -> HomeSubwayNodeRow(10L + i, station.id, 240) }
+        val edges = listOf(10L to 11L, 11L to 12L, 11L to 13L).flatMap { (a, b) ->
+            listOf(HomeSubwayEdgeRow(a, b, false, 120), HomeSubwayEdgeRow(b, a, false, 120))
+        }
+        val graph = HomeSubwayGraph(stations, nodes, edges)
+
+        // when / then — 길동 → 둔촌동: 대기 120 + 120 + 강동에서 갈아타 대기 120 + 120, 환승 1회
+        assertThat(graph.ridesFrom(102)[103]).isEqualTo(HomeSubwayRide(480, 1))
+        // 본선에서 갈래로는 그대로 간다: 천호 → 둔촌동
+        assertThat(graph.ridesFrom(100)[103]).isEqualTo(HomeSubwayRide(360, 0))
+        assertThat(graph.ridesFrom(100)[102]).isEqualTo(HomeSubwayRide(360, 0))
+        // 갈라지는 역에서 타면 어느 갈래든 바로 탄다
+        assertThat(graph.ridesFrom(101)[103]).isEqualTo(HomeSubwayRide(240, 0))
+        assertThat(graph.ridesFrom(103)[101]).isEqualTo(HomeSubwayRide(240, 0))
+    }
+
+    @Test
+    fun `역만 있고 노드나 구간이 없으면 빈 그래프다`() {
+        // 데이터를 넣는 도중에 읽은 그래프를 담아 두지 않게 한다
+        assertThat(HomeSubwayGraph(HomeSubwayFixture.stations, HomeSubwayFixture.nodes, emptyList()).isEmpty()).isTrue()
+        assertThat(HomeSubwayGraph(HomeSubwayFixture.stations, emptyList(), emptyList()).isEmpty()).isTrue()
+        assertThat(graph.isEmpty()).isFalse()
+    }
 }

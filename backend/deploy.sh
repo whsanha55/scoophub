@@ -22,8 +22,14 @@ if [[ "${DEPLOY_DRY_RUN:-0}" == 1 ]]; then
   exit 0
 fi
 
-rollback() { # rollback <사유>
+rollback() { # rollback <사유> — 스키마가 바뀐 배포면 이전 이미지가 새 스키마와 안 맞을 수 있어 자동 롤백하지 않는다
   echo "==> FAIL: $1"
+  FLY_AFTER="$(flyway_version)"
+  if [ "$FLY_BEFORE" != "$FLY_AFTER" ]; then
+    echo "==> 스키마 변경이 포함된 배포(flyway $FLY_BEFORE → $FLY_AFTER)라 자동 롤백 생략 — 이전 이미지가 새 스키마와 안 맞을 수 있다."
+    echo "==> 수동 판단 후: docker tag $IMAGE:rollback $IMAGE:latest && docker compose up -d"
+    exit 1
+  fi
   if docker image inspect "$IMAGE:rollback" >/dev/null 2>&1; then
     echo "==> 자동 롤백: $IMAGE:rollback → latest, compose up -d"
     docker tag "$IMAGE:rollback" "$IMAGE:latest" && docker compose up -d
@@ -71,14 +77,8 @@ if (( HEALTHY )); then
   rollback "헬스체크 실패 (60초 + 10초 재확인)"
 fi
 
-# 배포 후 스모크 — 대표 API 가 실제로 응답하는지. 실패 시 스키마 변경 여부로 롤백을 판단한다.
+# 배포 후 스모크 — 대표 API 가 실제로 응답하는지. 실패 시 스키마 변경 여부로 롤백을 판단한다(rollback).
 if ! "$SMOKE" backend; then
-  FLY_AFTER="$(flyway_version)"
-  if [ "$FLY_BEFORE" != "$FLY_AFTER" ]; then
-    echo "==> 스키마 변경이 포함된 배포(flyway $FLY_BEFORE → $FLY_AFTER)라 자동 롤백 생략 — 이전 이미지가 새 스키마와 안 맞을 수 있다."
-    echo "==> 수동 판단 후: docker tag $IMAGE:rollback $IMAGE:latest && docker compose up -d"
-    exit 1
-  fi
   rollback "스모크 실패"
 fi
 tag_new_image
