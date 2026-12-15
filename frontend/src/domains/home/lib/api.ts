@@ -66,10 +66,6 @@ function toNoteDetail(response: NoteDetailResponse): { note: NoteDetail; stats: 
     note: {
       id: note.id,
       title: note.title,
-      weight_time: note.weight_time,
-      weight_cost: note.weight_cost,
-      weight_home: note.weight_home,
-      budget_monthly_wan: note.budget_monthly_wan,
       settings: note.settings,
       last_opened_at: note.last_opened_at,
       destinations: response.destinations,

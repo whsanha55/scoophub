@@ -3,7 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { confidenceLabel, legTimeLabel, legWarnings } from "../lib/format";
-import type { ScoredLeg } from "../lib/score";
+import type { Leg } from "../lib/legs";
 import type { Confidence } from "../types";
 
 interface ConfidenceBadgeProps {
@@ -25,9 +25,9 @@ export function ConfidenceBadge({ confidence, sampleCount }: ConfidenceBadgeProp
   return <Badge variant="outline">{label}</Badge>;
 }
 
-// 순위표의 구간 칸: 시간(± 오차)·주의 표시·표본 수와 신뢰도.
+// 표의 구간 칸: 시간(± 오차)·주의 표시·표본 수와 신뢰도.
 // 내용을 모두 span 으로 그려 카드(버튼) 안에도 그대로 넣을 수 있게 한다.
-export function LegCell({ leg }: { leg: ScoredLeg }) {
+export function LegCell({ leg }: { leg: Leg }) {
   if (leg.kind === "missing") {
     return <span className="text-sm text-muted-foreground">{legTimeLabel(leg)}</span>;
   }

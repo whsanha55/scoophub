@@ -13,7 +13,6 @@ import com.scoophub.home.config.HomeRefreshRunner
 import com.scoophub.home.dto.HomeCandidateRequest
 import com.scoophub.home.dto.HomeDestinationRequest
 import com.scoophub.home.dto.HomeNoteRequest
-import com.scoophub.home.enums.HomeCandidateKind
 import com.scoophub.home.facade.HomeNoteFacade
 import com.scoophub.home.service.HomeNoteService
 import io.mockk.Runs
@@ -103,11 +102,8 @@ class HomeNoteFacadeTest @Autowired constructor(
 
     private fun candidateRequest(name: String) = HomeCandidateRequest(
         name = name,
-        kind = HomeCandidateKind.APARTMENT,
         lat = 37.4012,
         lng = 127.1082,
-        depositWan = 0,
-        rentWan = 50,
     )
 
     private fun createNote(): Long = requireNotNull(noteService.create(HomeNoteRequest(title = "노트")).id)

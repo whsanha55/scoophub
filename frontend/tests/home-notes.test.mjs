@@ -8,11 +8,7 @@ import { recentFirst } from "../src/domains/home/lib/notes.ts";
 const note = (id, last_opened_at) => ({
   id,
   title: `노트${id}`,
-  weight_time: 0.4,
-  weight_cost: 0.4,
-  weight_home: 0.2,
-  budget_monthly_wan: null,
-  settings: { fuel_efficiency: 12, fuel_price: 1750, conversion_rate: 4.5 },
+  settings: { fuel_efficiency: 12, fuel_price: 1750 },
   last_opened_at,
   destination_count: 0,
   candidate_count: 0,

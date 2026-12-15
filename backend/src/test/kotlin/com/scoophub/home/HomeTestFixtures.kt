@@ -69,8 +69,8 @@ class HomeTestFixtures(private val jdbcClient: JdbcClient, private val transacti
         lng: Double = 127.1082,
     ): Long = jdbcClient.sql(
         """
-        INSERT INTO home_candidate (note_id, name, kind, place_name, lat, lng, deposit_wan, rent_wan)
-        VALUES (:noteId, :name, 'APARTMENT', :placeName, :lat, :lng, 30000, 0)
+        INSERT INTO home_candidate (note_id, name, place_name, lat, lng)
+        VALUES (:noteId, :name, :placeName, :lat, :lng)
         RETURNING id
         """.trimIndent(),
     )

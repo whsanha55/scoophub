@@ -9,17 +9,13 @@ import { homeApi } from "../src/domains/home/lib/api.ts";
 const summary = {
   id: 7,
   title: "겨울 이사",
-  weight_time: 0.4,
-  weight_cost: 0.4,
-  weight_home: 0.2,
-  budget_monthly_wan: 150,
-  settings: { fuel_efficiency: 12, fuel_price: 1750, conversion_rate: 4.5 },
+  settings: { fuel_efficiency: 12, fuel_price: 1750 },
   last_opened_at: "2026-12-14T23:30:00Z",
   destination_count: 1,
   candidate_count: 1,
 };
 const destination = { id: 3, note_id: 7, name: "회사", place_name: "판교테크노밸리", address: "경기 성남시 분당구 판교역로 166" };
-const candidate = { id: 9, note_id: 7, name: "판교 백현동 아파트", kind: "APARTMENT", memo: "" };
+const candidate = { id: 9, note_id: 7, name: "판교 백현동 아파트", memo: "" };
 const stat = { candidate_id: 9, destination_id: 3, mode: "CAR", minutes: null, sample_count: 0, prediction: { minutes: 24 } };
 
 const respond = (status, body) => async () =>
@@ -49,10 +45,6 @@ test("노트 상세는 note 를 펼쳐 목적지·후보지를 붙인 상태와 
   assert.deepEqual(value.note, {
     id: 7,
     title: "겨울 이사",
-    weight_time: 0.4,
-    weight_cost: 0.4,
-    weight_home: 0.2,
-    budget_monthly_wan: 150,
     settings: summary.settings,
     last_opened_at: "2026-12-14T23:30:00Z",
     destinations: [destination],
@@ -77,10 +69,10 @@ test("목적지·후보지 추가·변경은 그 한 건을, 노트 변경은 �
   assert.deepEqual(patched.value, { ...candidate, memo: "남향" });
   assert.deepEqual(patched.calls, [{ path: "/api/home/notes/7/candidates/9", method: "PATCH", body: memo }]);
 
-  const saved = await withFetch(respond(200, { success: true, data: { ...summary, weight_time: 0.8 } }), () =>
-    homeApi.patchNote(7, { weight_time: 0.8 }),
+  const saved = await withFetch(respond(200, { success: true, data: { ...summary, title: "봄 이사" } }), () =>
+    homeApi.patchNote(7, { title: "봄 이사" }),
   );
-  assert.deepEqual(saved.value, { ...summary, weight_time: 0.8 });
+  assert.deepEqual(saved.value, { ...summary, title: "봄 이사" });
 });
 
 test("삭제는 { deleted: id } 을 돌려주고, 래핑은 성공인데 data 가 비면 실패로 본다", async () => {

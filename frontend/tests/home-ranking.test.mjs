@@ -5,7 +5,7 @@ import "./helpers/alias-hooks.mjs";
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
 const { hasMeasuringLeg } = await import("../src/domains/home/components/ranking-shared.ts");
 
-// 순위표의 "측정 중" 표시. 표·카드 컴포넌트는 node:test 로 돌릴 수 없어서 판단만 여기서 본다.
+// 후보지 표의 "측정 중" 표시. 표·카드 컴포넌트는 node:test 로 돌릴 수 없어서 판단만 여기서 본다.
 
 const typical = (over) => ({ kind: "typical", confidence: "NORMAL", sampleCount: 8, ...over });
 

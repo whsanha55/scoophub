@@ -53,15 +53,8 @@ expect '.detail' '검색어는 2자 이상 입력해주세요'
 step "노트 생성(기본값)" 200 POST /api/home/notes "{\"title\": \"E2E 이사 $ID\"}" "$SUPER"
 NOTE_ID="$(json '.data.id')"
 expect '.data.title' "E2E 이사 $ID"
-expect '.data.weight_time' '0.4'
-expect '.data.weight_cost' '0.4'
-expect '.data.weight_home' '0.2'
-# 선택 입력은 없어도 키가 null 로 실린다 — 지운 값이 사라지지 않게
-expect '.data | has("budget_monthly_wan")' 'true'
-expect '.data.budget_monthly_wan' 'null'
 expect '.data.settings.fuel_efficiency' '12.0'
 expect '.data.settings.fuel_price' '1750'
-expect '.data.settings.conversion_rate' '4.5'
 expect '.data.destination_count' '0'
 expect '.data.candidate_count' '0'
 expect '.data | has("last_opened_at")' 'true'
@@ -70,8 +63,8 @@ expect '.data.last_opened_at' 'null'
 step "노트 목록" 200 GET /api/home/notes "" "$SUPER"
 expect "[.data[] | select(.id == $NOTE_ID)] | length" '1'
 
-step "가중치 합이 0" 400 POST /api/home/notes '{"title": "x", "weight_time": 0, "weight_cost": 0, "weight_home": 0}' "$SUPER"
-expect '.detail' '가중치의 합은 0보다 커야 합니다'
+step "제목이 비었다" 400 POST /api/home/notes '{"title": " "}' "$SUPER"
+expect '.detail' '제목은 1~100자로 입력해주세요'
 step "없는 노트" 404 GET /api/home/notes/999999999 "" "$SUPER"
 expect '.detail' '노트를 찾을 수 없습니다'
 
@@ -90,23 +83,16 @@ step "한국 밖 좌표" 400 POST "/api/home/notes/$NOTE_ID/destinations" \
   '{"name": "도쿄", "address": "x", "lat": 35.6, "lng": 139.7, "arrive_time": "08:30"}' "$SUPER"
 step "없는 노트에 목적지" 404 POST /api/home/notes/999999999/destinations "$DEST_BODY" "$SUPER"
 
-CAND_BODY='{"name": "판교 백현동 아파트", "kind": "APARTMENT", "place_name": "백현동 힐스테이트", "address": "경기 성남시 분당구 백현동", "lat": 37.4012, "lng": 127.1082, "deposit_wan": 30000, "rent_wan": 0, "fee_wan": 15}'
+CAND_BODY='{"name": "판교 백현동 아파트", "place_name": "백현동 힐스테이트", "address": "경기 성남시 분당구 백현동", "lat": 37.4012, "lng": 127.1082}'
 step "후보지 추가" 200 POST "/api/home/notes/$NOTE_ID/candidates" "$CAND_BODY" "$SUPER"
 CAND_ID="$(json '.data.id')"
 expect '.data.note_id' "$NOTE_ID"
-expect '.data.kind' 'APARTMENT'
 expect '.data.place_name' '백현동 힐스테이트'
-expect '.data.deposit_wan' '30000'
-expect '.data.rent_wan' '0'
-expect '.data.fee_wan' '15'
-expect '.data | has("home_score")' 'true'
-expect '.data.home_score' 'null'
 expect '.data.memo' ''
 # 후보지를 등록하면 노트의 대중교통 목적지와 이루는 구간이 요청 뒤에 비동기로 지금 측정된다
 wait_count GET /kakao/v2/routing/publictraffic 1
 
-step "모르는 종류 코드" 400 POST "/api/home/notes/$NOTE_ID/candidates" \
-  '{"name": "x", "kind": "별관", "lat": 37.4, "lng": 127.1, "deposit_wan": 0, "rent_wan": 0}' "$SUPER"
+step "후보지 좌표 없음" 400 POST "/api/home/notes/$NOTE_ID/candidates" '{"name": "x"}' "$SUPER"
 
 # ---- 지금 측정(대중교통) → 임시값 ----
 
@@ -189,37 +175,26 @@ expect '.data.destinations[1].arrive_time' '08:30'
 # ---- 변경 ----
 
 step "노트 변경 — 보낸 설정 키만 바뀐다" 200 PATCH "/api/home/notes/$NOTE_ID" \
-  '{"budget_monthly_wan": 150, "settings": {"fuel_efficiency": 10.0}}' "$SUPER"
+  '{"settings": {"fuel_efficiency": 10.0}}' "$SUPER"
 expect '.data.title' "E2E 이사 $ID"
-expect '.data.budget_monthly_wan' '150'
 expect '.data.settings.fuel_efficiency' '10.0'
 expect '.data.settings.fuel_price' '1750'
-expect '.data.settings.conversion_rate' '4.5'
 expect '.data.destination_count' '2'
 
 step "노트 변경 — settings 의 키를 null 로 보내면 기본값으로 되돌린다" 200 PATCH "/api/home/notes/$NOTE_ID" \
-  '{"settings": {"conversion_rate": 3.0}}' "$SUPER"
-expect '.data.settings.conversion_rate' '3.0'
+  '{"settings": {"fuel_price": 2000}}' "$SUPER"
+expect '.data.settings.fuel_price' '2000'
 step "노트 변경 — null 로 보낸 settings 키는 지운다" 200 PATCH "/api/home/notes/$NOTE_ID" \
-  '{"settings": {"conversion_rate": null}}' "$SUPER"
-expect '.data.settings.conversion_rate' '4.5'
+  '{"settings": {"fuel_price": null}}' "$SUPER"
+expect '.data.settings.fuel_price' '1750'
 expect '.data.settings.fuel_efficiency' '10.0'
 
-step "노트 변경 — null 을 보내면 예산을 지운다" 200 PATCH "/api/home/notes/$NOTE_ID" '{"budget_monthly_wan": null}' "$SUPER"
-expect '.data.title' "E2E 이사 $ID"
-expect '.data | has("budget_monthly_wan")' 'true'
-expect '.data.budget_monthly_wan' 'null'
-
-step "후보지 변경" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"home_score": 4.5, "memo": "남향"}' "$SUPER"
+step "후보지 변경" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"memo": "남향"}' "$SUPER"
 expect '.data.name' '판교 백현동 아파트'
-expect '.data.home_score' '4.5'
 expect '.data.memo' '남향'
-step "후보지 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"memo": "남향, 2024년 준공"}' "$SUPER"
-expect '.data.home_score' '4.5'
-step "후보지 변경 — null 을 보내면 주거 점수를 지운다" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"home_score": null}' "$SUPER"
-expect '.data | has("home_score")' 'true'
-expect '.data.home_score' 'null'
-expect '.data.memo' '남향, 2024년 준공'
+step "후보지 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/candidates/$CAND_ID" '{"sort_order": 1}' "$SUPER"
+expect '.data.memo' '남향'
+expect '.data.place_name' '백현동 힐스테이트'
 
 step "목적지 좌표 변경 — 보내지 않은 필드는 그대로" 200 PATCH "/api/home/notes/$NOTE_ID/destinations/$DEST_ID" '{"lat": 37.395, "max_minutes": 60}' "$SUPER"
 expect '.data.lat' '37.395'

@@ -33,7 +33,7 @@ interface DestinationDialogProps extends KakaoMapProps {
   error: string | null;
 }
 
-// 목적지 추가·수정 창. 이름·장소 검색·주 횟수·도착 시각·최대 허용 시간·이동 수단·주차비·측정·점수 포함 여부.
+// 목적지 추가·수정 창. 이름·장소 검색·주 횟수·도착 시각·최대 허용 시간·이동 수단·주차비·측정 포함 여부.
 export function DestinationDialog({
   open,
   destination,
@@ -180,11 +180,11 @@ export function DestinationDialog({
               checked={form.enabled}
               onCheckedChange={(checked) => setForm({ ...form, enabled: checked === true })}
             />
-            측정·점수에 포함
+            측정에 포함
           </Label>
           <p className="text-xs text-muted-foreground">
             주 횟수는 1~{VISITS_PER_WEEK_MAX}. 도착 시각은 출근 슬롯(07:30·08:00·08:30·09:00) 기준이고 기본은 08:30
-            이다. &quot;측정·점수에 포함&quot;을 끄면 출근 슬롯 측정과 점수 계산, 순위표 열에서 뺀다.
+            이다. &quot;측정에 포함&quot;을 끄면 출근 슬롯 측정과 표의 열에서 뺀다.
           </p>
           {shownError !== null && (
             <p role="alert" className="text-sm text-destructive">

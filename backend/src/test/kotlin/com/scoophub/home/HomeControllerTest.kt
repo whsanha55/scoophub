@@ -114,7 +114,7 @@ class HomeControllerTest @Autowired constructor(
         """{"name": "회사", "place_name": "판교테크노밸리", "address": "경기 성남시 분당구 판교역로 166", "lat": 37.3948, "lng": 127.1116, "arrive_time": "08:30"}"""
 
     private val candidateBody =
-        """{"name": "판교 백현동 아파트", "kind": "APARTMENT", "lat": 37.4012, "lng": 127.1082, "deposit_wan": 30000, "rent_wan": 0}"""
+        """{"name": "판교 백현동 아파트", "lat": 37.4012, "lng": 127.1082}"""
 
     private fun MockMvcResultMatchersDsl.detail(text: String) = jsonPath("$.detail") { value(text) }
 
@@ -251,19 +251,14 @@ class HomeControllerTest @Autowired constructor(
         // when / then — 보낸 키(유류비)만 바뀌고 나머지 설정은 기본값이다
         jsonPost(
             "/api/home/notes",
-            """{"title": "2026년 겨울 이사", "weight_time": 0.5, "weight_cost": 0.3, "weight_home": 0.2, "budget_monthly_wan": 150, "settings": {"fuel_price": 2000}}""",
+            """{"title": "2026년 겨울 이사", "settings": {"fuel_price": 2000}}""",
         ).andExpect {
             status { isOk() }
             jsonPath("$.success") { value(true) }
             jsonPath("$.data.id") { isNumber() }
             jsonPath("$.data.title") { value("2026년 겨울 이사") }
-            jsonPath("$.data.weight_time") { value(0.5) }
-            jsonPath("$.data.weight_cost") { value(0.3) }
-            jsonPath("$.data.weight_home") { value(0.2) }
-            jsonPath("$.data.budget_monthly_wan") { value(150) }
             jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
             jsonPath("$.data.settings.fuel_price") { value(2000) }
-            jsonPath("$.data.settings.conversion_rate") { value(4.5) }
             jsonPath("$.data.last_opened_at") { doesNotExist() }
             jsonPath("$.data.destination_count") { value(0) }
             jsonPath("$.data.candidate_count") { value(0) }
@@ -346,47 +341,14 @@ class HomeControllerTest @Autowired constructor(
     fun `노트 PATCH 는 보낸 필드만 바꾼다`() {
         // given
         val noteId =
-            createNote(
-                """{"title": "원래 제목", "weight_time": 0.5, "weight_cost": 0.3, "weight_home": 0.2, "budget_monthly_wan": 150}""",
-            )
+            createNote("""{"title": "원래 제목", "settings": {"fuel_price": 2000}}""")
 
         // when / then
-        jsonPatch("/api/home/notes/$noteId", """{"title": "바꾼 제목", "budget_monthly_wan": 200}""").andExpect {
-            status { isOk() }
-            jsonPath("$.data.title") { value("바꾼 제목") }
-            jsonPath("$.data.budget_monthly_wan") { value(200) }
-            jsonPath("$.data.weight_time") { value(0.5) }
-        }
-        jsonPatch("/api/home/notes/$noteId", """{"settings": {"conversion_rate": 5.0}}""").andExpect {
-            status { isOk() }
-            jsonPath("$.data.settings.conversion_rate") { value(5.0) }
-            jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
-            // 보내지 않은 budget_monthly_wan 은 그대로다
-            jsonPath("$.data.budget_monthly_wan") { value(200) }
-        }
-    }
-
-    @Test
-    fun `노트 PATCH 에 null 을 보내면 예산을 지우고 응답에도 null 을 실어 준다`() {
-        // given
-        val noteId = createNote("""{"title": "A", "budget_monthly_wan": 150}""")
-
-        // when — 키를 null 로 보내면 지운다
-        val cleared = data(jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": null}"""))
-
-        // then — 키는 남고 값이 null 이다 (없어지지 않는다)
-        assertNullFields(cleared, "budget_monthly_wan")
-        // 노트 상세에도 키가 null 로 실린다
-        val detail = data(mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) })
-        assertNullFields(mapOf(detail["note"]), "budget_monthly_wan")
-
-        // 다시 넣은 뒤 다른 키만 바꾸면 그대로 남는다
-        jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": 150}""").andExpect {
-            jsonPath("$.data.budget_monthly_wan") { value(150) }
-        }
         jsonPatch("/api/home/notes/$noteId", """{"title": "바꾼 제목"}""").andExpect {
+            status { isOk() }
             jsonPath("$.data.title") { value("바꾼 제목") }
-            jsonPath("$.data.budget_monthly_wan") { value(150) }
+            // 보내지 않은 settings 는 그대로다
+            jsonPath("$.data.settings.fuel_price") { value(2000) }
         }
     }
 
@@ -398,29 +360,27 @@ class HomeControllerTest @Autowired constructor(
         // when — 두 키를 바꾼 뒤 하나만 null 로 보낸다
         jsonPatch(
             "/api/home/notes/$noteId",
-            """{"settings": {"conversion_rate": 3.0, "fuel_price": 2000}}""",
+            """{"settings": {"fuel_efficiency": 10.0, "fuel_price": 2000}}""",
         ).andExpect {
-            jsonPath("$.data.settings.conversion_rate") { value(3.0) }
+            jsonPath("$.data.settings.fuel_efficiency") { value(10.0) }
             jsonPath("$.data.settings.fuel_price") { value(2000) }
         }
-        jsonPatch("/api/home/notes/$noteId", """{"settings": {"conversion_rate": null}}""").andExpect {
-            // then — 지운 키만 기본값(4.5)으로 돌아가고 다른 키는 남는다
-            jsonPath("$.data.settings.conversion_rate") { value(4.5) }
-            jsonPath("$.data.settings.fuel_price") { value(2000) }
-            jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
+        jsonPatch("/api/home/notes/$noteId", """{"settings": {"fuel_price": null}}""").andExpect {
+            // then — 지운 키만 기본값(1750)으로 돌아가고 다른 키는 남는다
+            jsonPath("$.data.settings.fuel_price") { value(1750) }
+            jsonPath("$.data.settings.fuel_efficiency") { value(10.0) }
         }
     }
 
     @Test
     fun `settings 를 null 로 보내면 모든 설정을 기본값으로 되돌린다`() {
         // given
-        val noteId = createNote("""{"title": "A", "settings": {"fuel_price": 2000, "conversion_rate": 3.0}}""")
+        val noteId = createNote("""{"title": "A", "settings": {"fuel_price": 2000, "fuel_efficiency": 10.0}}""")
 
         // when / then
         jsonPatch("/api/home/notes/$noteId", """{"settings": null}""").andExpect {
             status { isOk() }
             jsonPath("$.data.settings.fuel_price") { value(1750) }
-            jsonPath("$.data.settings.conversion_rate") { value(4.5) }
             jsonPath("$.data.settings.fuel_efficiency") { value(12.0) }
         }
     }
@@ -430,17 +390,15 @@ class HomeControllerTest @Autowired constructor(
         // given
         val noteId = createNote()
 
-        // when / then — 제목·가중치는 비울 수 없고, 타입이 맞지 않는 값은 읽지 못한다
+        // when / then — 제목은 비울 수 없고, 타입이 맞지 않는 값은 읽지 못한다
         jsonPatch("/api/home/notes/$noteId", """{"title": null}""").andExpect {
             status { isBadRequest() }
             detail("제목은 1~100자로 입력해주세요")
         }
-        jsonPatch("/api/home/notes/$noteId", """{"weight_time": null}""").andExpect {
+        jsonPatch("/api/home/notes/$noteId", """{"settings": {"fuel_price": "많이"}}""").andExpect {
             status { isBadRequest() }
-            detail("가중치는 0~1 사이의 값이어야 합니다")
         }
-        jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": "많이"}""").andExpect { status { isBadRequest() } }
-        jsonPatch("/api/home/notes/$noteId", """{"budget_monthly_wan": -1}""").andExpect {
+        jsonPatch("/api/home/notes/$noteId", """{"settings": {"fuel_price": -1}}""").andExpect {
             status { isBadRequest() }
             detail("값은 0 이상이어야 합니다")
         }
@@ -466,19 +424,11 @@ class HomeControllerTest @Autowired constructor(
     }
 
     @Test
-    fun `노트 요청 검증 — 제목·가중치·예산·설정`() {
+    fun `노트 요청 검증 — 제목·설정`() {
         // when / then
         jsonPost("/api/home/notes", """{"title": "  "}""").andExpect {
             status { isBadRequest() }
             detail("제목은 1~100자로 입력해주세요")
-        }
-        jsonPost("/api/home/notes", """{"title": "A", "weight_time": 1.5}""").andExpect {
-            status { isBadRequest() }
-            detail("가중치는 0~1 사이의 값이어야 합니다")
-        }
-        jsonPost("/api/home/notes", """{"title": "A", "budget_monthly_wan": -1}""").andExpect {
-            status { isBadRequest() }
-            detail("값은 0 이상이어야 합니다")
         }
         jsonPost("/api/home/notes", """{"title": "A", "settings": {"fuel_efficiency": 0}}""").andExpect {
             status { isBadRequest() }
@@ -632,20 +582,15 @@ class HomeControllerTest @Autowired constructor(
         // given
         val noteId = createNote()
 
-        // when / then — 선택 입력(주거 점수)은 키가 null 로 실린다
+        // when / then
         val created = data(jsonPost("/api/home/notes/$noteId/candidates", candidateBody))
         assertThat(created["id"]).isNotNull
         assertThat(created["note_id"]).isEqualTo(noteId.toInt())
         assertThat(created["name"]).isEqualTo("판교 백현동 아파트")
-        assertThat(created["kind"]).isEqualTo("APARTMENT")
         assertThat(created["place_name"]).isEqualTo("")
         assertThat(created["address"]).isEqualTo("")
-        assertThat(created["deposit_wan"]).isEqualTo(30000)
-        assertThat(created["rent_wan"]).isEqualTo(0)
-        assertThat(created["fee_wan"]).isEqualTo(0)
         assertThat(created["memo"]).isEqualTo("")
         assertThat(created["sort_order"]).isEqualTo(0)
-        assertNullFields(created, "home_score")
     }
 
     @Test
@@ -657,62 +602,12 @@ class HomeControllerTest @Autowired constructor(
         // when / then
         jsonPatch(
             "/api/home/notes/$noteId/candidates/$candidateId",
-            """{"memo": "남향", "fee_wan": 15, "home_score": 4.0}""",
+            """{"memo": "남향", "sort_order": 2}""",
         ).andExpect {
             status { isOk() }
             jsonPath("$.data.name") { value("판교 백현동 아파트") }
             jsonPath("$.data.memo") { value("남향") }
-            jsonPath("$.data.fee_wan") { value(15) }
-            jsonPath("$.data.home_score") { value(4.0) }
-        }
-    }
-
-    @Test
-    fun `후보지 PATCH 에 home_score null 을 보내면 지우고 응답에도 null 을 실어 준다`() {
-        // given
-        val noteId = createNote()
-        val candidateId = createCandidate(noteId, candidateBody)
-        val path = "/api/home/notes/$noteId/candidates/$candidateId"
-        jsonPatch(path, """{"home_score": 4.0}""").andExpect {
-            jsonPath("$.data.home_score") { value(4.0) }
-        }
-
-        // when — 보내지 않으면 그대로, null 을 보내면 지운다
-        assertThat(data(jsonPatch(path, """{"memo": "남향"}"""))["home_score"]).isEqualTo(4.0)
-        val cleared = data(jsonPatch(path, """{"home_score": null}"""))
-
-        // then — 응답과 저장된 값 모두 키가 null 이다
-        assertNullFields(cleared, "home_score")
-        assertThat(cleared["memo"]).isEqualTo("남향")
-        val detail = data(mockMvc.get("/api/home/notes/$noteId") { header(auth, superBearer) })
-        assertThat(singleMap(detail["candidates"])).containsEntry("home_score", null)
-    }
-
-    @Test
-    fun `후보지 요청 검증 — 종류 코드·점수·금액`() {
-        // given
-        val noteId = createNote()
-
-        // when / then — 종류는 코드여야 한다(해석 못 하는 값은 400)
-        jsonPost(
-            "/api/home/notes/$noteId/candidates",
-            """{"name": "후보", "kind": "별관", "lat": 37.4, "lng": 127.1, "deposit_wan": 0, "rent_wan": 0}""",
-        ).andExpect {
-            status { isBadRequest() }
-        }
-        jsonPost(
-            "/api/home/notes/$noteId/candidates",
-            """{"name": "후보", "kind": "TOWN", "lat": 37.4, "lng": 127.1, "deposit_wan": 0, "rent_wan": 0, "home_score": 5.5}""",
-        ).andExpect {
-            status { isBadRequest() }
-            detail("주거 점수는 0~5 사이여야 합니다")
-        }
-        jsonPost(
-            "/api/home/notes/$noteId/candidates",
-            """{"name": "후보", "kind": "TOWN", "lat": 37.4, "lng": 127.1, "deposit_wan": -1, "rent_wan": 0}""",
-        ).andExpect {
-            status { isBadRequest() }
-            detail("값은 0 이상이어야 합니다")
+            jsonPath("$.data.sort_order") { value(2) }
         }
     }
 
