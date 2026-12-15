@@ -32,9 +32,9 @@ test("저장 막힘 이유: 지도로 고른 위치의 주소를 찾는 동안�
   assert.equal(submitBlockedReason(false), null);
 });
 
-test("폼 검증: 이름(1~50자)과 장소가 필수다", () => {
-  assert.match(validatePointForm(emptyPointForm()), /이름/);
-  assert.match(validatePointForm({ name: "  ", place }), /이름/);
+test("폼 검증: 장소는 필수, 이름은 비워도 되지만 50자 이하다", () => {
+  assert.match(validatePointForm(emptyPointForm()), /위치/);
+  assert.equal(validatePointForm({ name: "  ", place }), null);
   assert.match(validatePointForm({ name: "가".repeat(51), place }), /50자/);
   assert.match(validatePointForm({ name: "회사", place: null }), /위치/);
   assert.equal(validatePointForm({ name: "가".repeat(50), place }), null);
@@ -54,6 +54,11 @@ test("목록 줄: 이름은 앞뒤 공백을 빼고, 위치 글자는 도로명 
     "판교테크노밸리",
   );
   assert.throws(() => pointFrom({ name: "회사", place: null }, "k"));
+});
+
+test("목록 줄: 이름을 비우면 장소 이름(지도로 고른 자리는 주소)을 50자까지 쓴다", () => {
+  assert.equal(pointFrom({ name: "  ", place }, "k").name, "판교테크노밸리");
+  assert.equal(pointFrom({ name: "", place: { ...place, place_name: "가".repeat(60) } }, "k").name, "가".repeat(50));
 });
 
 test("수정 폼은 저장된 줄의 이름·좌표·위치 글자로 채우고, 요청 점에는 key·label 이 없다", () => {

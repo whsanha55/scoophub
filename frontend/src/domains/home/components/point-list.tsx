@@ -66,7 +66,10 @@ export function PointList({
             <li key={item.key} className="flex items-center gap-2 py-1.5">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium [overflow-wrap:anywhere]">{item.name}</p>
-                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.label}</p>
+                {/* 이름을 비워 주소로 채웠으면 같은 글자를 두 번 보이지 않는다 */}
+                {item.label !== item.name && (
+                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.label}</p>
+                )}
               </div>
               <Button
                 variant="ghost"

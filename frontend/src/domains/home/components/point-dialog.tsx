@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { POINT_NAME_MAX_LENGTH, emptyPointForm, pointFormFrom, submitBlockedReason, validatePointForm } from "../lib/forms";
 import type { PointForm, PointItem } from "../lib/forms";
-import type { KakaoMapProps, PlaceSource } from "../lib/kakao-map";
+import type { KakaoMapProps } from "../lib/kakao-map";
 import type { Place } from "../types";
 import { PlaceSearch } from "./place-search";
 
@@ -39,11 +39,11 @@ export function PointDialog({
   const submitBlocked = submitBlockedReason(geocoding);
   const nameId = useId();
 
-  // 장소를 고르면 위치가 정해진다. 검색 결과를 고를 때 이름이 비어 있거나 전에 고른 장소 이름 그대로면 이름도 함께
-  // 채운다. 지도에서 고를 때는 이름을 건드리지 않는다 — 지도로 고른 자리의 장소 이름은 주소라서 이름으로 어울리지 않는다.
-  const choosePlace = (place: Place, source: PlaceSource) => {
+  // 장소를 고르면 위치가 정해진다. 이름이 비어 있거나 전에 고른 장소 이름 그대로면 이름도 함께 채운다(검색은 장소명,
+  // 지도는 주소). 직접 고친 이름은 건드리지 않는다.
+  const choosePlace = (place: Place) => {
     setForm((prev) => {
-      const fillName = source === "search" && (prev.name.trim() === "" || prev.name === prev.place?.place_name);
+      const fillName = prev.name.trim() === "" || prev.name === prev.place?.place_name;
       return { ...prev, place, name: fillName ? place.place_name.slice(0, POINT_NAME_MAX_LENGTH) : prev.name };
     });
   };
@@ -70,7 +70,9 @@ export function PointDialog({
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3" noValidate>
           <div className="space-y-1">
-            <Label htmlFor={nameId}>이름</Label>
+            <Label htmlFor={nameId}>
+              이름 <span className="font-normal text-muted-foreground">(비우면 장소 이름)</span>
+            </Label>
             <Input
               id={nameId}
               value={form.name}

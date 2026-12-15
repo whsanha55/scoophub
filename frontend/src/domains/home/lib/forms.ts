@@ -40,9 +40,8 @@ export function pointFormFrom(item: PointItem): PointForm {
   };
 }
 
-// 첫 오류 메시지. 오류가 없으면 null.
+// 첫 오류 메시지. 오류가 없으면 null. 이름은 비워도 된다 — 저장할 때 고른 장소 이름으로 채운다(pointFrom).
 export function validatePointForm(form: PointForm): string | null {
-  if (form.name.trim() === "") return "이름을 입력하세요";
   if (form.name.trim().length > POINT_NAME_MAX_LENGTH) return `이름은 ${POINT_NAME_MAX_LENGTH}자 이하로 입력하세요`;
   if (form.place === null) return "장소 검색에서 위치를 선택하세요";
   return null;
@@ -54,13 +53,13 @@ export function submitBlockedReason(geocoding: boolean): string | null {
   return geocoding ? "주소를 찾는 중…" : null;
 }
 
-// 검증을 통과한 폼을 목록의 한 줄로 바꾼다. 보이는 글자는 도로명 주소, 없으면 지번, 그것도 없으면 장소 이름이다.
+// 검증을 통과한 폼을 목록의 한 줄로 바꾼다. 이름이 비었으면 장소 이름(검색은 장소명, 지도는 주소)을 쓴다. 보이는 글자는 도로명 주소, 없으면 지번, 그것도 없으면 장소 이름이다.
 export function pointFrom(form: PointForm, key: string): PointItem {
   const place = form.place;
   if (place === null) throw new Error("장소를 먼저 선택해야 합니다");
   return {
     key,
-    name: form.name.trim(),
+    name: (form.name.trim() || place.place_name).slice(0, POINT_NAME_MAX_LENGTH),
     lat: place.lat,
     lng: place.lng,
     label: place.road_address_name || place.address_name || place.place_name,
