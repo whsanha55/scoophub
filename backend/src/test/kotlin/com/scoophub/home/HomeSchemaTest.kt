@@ -1,90 +1,33 @@
 package com.scoophub.home
 
 import com.scoophub.TestcontainersConfiguration
-import com.scoophub.global.schedule.repository.CrawlScheduleRepository
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.transaction.support.TransactionTemplate
 
-/** V54__home_compare.sql 계약 — 잡 시드·표본 유니크·CASCADE 삭제 */
+/** V57__home_drop_notes.sql 계약 — 노트·측정 테이블과 출근 슬롯 잡이 없고, 사용량·지하철 테이블은 남는다 */
 @SpringBootTest
 @Import(TestcontainersConfiguration::class)
-class HomeSchemaTest @Autowired constructor(
-    private val jdbcClient: JdbcClient,
-    private val transactionTemplate: TransactionTemplate,
-    private val scheduleRepository: CrawlScheduleRepository,
-) {
-    private val fixtures = HomeTestFixtures(jdbcClient, transactionTemplate)
+class HomeSchemaTest @Autowired constructor(private val jdbcClient: JdbcClient) {
 
-    @BeforeEach
-    fun clean() = fixtures.clean()
+    private fun tableExists(name: String): Boolean =
+        jdbcClient.sql("SELECT to_regclass(:name) IS NOT NULL").param("name", name).query(Boolean::class.java).single()
 
     @Test
-    fun `crawl_schedule 시드는 꺼진 채 평일 출근 슬롯 네 개로 등록된다`() {
-        // when
-        val row = scheduleRepository.findByCrawlerAndJobId("home", "home_measure")
-
-        // then — 완성 전까지 켜지 않는다 (enabled = false)
-        assertThat(row?.scheduleType).isEqualTo("cron")
-        assertThat(row?.schedules).containsExactly("30 7 * * 1-5", "0 8 * * 1-5", "30 8 * * 1-5", "0 9 * * 1-5")
-        assertThat(row?.enabled).isFalse()
+    fun `노트·목적지·후보지·표본 테이블은 지워지고 사용량·지하철 테이블은 남는다`() {
+        assertThat(listOf("home_note", "home_destination", "home_candidate", "home_leg_sample").map(::tableExists))
+            .containsOnly(false)
+        assertThat(listOf("home_api_usage", "subway_stations", "subway_edges").map(::tableExists)).containsOnly(true)
     }
 
     @Test
-    fun `같은 구간·수단·슬롯·날짜의 표본은 한 번만 저장된다`() {
-        // given
-        val leg = fixtures.insertLeg()
-        fixtures.insertSample(
-            leg.candidateId,
-            leg.destinationId,
-            slot = "0730",
-            date = HomeTestFixtures.TODAY,
-            minutes = 22,
-        )
-
-        // when
-        val thrown = assertThrows<DuplicateKeyException> {
-            fixtures.insertSample(
-                leg.candidateId,
-                leg.destinationId,
-                slot = "0730",
-                date = HomeTestFixtures.TODAY,
-                minutes = 23,
-            )
-        }
-
-        // then — UNIQUE(candidate_id, destination_id, mode, slot, measured_date). 먼저 저장한 표본은 그대로다
-        assertThat(thrown.mostSpecificCause.message).contains("ux_home_leg_sample_slot")
-        val kept = jdbcClient.sql("SELECT minutes FROM home_leg_sample").query(Int::class.java).single()
-        assertThat(kept).isEqualTo(22)
-    }
-
-    @Test
-    fun `노트를 지우면 목적지·후보지·표본이 함께 지워진다`() {
-        // given
-        val leg = fixtures.insertLeg()
-        fixtures.insertSample(
-            leg.candidateId,
-            leg.destinationId,
-            slot = "0730",
-            date = HomeTestFixtures.TODAY,
-            minutes = 22,
-        )
-
-        // when
-        jdbcClient.sql("DELETE FROM home_note WHERE id = :id").param("id", leg.noteId).update()
-
-        // then — FK ON DELETE CASCADE
-        assertThat(fixtures.countNotes()).isZero()
-        assertThat(fixtures.countDestinations()).isZero()
-        assertThat(fixtures.countCandidates()).isZero()
-        assertThat(fixtures.countSamples()).isZero()
+    fun `출근 슬롯 측정 잡은 crawl_schedule 에서 지워진다`() {
+        val count = jdbcClient.sql("SELECT count(*) FROM crawl_schedule WHERE crawler = 'home'")
+            .query(Long::class.java)
+            .single()
+        assertThat(count).isZero()
     }
 }

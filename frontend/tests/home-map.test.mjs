@@ -20,7 +20,7 @@ const {
   placeFromCoord2Address,
   shouldIgnoreMapClick,
 } = await import("../src/domains/home/lib/kakao-map.ts");
-const { destinationInputFrom, emptyDestinationForm } = await import("../src/domains/home/lib/forms.ts");
+const { pointFrom } = await import("../src/domains/home/lib/forms.ts");
 
 // 판교테크노밸리(E2E 스텁과 같은 좌표)
 const PICKED = {
@@ -194,29 +194,26 @@ test("주소를 못 찾은 지도 선택: 좌표는 두고 주소는 비우며 �
   assert.equal(MAP_PICK_NO_ADDRESS, "지도에서 선택한 위치");
 });
 
-test("지도에서 고른 Place 는 그대로 저장 본문이 된다: 주소는 도로명(없으면 지번·빈칸), 좌표는 핀 자리", () => {
-  const base = { ...emptyDestinationForm(), name: "회사" };
+test("지도에서 고른 Place 는 그대로 목록 줄이 된다: 위치 글자는 도로명(없으면 지번·장소 이름), 좌표는 핀 자리", () => {
   const geocoded = placeFromCoord2Address(
     entry("경기 성남시 분당구 테스트로 123", "경기 성남시 분당구 삼평동 123-4"),
     37.4005,
     127.1088,
     PICKED,
   );
-  const input = destinationInputFrom({ ...base, place: geocoded });
-  assert.equal(input.place_name, "경기 성남시 분당구 테스트로 123");
-  assert.equal(input.address, "경기 성남시 분당구 테스트로 123");
-  assert.equal(input.lat, 37.4005);
-  assert.equal(input.lng, 127.1088);
+  const item = pointFrom({ name: "회사", place: geocoded }, "k");
+  assert.equal(item.label, "경기 성남시 분당구 테스트로 123");
+  assert.equal(item.lat, 37.4005);
+  assert.equal(item.lng, 127.1088);
 
-  const jibunOnly = destinationInputFrom({
-    ...base,
-    place: placeFromCoord2Address(entry(null, "경기 성남시 분당구 삼평동 123-4"), 37.4005, 127.1088, null),
-  });
-  assert.equal(jibunOnly.address, "경기 성남시 분당구 삼평동 123-4");
+  const jibunOnly = pointFrom(
+    { name: "회사", place: placeFromCoord2Address(entry(null, "경기 성남시 분당구 삼평동 123-4"), 37.4005, 127.1088, null) },
+    "k",
+  );
+  assert.equal(jibunOnly.label, "경기 성남시 분당구 삼평동 123-4");
 
-  const failed = destinationInputFrom({ ...base, place: mapPlaceWithoutAddress(37.4005, 127.1088) });
-  assert.equal(failed.place_name, "지도에서 선택한 위치");
-  assert.equal(failed.address, "");
+  const failed = pointFrom({ name: "회사", place: mapPlaceWithoutAddress(37.4005, 127.1088) }, "k");
+  assert.equal(failed.label, "지도에서 선택한 위치");
   assert.equal(failed.lat, 37.4005);
 });
 

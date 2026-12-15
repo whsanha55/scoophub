@@ -11,7 +11,7 @@ export function WhereToLivePage({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const { user, loading: authLoading } = useAuth();
 
   if (authLoading) return <Skeleton className="h-40 rounded-xl" />;
-  // 비교 노트는 내 입력값·측정값을 담아 관리자 전용이다 (API 도 super 전용).
+  // 카카오 쿼터를 쓰는 개인 도구라 관리자 전용이다 (API 도 super 전용).
   if (!user?.is_super) {
     return (
       <div className="py-12 text-center text-muted-foreground">

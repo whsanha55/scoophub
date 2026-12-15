@@ -62,8 +62,6 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const sdk: KakaoSdkState = sdkState.url === sdkUrl ? sdkState : initialSdkState(sdkUrl);
   // 좌표→주소 변환 중(그동안 칩에 "주소 찾는 중…"을 보이고 저장을 막는다).
   const [geocoding, setGeocoding] = useState(false);
-  // 지금 고른 위치가 지도에서 나온 것인지 — 칩을 "위치: <장소 이름>" 대신 "지도에서 선택: <주소>"로 보인다.
-  const [pickedOnMap, setPickedOnMap] = useState(false);
   const [outOfKorea, setOutOfKorea] = useState(false);
   // 좌표→주소 요청 번호. 자기 번호가 최신일 때만 폼에 넣는다(lib/request-sequence).
   const [geocodeRequests] = useState(() => new RequestSequence());
@@ -94,7 +92,6 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
         setGeocoding(false);
         setOutOfKorea(false);
       }
-      setPickedOnMap(source === "map");
       latest.current.onSelect(place, source);
     },
     [geocodeRequests],
@@ -105,7 +102,6 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const resetPick = useCallback(() => {
     geocodeRequests.next();
     setGeocoding(false);
-    setPickedOnMap(false);
     setOutOfKorea(false);
   }, [geocodeRequests]);
 
@@ -257,11 +253,13 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
     if (moved) zoomThenPan(map, sdk.maps, position);
   }, [sdk, selected]);
 
-  // 검색 결과를 마커로 보인다. 검색어가 바뀌면 결과는 한 번 비고 다시 채워지는데, 결과가 생긴 때 고른 위치가 없으면
-  // 첫 결과가 보이게 지도를 옮긴다(지도는 서울에서 시작하므로 다른 지역의 결과는 옮겨야 보인다).
+  // 검색 결과를 마커로 보인다 — 위치를 고르기 전까지만. 고른 뒤에도 남기면 핀과 같은 모양이라 지도에 핀이 둘로
+  // 보인다(다른 결과는 목록에서 고른다). 검색어가 바뀌면 결과는 한 번 비고 다시 채워지는데, 결과가 생긴 때 첫 결과가
+  // 보이게 지도를 옮긴다(지도는 서울에서 시작하므로 다른 지역의 결과는 옮겨야 보인다).
+  const hasSelection = selected !== null;
   useEffect(() => {
     const map = mapRef.current;
-    if (sdk.status !== "ready" || map === null) return;
+    if (sdk.status !== "ready" || map === null || hasSelection) return;
     const maps = sdk.maps;
     const positions = markerPositionsFor(places);
     markersRef.current = positions.map(({ place, lat, lng }) => {
@@ -275,7 +273,7 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
       return { marker, onClick };
     });
     const first = positions[0];
-    if (first !== undefined && latest.current.selected === null) {
+    if (first !== undefined) {
       map.panTo(new maps.LatLng(first.lat, first.lng));
     }
     return () => {
@@ -285,10 +283,10 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
       }
       markersRef.current = [];
     };
-  }, [sdk, places, select]);
+  }, [sdk, places, select, hasSelection]);
 
   const status: PlaceMapStatus =
     sdk.status === "idle" ? "off" : sdk.status === "ready" ? "ready" : sdk.status === "loading" ? "loading" : "failed";
 
-  return { status, geocoding, pickedOnMap, outOfKorea, select, resetPick };
+  return { status, geocoding, outOfKorea, select, resetPick };
 }

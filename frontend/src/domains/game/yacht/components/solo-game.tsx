@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useLocalValue } from "../../lib/local-value";
+import { useLocalValue } from "@/hooks/use-local-value";
 import {
   MAX_ROLLS,
   initialSoloState,

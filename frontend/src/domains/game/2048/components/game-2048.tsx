@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useLocalValue } from "../../lib/local-value";
+import { useLocalValue } from "@/hooks/use-local-value";
 import { SIZE, addRandomTile, canMove, hasWon, move, newBoard, type Board, type Direction } from "../engine";
 
 const BEST_KEY = "game.2048.best";

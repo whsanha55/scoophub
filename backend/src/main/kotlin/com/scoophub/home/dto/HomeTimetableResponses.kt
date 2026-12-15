@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.scoophub.home.vo.HomeAccess
 import com.scoophub.home.vo.HomeCellTime
 import com.scoophub.home.vo.HomeNearStation
+import com.scoophub.home.vo.HomeRideLeg
 import com.scoophub.home.vo.HomeTimetable
 import com.scoophub.home.vo.minutesOf
 import io.swagger.v3.oas.annotations.media.Schema
@@ -40,52 +41,58 @@ data class HomeAccessResponse(
 }
 
 data class HomePinAccessResponse(
-    @field:Schema(description = "후보지(핀) ID", example = "1")
-    val candidateId: Long,
     val access: HomeAccessResponse,
     @field:Schema(description = "참고용 역 — 두 번째부터 네 번째로 가까운 역. 접근은 공식으로만 추정한다")
     val alternatives: List<HomeStationResponse>,
 )
 
-data class HomeDestinationAccessResponse(
-    @field:Schema(description = "목적지 ID", example = "1")
-    val destinationId: Long,
-    val access: HomeAccessResponse,
-)
+data class HomeDestinationAccessResponse(val access: HomeAccessResponse)
 
 data class HomeAlternativeTimeResponse(
-    @field:Schema(description = "참고용 역 ID", example = "151")
+    @field:Schema(description = "참고용 역 ID (pins[i].alternatives 의 id)", example = "151")
     val stationId: Long,
     @field:Schema(description = "그 역으로 갔을 때 전체 시간 (분, 추정)", example = "31")
     val minutes: Int,
-    @field:Schema(description = "기본 경로보다 빠른가", example = "false")
+    @field:Schema(description = "기본 경로보다 (분 단위로) 빠른가", example = "false")
     val faster: Boolean,
 )
+
+data class HomeRideLegResponse(
+    @field:Schema(description = "노선 이름", example = "2호선")
+    val line: String,
+    @field:Schema(description = "탄 역", example = "신림")
+    val fromStation: String,
+    @field:Schema(description = "내린 역 (다음 구간이 있으면 환승역)", example = "강남")
+    val toStation: String,
+    @field:Schema(description = "지나간 역 수", example = "8")
+    val stops: Int,
+) {
+    companion object {
+        fun from(leg: HomeRideLeg) = HomeRideLegResponse(leg.line, leg.fromStation, leg.toStation, leg.stops)
+    }
+}
 
 /** 지하철로 이어지지 않는 칸은 시간·환승이 null 이다 — 키는 남긴다 */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 data class HomeCellTimeResponse(
-    @field:Schema(description = "후보지(핀) ID", example = "1")
-    val candidateId: Long,
-    @field:Schema(description = "목적지 ID", example = "1")
-    val destinationId: Long,
     @field:Schema(description = "전체 시간 (분) — 핀 접근 + 승강장 2분 + 역→역 + 승강장 2분 + 목적지 접근", example = "34")
     val minutes: Int?,
     @field:Schema(description = "역→역 시간 (분, 대기 포함)", example = "22")
     val subwayMinutes: Int?,
-    @field:Schema(description = "환승 횟수", example = "1")
+    @field:Schema(description = "환승 횟수 (같은 노선 일반 ↔ 급행은 세지 않는다)", example = "1")
     val transfers: Int?,
-    @field:Schema(description = "양 끝 접근 중 하나라도 공식 추정이면 true", example = "false")
+    @field:Schema(description = "탄 구간 (탄 순서). 같은 역이거나 이어지지 않으면 빈 목록")
+    val legs: List<HomeRideLegResponse>,
+    @field:Schema(description = "양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼으면 true", example = "false")
     val estimated: Boolean,
     val alternatives: List<HomeAlternativeTimeResponse>,
 ) {
     companion object {
         fun from(cell: HomeCellTime) = HomeCellTimeResponse(
-            candidateId = cell.candidateId,
-            destinationId = cell.destinationId,
             minutes = cell.seconds?.let(::minutesOf),
             subwayMinutes = cell.ride?.let { minutesOf(it.seconds) },
             transfers = cell.ride?.transfers,
+            legs = cell.ride?.legs.orEmpty().map { HomeRideLegResponse.from(it) },
             estimated = cell.estimated,
             alternatives = cell.alternatives.map {
                 HomeAlternativeTimeResponse(it.stationId, minutesOf(it.seconds), it.faster)
@@ -95,26 +102,25 @@ data class HomeCellTimeResponse(
 }
 
 data class HomeTimetableResponse(
-    @field:Schema(description = "후보지(핀)마다 가장 가까운 역 접근과 참고용 역 (id 순)")
+    @field:Schema(description = "핀마다 가장 가까운 역 접근과 참고용 역 (요청 순서)")
     val pins: List<HomePinAccessResponse>,
-    @field:Schema(description = "켜진 목적지마다 가장 가까운 역 접근 (id 순)")
+    @field:Schema(description = "목적지마다 가장 가까운 역 접근 (요청 순서)")
     val destinations: List<HomeDestinationAccessResponse>,
-    @field:Schema(description = "후보지 × 켜진 목적지 칸")
-    val cells: List<HomeCellTimeResponse>,
+    @field:Schema(description = "칸 — cells[i][j] 는 핀 i → 목적지 j")
+    val cells: List<List<HomeCellTimeResponse>>,
 ) {
     companion object {
         fun from(timetable: HomeTimetable) = HomeTimetableResponse(
             pins = timetable.pins.map { pin ->
                 HomePinAccessResponse(
-                    candidateId = pin.candidateId,
                     access = HomeAccessResponse.from(pin.access),
                     alternatives = pin.alternatives.map { HomeStationResponse.from(it) },
                 )
             },
             destinations = timetable.destinations.map {
-                HomeDestinationAccessResponse(it.destinationId, HomeAccessResponse.from(it.access))
+                HomeDestinationAccessResponse(HomeAccessResponse.from(it.access))
             },
-            cells = timetable.cells.map { HomeCellTimeResponse.from(it) },
+            cells = timetable.cells.map { row -> row.map { HomeCellTimeResponse.from(it) } },
         )
     }
 }

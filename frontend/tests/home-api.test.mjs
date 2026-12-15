@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homeApi } from "../src/domains/home/lib/api.ts";
+import "./helpers/alias-hooks.mjs";
 
-// /api/home/* 클라이언트의 응답 언랩. 응답 모양은 백엔드 HomeController·dto(feat/home-measure)와 맞춘다:
-// ApiResponse { success, data } 로 싸여 있고, 오류는 { detail } 이다.
-// 노트 상세는 { note, destinations, candidates, stats } 로 오고, 목적지·후보지 추가·변경은 그 한 건만 돌려준다.
+// 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
+const { INVALID_TIMETABLE_INPUT_MESSAGE, SUBWAY_DATA_MISSING_MESSAGE, homeApi } = await import(
+  "../src/domains/home/lib/api.ts"
+);
 
-const summary = {
-  id: 7,
-  title: "겨울 이사",
-  settings: { fuel_efficiency: 12, fuel_price: 1750 },
-  last_opened_at: "2026-12-14T23:30:00Z",
-  destination_count: 1,
-  candidate_count: 1,
-};
-const destination = { id: 3, note_id: 7, name: "회사", place_name: "판교테크노밸리", address: "경기 성남시 분당구 판교역로 166" };
-const candidate = { id: 9, note_id: 7, name: "판교 백현동 아파트", memo: "" };
-const stat = { candidate_id: 9, destination_id: 3, mode: "CAR", minutes: null, sample_count: 0, prediction: { minutes: 24 } };
+// /api/home/* 클라이언트의 응답 언랩. 응답은 ApiResponse { success, data } 로 싸여 있고, 오류는 { detail } 이다.
 
 const respond = (status, body) => async () =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -36,55 +27,71 @@ async function withFetch(impl, run) {
   }
 }
 
-test("노트 상세는 note 를 펼쳐 목적지·후보지를 붙인 상태와 구간 통계로 나눠 돌려준다", async () => {
-  const { value, calls } = await withFetch(
-    respond(200, { success: true, data: { note: summary, destinations: [destination], candidates: [candidate], stats: [stat] } }),
-    () => homeApi.getNote(7),
+const request = {
+  pins: [
+    { name: "집 A", lat: 37.5, lng: 127.0 },
+    { name: "집 B", lat: 37.4, lng: 127.1 },
+  ],
+  destinations: [{ name: "회사", lat: 37.51, lng: 127.02 }],
+};
+const station = (id, name) => ({ id, name, distance_m: 420 });
+const access = { station: station(150, "성수"), minutes: 6, method: "WALK" };
+const cell = { minutes: 34, subway_minutes: 22, transfers: 1, legs: [], estimated: false, alternatives: [] };
+const timetable = {
+  pins: [
+    { access, alternatives: [station(151, "뚝섬")] },
+    { access, alternatives: [] },
+  ],
+  destinations: [{ access }],
+  cells: [[cell], [cell]],
+};
+
+test("시간표는 POST 본문으로 핀·목적지를 보내고 data 를 그대로 돌려준다", async () => {
+  const { value, calls } = await withFetch(respond(200, { success: true, data: timetable }), () =>
+    homeApi.timetable(request),
   );
-  assert.deepEqual(calls, [{ path: "/api/home/notes/7", method: "GET", body: undefined }]);
-  assert.deepEqual(value.note, {
-    id: 7,
-    title: "겨울 이사",
-    settings: summary.settings,
-    last_opened_at: "2026-12-14T23:30:00Z",
-    destinations: [destination],
-    candidates: [candidate],
-  });
-  assert.deepEqual(value.stats, [stat]);
+  assert.deepEqual(calls, [{ path: "/api/home/timetable", method: "POST", body: request }]);
+  assert.deepEqual(value, timetable);
 });
 
-test("목적지·후보지 추가·변경은 그 한 건을, 노트 변경은 노트 요약을 돌려준다", async () => {
-  const added = await withFetch(respond(200, { success: true, data: destination }), () =>
-    homeApi.addDestination(7, { name: "회사", lat: 37.39, lng: 127.11 }),
-  );
-  assert.deepEqual(added.value, destination);
-  assert.deepEqual(added.calls, [
-    { path: "/api/home/notes/7/destinations", method: "POST", body: { name: "회사", lat: 37.39, lng: 127.11 } },
-  ]);
-
-  const memo = { memo: "남향" };
-  const patched = await withFetch(respond(200, { success: true, data: { ...candidate, memo: "남향" } }), () =>
-    homeApi.patchCandidate(7, 9, memo),
-  );
-  assert.deepEqual(patched.value, { ...candidate, memo: "남향" });
-  assert.deepEqual(patched.calls, [{ path: "/api/home/notes/7/candidates/9", method: "PATCH", body: memo }]);
-
-  const saved = await withFetch(respond(200, { success: true, data: { ...summary, title: "봄 이사" } }), () =>
-    homeApi.patchNote(7, { title: "봄 이사" }),
-  );
-  assert.deepEqual(saved.value, { ...summary, title: "봄 이사" });
-});
-
-test("삭제는 { deleted: id } 을 돌려주고, 래핑은 성공인데 data 가 비면 실패로 본다", async () => {
-  const deleted = await withFetch(respond(200, { success: true, data: { deleted: 9 } }), () =>
-    homeApi.deleteCandidate(7, 9),
-  );
-  assert.equal(deleted.value, undefined);
-  assert.deepEqual(deleted.calls, [{ path: "/api/home/notes/7/candidates/9", method: "DELETE", body: undefined }]);
-
+test("칸 수가 요청한 핀 × 목적지와 맞지 않는 응답은 받지 않는다", async () => {
+  const short = { ...timetable, cells: [[cell]] };
   await assert.rejects(
-    withFetch(respond(200, { success: true, data: null }), () => homeApi.getNote(7)),
-    /비교 노트 조회 실패/,
+    withFetch(respond(200, { success: true, data: short }), () => homeApi.timetable(request)),
+    /맞지 않습니다/,
+  );
+  const wide = { ...timetable, cells: [[cell, cell], [cell]] };
+  await assert.rejects(
+    withFetch(respond(200, { success: true, data: wide }), () => homeApi.timetable(request)),
+    /맞지 않습니다/,
+  );
+});
+
+test("시간표 오류: 503(지하철 데이터 없음)·400(본문 검증)은 우리말 안내로 바꾼다", async () => {
+  await assert.rejects(
+    withFetch(respond(503, { detail: "지하철 데이터가 없습니다" }), () => homeApi.timetable(request)),
+    (err) => err.message === SUBWAY_DATA_MISSING_MESSAGE,
+  );
+  await assert.rejects(
+    withFetch(respond(400, { detail: "Invalid request content." }), () => homeApi.timetable(request)),
+    (err) => err.message === INVALID_TIMETABLE_INPUT_MESSAGE,
+  );
+  await assert.rejects(
+    withFetch(respond(500, {}), () => homeApi.timetable(request)),
+    (err) => err.message === "시간표 조회 실패 (HTTP 500)",
+  );
+});
+
+test("장소 검색은 query 를 붙여 부르고, 래핑은 성공인데 data 가 비면 실패로 본다", async () => {
+  const place = { place_name: "판교역", lat: 37.39, lng: 127.11 };
+  const { value, calls } = await withFetch(respond(200, { success: true, data: [place] }), () =>
+    homeApi.searchPlaces("판교 역"),
+  );
+  assert.equal(calls[0].path, "/api/home/places?query=%ED%8C%90%EA%B5%90+%EC%97%AD");
+  assert.deepEqual(value, [place]);
+  await assert.rejects(
+    withFetch(respond(200, { success: true, data: null }), () => homeApi.searchPlaces("판교")),
+    (err) => err.message === "장소 검색 실패",
   );
 });
 
@@ -93,27 +100,17 @@ test("오류 메시지: 401·403 은 본문과 무관하게 우리말로, 그 �
     withFetch(respond(400, { detail: "검색어는 2자 이상 입력해주세요" }), () => homeApi.searchPlaces("판")),
     (err) => err.message === "검색어는 2자 이상 입력해주세요",
   );
-  await assert.rejects(withFetch(respond(401, {}), () => homeApi.listNotes()), (err) => err.message === "로그인이 필요합니다");
   // 본문에 다른 글자가 있어도(인증 프록시의 영문 메시지 등) 로그인·권한 안내는 우리말 그대로다
   await assert.rejects(
-    withFetch(respond(401, { detail: "Unauthorized" }), () => homeApi.listNotes()),
+    withFetch(respond(401, { detail: "Unauthorized" }), () => homeApi.timetable(request)),
     (err) => err.message === "로그인이 필요합니다",
   );
   await assert.rejects(
-    withFetch(respond(403, { detail: "관리자만 사용할 수 있습니다" }), () => homeApi.getStats(7)),
-    (err) => err.message === "사는곳 비교는 관리자만 사용할 수 있습니다",
-  );
-  await assert.rejects(
-    withFetch(respond(403, { success: false, error: { message: "Forbidden" } }), () => homeApi.getStats(7)),
+    withFetch(respond(403, { success: false, error: { message: "Forbidden" } }), () => homeApi.timetable(request)),
     (err) => err.message === "사는곳 비교는 관리자만 사용할 수 있습니다",
   );
   await assert.rejects(
     withFetch(respond(502, { detail: "장소 검색에 실패했습니다" }), () => homeApi.searchPlaces("판교")),
     (err) => err.message === "장소 검색에 실패했습니다",
-  );
-  // 본문이 없으면 요청별 기본 문구에 상태 코드를 붙인다
-  await assert.rejects(
-    withFetch(respond(500, {}), () => homeApi.getNote(7)),
-    (err) => err.message === "비교 노트 조회 실패 (HTTP 500)",
   );
 });

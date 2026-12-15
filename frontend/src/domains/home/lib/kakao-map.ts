@@ -7,8 +7,7 @@ import type { Place } from "../types";
 // Kakao Maps Javascript SDK 를 내려주는 주소. E2E 은 KAKAO_JS_SDK_URL 로 스텁 주소로 바꾼다(운영에서는 비워 둔다).
 export const KAKAO_SDK_BASE_URL = "https://dapi.kakao.com";
 
-// 대한민국 범위. 백엔드의 좌표 검증(HomeNoteService LAT_RANGE·LNG_RANGE, 끝값 포함)과 같다 — 여기서 거른 자리는
-// 저장할 수 없어서 지도에서도 받지 않는다.
+// 대한민국 범위(끝값 포함). 수도권 지하철 시간표에 쓸 점이라 이 밖의 자리는 지도에서 받지 않는다.
 export const KOREA_BOUNDS = { minLat: 33, maxLat: 39, minLng: 124, maxLng: 133 };
 
 // 검색으로 고른 장소와 핀 사이가 이 거리(미터) 안이면 같은 장소로 보고 장소 이름을 그대로 쓴다.
@@ -78,7 +77,7 @@ function addressText(address: KakaoAddress | null | undefined): string {
 }
 
 // coord2Address 가 준 문서 한 건을 지도에서 고른 좌표의 Place 로 바꾼다. 주소는 도로명이 있으면 도로명을, 없으면 지번을
-// 쓴다(저장 본문의 address 도 그 규칙이다, lib/forms). 검색으로 고른 장소의 30m 안이면 장소 이름은 그 장소 이름을
+// 쓴다(목록에 보이는 위치 글자도 그 규칙이다, lib/forms). 검색으로 고른 장소의 30m 안이면 장소 이름은 그 장소 이름을
 // 그대로 두고("단지 정문 vs 동 위치"처럼 핀을 조금 옮긴 경우), 아니면 주소를 장소 이름으로 쓴다.
 // 주소를 하나도 찾지 못하면 null — 호출하는 쪽은 주소 없이 좌표만 남긴다.
 export function placeFromCoord2Address(

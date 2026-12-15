@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useLocalValue } from "../../lib/local-value";
+import { useLocalValue } from "@/hooks/use-local-value";
 import { RuleStepper } from "../../components/rule-stepper";
 import {
   JANGGI_DEFAULT_RULE,

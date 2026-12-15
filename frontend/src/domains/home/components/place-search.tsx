@@ -70,13 +70,9 @@ export function PlaceSearch({
   // 검색어가 짧을 때는 "결과 없음"을 보이지 않는다.
   const searched = query.trim().length >= MIN_PLACE_QUERY_LENGTH;
   const empty = searched && !loading && error === null && places.length === 0;
-  // 지도에서 고른 위치는 주소로 보인다(장소 이름은 주소이거나 "지도에서 선택한 위치"다). 검색 결과는 장소 이름 그대로.
-  const chosen =
-    selected === null
-      ? ""
-      : map.pickedOnMap
-        ? `지도에서 선택: ${map.geocoding ? "주소 찾는 중…" : (selected.road_address_name || selected.address_name || selected.place_name)}`
-        : `위치: ${selected.place_name}`;
+  // 고른 곳: 장소 이름과 주소 두 줄. 지도로 찍은 자리처럼 장소 이름이 곧 주소면 주소 한 줄만.
+  const chosenAddress = selected === null ? "" : selected.road_address_name || selected.address_name;
+  const chosenTitle = map.geocoding ? "주소 찾는 중…" : (selected?.place_name ?? "");
 
   return (
     <div className="min-w-0 space-y-1.5">
@@ -155,8 +151,13 @@ export function PlaceSearch({
         </div>
       )}
       {selected !== null && (
-        <span className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-4xl bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-          <span className="[overflow-wrap:anywhere]">{chosen}</span>
+        <div className="flex items-start justify-between gap-2 rounded-lg border border-border px-3 py-2">
+          <div className="min-w-0">
+            <p className="text-sm font-medium [overflow-wrap:anywhere]">{chosenTitle}</p>
+            {!map.geocoding && chosenAddress !== "" && chosenAddress !== chosenTitle && (
+              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{chosenAddress}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -166,9 +167,9 @@ export function PlaceSearch({
             aria-label="선택한 장소 지우기"
             className="cursor-pointer rounded-sm p-0.5 hover:bg-muted"
           >
-            <X className="size-3" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
-        </span>
+        </div>
       )}
     </div>
   );

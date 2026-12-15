@@ -23,12 +23,19 @@ class HomeSubwayQueryRepository(private val jdbcClient: JdbcClient) {
 
     fun findNodes(): List<HomeSubwayNodeRow> = jdbcClient.sql(
         """
-        SELECT n.id, n.station_id, l.headway_seconds
+        SELECT n.id, n.station_id, l.name AS line_name, l.headway_seconds
         FROM subway_station_nodes n
         JOIN subway_lines l ON l.id = n.line_id
         """,
     )
-        .query { rs, _ -> HomeSubwayNodeRow(rs.getLong("id"), rs.getLong("station_id"), rs.getInt("headway_seconds")) }
+        .query { rs, _ ->
+            HomeSubwayNodeRow(
+                id = rs.getLong("id"),
+                stationId = rs.getLong("station_id"),
+                lineName = rs.getString("line_name"),
+                headwaySeconds = rs.getInt("headway_seconds"),
+            )
+        }
         .list()
 
     fun findEdges(): List<HomeSubwayEdgeRow> = jdbcClient.sql(
