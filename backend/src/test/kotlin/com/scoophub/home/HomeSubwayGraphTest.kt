@@ -1,9 +1,9 @@
 package com.scoophub.home
 
 import com.scoophub.home.service.HomeSubwayGraph
+import com.scoophub.home.vo.HomeRideLeg
 import com.scoophub.home.vo.HomeSubwayEdgeRow
 import com.scoophub.home.vo.HomeSubwayNodeRow
-import com.scoophub.home.vo.HomeSubwayRide
 import com.scoophub.home.vo.HomeSubwayStationRow
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
@@ -121,10 +121,23 @@ class HomeSubwayGraphTest {
         val rides = graph.ridesFrom(HomeSubwayFixture.S1)
 
         // then — 역1→역4: A선 대기 120 + 120 + 120 + 환승 60 + B선 대기 300 + 180 = 900초, 환승 1회
-        assertThat(rides[HomeSubwayFixture.S2]).isEqualTo(HomeSubwayRide(240, 0))
-        assertThat(rides[HomeSubwayFixture.S4]).isEqualTo(HomeSubwayRide(900, 1))
+        assertThat(rides[HomeSubwayFixture.S2]).extracting("seconds", "transfers").containsExactly(240, 0)
+        assertThat(rides[HomeSubwayFixture.S4]).extracting("seconds", "transfers").containsExactly(900, 1)
         // 출발역 자신은 타지 않는다
-        assertThat(rides[HomeSubwayFixture.S1]).isEqualTo(HomeSubwayRide(0, 0))
+        assertThat(rides[HomeSubwayFixture.S1]).extracting("seconds", "transfers").containsExactly(0, 0)
+    }
+
+    @Test
+    fun `경로는 노선별 구간으로 묶이고 환승역에서 끊긴다`() {
+        // when
+        val rides = graph.ridesFrom(HomeSubwayFixture.S1)
+
+        // then — 역1 → 역3 A선 2개 역, 역3에서 B선으로 갈아타 역4까지 1개 역
+        assertThat(rides[HomeSubwayFixture.S4]!!.legs).containsExactly(
+            HomeRideLeg("TEST_1", "역1", "역3", 2),
+            HomeRideLeg("TEST_2", "역3", "역4", 1),
+        )
+        assertThat(rides[HomeSubwayFixture.S1]!!.legs).isEmpty()
     }
 
     @Test
@@ -133,7 +146,7 @@ class HomeSubwayGraphTest {
         val rides = graph.ridesFrom(HomeSubwayFixture.S3)
 
         // then — B선 대기 300 + 180 (A선으로 타서 갈아타는 120 + 60 + 300 + 180 보다 빠르다)
-        assertThat(rides[HomeSubwayFixture.S4]).isEqualTo(HomeSubwayRide(480, 0))
+        assertThat(rides[HomeSubwayFixture.S4]).extracting("seconds", "transfers").containsExactly(480, 0)
     }
 
     @Test
@@ -162,13 +175,13 @@ class HomeSubwayGraphTest {
         val graph = HomeSubwayGraph(stations, nodes, edges)
 
         // when / then — 길동 → 둔촌동: 대기 120 + 120 + 강동에서 갈아타 대기 120 + 120, 환승 1회
-        assertThat(graph.ridesFrom(102)[103]).isEqualTo(HomeSubwayRide(480, 1))
+        assertThat(graph.ridesFrom(102)[103]).extracting("seconds", "transfers").containsExactly(480, 1)
         // 본선에서 갈래로는 그대로 간다: 천호 → 둔촌동
-        assertThat(graph.ridesFrom(100)[103]).isEqualTo(HomeSubwayRide(360, 0))
-        assertThat(graph.ridesFrom(100)[102]).isEqualTo(HomeSubwayRide(360, 0))
+        assertThat(graph.ridesFrom(100)[103]).extracting("seconds", "transfers").containsExactly(360, 0)
+        assertThat(graph.ridesFrom(100)[102]).extracting("seconds", "transfers").containsExactly(360, 0)
         // 갈라지는 역에서 타면 어느 갈래든 바로 탄다
-        assertThat(graph.ridesFrom(101)[103]).isEqualTo(HomeSubwayRide(240, 0))
-        assertThat(graph.ridesFrom(103)[101]).isEqualTo(HomeSubwayRide(240, 0))
+        assertThat(graph.ridesFrom(101)[103]).extracting("seconds", "transfers").containsExactly(240, 0)
+        assertThat(graph.ridesFrom(103)[101]).extracting("seconds", "transfers").containsExactly(240, 0)
     }
 
     @Test
@@ -196,7 +209,7 @@ class HomeSubwayGraphTest {
         val graph = HomeSubwayGraph(stations, nodes, edges)
 
         // when / then — 대기 150 + 120 + 30 + 급행 대기 300 + 120 = 720초, 환승 0회
-        assertThat(graph.ridesFrom(201)[204]).isEqualTo(HomeSubwayRide(720, 0))
+        assertThat(graph.ridesFrom(201)[204]).extracting("seconds", "transfers").containsExactly(720, 0)
     }
 
     @Test
@@ -218,9 +231,11 @@ class HomeSubwayGraphTest {
         )
 
         // when / then — 둘 다 300초. 환승 없는 직행을 고른다
-        assertThat(HomeSubwayGraph(stations, nodes, edges).ridesFrom(301)[302]).isEqualTo(HomeSubwayRide(300, 0))
+        assertThat(
+            HomeSubwayGraph(stations, nodes, edges).ridesFrom(301)[302],
+        ).extracting("seconds", "transfers").containsExactly(300, 0)
         // 간선 순서를 바꿔도 같다 — 먼저 찾은 경로에 끌리지 않는다
         assertThat(HomeSubwayGraph(stations, nodes, edges.reversed()).ridesFrom(301)[302])
-            .isEqualTo(HomeSubwayRide(300, 0))
+            .extracting("seconds", "transfers").containsExactly(300, 0)
     }
 }

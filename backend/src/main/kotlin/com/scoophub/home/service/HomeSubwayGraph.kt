@@ -2,6 +2,7 @@ package com.scoophub.home.service
 
 import com.scoophub.home.repository.HomeSubwayQueryRepository
 import com.scoophub.home.vo.HomeNearStation
+import com.scoophub.home.vo.HomeRideLeg
 import com.scoophub.home.vo.HomeSubwayEdgeRow
 import com.scoophub.home.vo.HomeSubwayNodeRow
 import com.scoophub.home.vo.HomeSubwayRide
@@ -35,6 +36,7 @@ class HomeSubwayGraph(
     private val nodeStation: LongArray = LongArray(nodes.size) { nodes[it].stationId }
     private val halfHeadway: IntArray = IntArray(nodes.size) { nodes[it].headwaySeconds / 2 }
     private val nodesOfStation: Map<Long, List<Int>> = nodes.indices.groupBy { nodes[it].stationId }
+    private val stationName: Map<Long, String> = stations.associate { it.id to it.name }
     private val outgoing: List<List<Arc>> = edges.groupBy { it.fromNodeId }.let { byFrom ->
         nodes.map { node ->
             byFrom[node.id].orEmpty().mapNotNull { edge ->
@@ -65,6 +67,9 @@ class HomeSubwayGraph(
     fun ridesFrom(fromStationId: Long): Map<Long, HomeSubwayRide> {
         val seconds = IntArray(nodeStation.size) { Int.MAX_VALUE }
         val transfers = IntArray(nodeStation.size)
+        // 경로를 되짚을 직전 노드와 그 노드에서 온 이동이 환승이었는지 (출발 노드는 -1)
+        val previous = IntArray(nodeStation.size) { -1 }
+        val viaTransfer = BooleanArray(nodeStation.size)
         val queue = PriorityQueue<IntArray>(compareBy<IntArray> { it[0] }.thenBy { it[1] })
         for (node in nodesOfStation[fromStationId].orEmpty()) {
             seconds[node] = halfHeadway[node]
@@ -80,20 +85,58 @@ class HomeSubwayGraph(
                 if (nextCost < seconds[next] || (nextCost == seconds[next] && nextChanges < transfers[next])) {
                     seconds[next] = nextCost
                     transfers[next] = nextChanges
+                    previous[next] = node
+                    viaTransfer[next] = arc.wait
                     queue.add(intArrayOf(nextCost, nextChanges, next))
                 }
             }
         }
-        val rides = mutableMapOf<Long, HomeSubwayRide>()
+        val best = mutableMapOf<Long, Int>()
         for (node in seconds.indices) {
             if (seconds[node] == Int.MAX_VALUE) continue
             val station = nodeStation[node]
-            val ride = HomeSubwayRide(seconds[node], transfers[node])
-            val best = rides[station]
-            if (best == null || compareValuesBy(ride, best, { it.seconds }, { it.transfers }) < 0) rides[station] = ride
+            val current = best[station]
+            if (current == null ||
+                compareValuesBy(node, current, { seconds[it] }, { transfers[it] }) < 0
+            ) {
+                best[station] = node
+            }
         }
+        val rides = best.mapValues { (_, node) ->
+            HomeSubwayRide(seconds[node], transfers[node], legsTo(node, previous, viaTransfer))
+        }.toMutableMap()
         rides[fromStationId] = HomeSubwayRide(0, 0)
         return rides
+    }
+
+    /** [end] 까지의 경로를 되짚어 노선별 구간으로 묶는다 — 환승 이동에서 구간을 끊고, 열차를 타지 않은 구간은 뺀다 */
+    private fun legsTo(end: Int, previous: IntArray, viaTransfer: BooleanArray): List<HomeRideLeg> {
+        val path = generateSequence(end) { previous[it].takeIf { p -> p >= 0 } }.toList().asReversed()
+        val legs = mutableListOf<HomeRideLeg>()
+        var start = path.first()
+        var stops = 0
+        fun close(last: Int) {
+            if (stops > 0) {
+                legs += HomeRideLeg(
+                    nodes[start].lineName,
+                    stationName.getValue(nodeStation[start]),
+                    stationName.getValue(nodeStation[last]),
+                    stops,
+                )
+            }
+        }
+        for (i in 1 until path.size) {
+            val node = path[i]
+            if (viaTransfer[node]) {
+                close(path[i - 1])
+                start = node
+                stops = 0
+            } else {
+                stops++
+            }
+        }
+        close(path.last())
+        return legs
     }
 
     /** [splitBranches] 결과 — [branchChanges] 는 갈래 사이를 잇는 환승 구간(노드 id 쌍)이다 */

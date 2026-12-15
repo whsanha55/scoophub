@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { accessMethodLabel, formatAggregateMinutes, formatDistance, transfersLabel } from "../lib/format";
+import { accessMethodLabel, formatAggregateMinutes, formatDistance, routeSummary } from "../lib/format";
 import { aggregate, columnCells, hasEstimatedAccess, rowCells } from "../lib/timetable";
 import type { Aggregate } from "../lib/timetable";
 import type { Access, PinTimes, Timetable, TimetableCell, TimetablePoint, TimetableRequest } from "../types";
@@ -60,11 +60,13 @@ function AccessSection({ request, timetable }: { request: TimetableRequest; time
 interface CellProps {
   cell: TimetableCell;
   pin: PinTimes;
-  arrivalStation: string;
+  destination: Access | undefined;
 }
 
-// 칸 하나: 시간, 출발역 → 도착역, 환승, 추정 표시, 더 빠를 수 있는 참고용 역. 참고용 역은 기본 값을 바꾸지 않는다.
-function Cell({ cell, pin, arrivalStation }: CellProps) {
+// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시, 더 빠를 수 있는 참고용 역.
+// 참고용 역은 기본 값을 바꾸지 않는다.
+function Cell({ cell, pin, destination }: CellProps) {
+  const route = destination === undefined ? null : routeSummary(cell, pin.access, destination);
   if (cell.minutes === null) {
     return (
       <span className="text-muted-foreground" title="지하철로 이어지지 않아요">
@@ -87,10 +89,8 @@ function Cell({ cell, pin, arrivalStation }: CellProps) {
           </Badge>
         )}
       </p>
-      <p className="text-xs [overflow-wrap:anywhere]">
-        {pin.access.station.name} → {arrivalStation}
-      </p>
-      {transfersLabel(cell.transfers) !== "" && <p className="text-xs">{transfersLabel(cell.transfers)}</p>}
+      {route !== null && <p className="text-xs [overflow-wrap:anywhere]">{route.steps}</p>}
+      {route?.summary != null && <p className="text-xs text-muted-foreground">{route.summary}</p>}
       {faster.map((station) => (
         <p key={station.name} className="text-xs text-primary [overflow-wrap:anywhere]">
           이 역이 더 빠를 수 있음: {station.name} {station.minutes}분
@@ -147,11 +147,7 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
                 </th>
                 {cells.map((cell, destinationIndex) => (
                   <td key={destinationIndex} className="max-w-56 px-3 py-2 align-top">
-                    <Cell
-                      cell={cell}
-                      pin={pin}
-                      arrivalStation={timetable.destinations[destinationIndex]?.access.station.name ?? ""}
-                    />
+                    <Cell cell={cell} pin={pin} destination={timetable.destinations[destinationIndex]?.access} />
                   </td>
                 ))}
                 <AggregateCells stats={stats} />

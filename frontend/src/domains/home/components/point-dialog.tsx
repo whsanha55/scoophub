@@ -69,18 +69,21 @@ export function PointDialog({
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3" noValidate>
-          <div className="space-y-1">
-            <Label htmlFor={nameId}>
-              이름 <span className="font-normal text-muted-foreground">(비우면 장소 이름)</span>
-            </Label>
-            <Input
-              id={nameId}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder={namePlaceholder}
-              maxLength={POINT_NAME_MAX_LENGTH}
-            />
-          </div>
+          {/* 추가할 때는 이름을 묻지 않는다 — 고른 장소 이름(없으면 주소)을 쓴다. 별칭은 수정에서 바꾼다 */}
+          {item !== null && (
+            <div className="space-y-1">
+              <Label htmlFor={nameId}>
+                이름 <span className="font-normal text-muted-foreground">(비우면 장소 이름)</span>
+              </Label>
+              <Input
+                id={nameId}
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder={namePlaceholder}
+                maxLength={POINT_NAME_MAX_LENGTH}
+              />
+            </div>
+          )}
           <PlaceSearch
             label="위치"
             selected={form.place}

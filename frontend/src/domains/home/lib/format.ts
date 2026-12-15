@@ -1,5 +1,5 @@
 // 사는곳 비교 표시 규칙. 서버 값·집계 값을 화면 글자로 바꾼다.
-import type { AccessMethod } from "../types";
+import type { Access, AccessMethod, TimetableCell } from "../types";
 
 const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
   WALK: "도보",
@@ -44,6 +44,38 @@ export function accessMethodLabel(method: AccessMethod): string {
 export function transfersLabel(transfers: number | null): string {
   if (transfers === null) return "";
   return transfers === 0 ? "환승 없음" : `환승 ${transfers}회`;
+}
+
+// 경로 한 줄의 접근 구간 이름. 역이 멀어 카카오 대중교통으로 잰 구간은 버스로 본다(추정은 칸의 "추정" 표시가 따로 있다).
+function accessStep(access: Access): string {
+  return `${access.method === "TRANSIT" ? "버스" : "도보"} ${access.minutes}분`;
+}
+
+// 칸의 경로 요약. steps 는 "도보 4분 → 신림 2호선 → 강남 환승 신분당선 → 판교 하차 → 도보 3분",
+// summary 는 "도보 7분 · 지하철 41분 · 환승 1회". 같은 역이라 지하철을 타지 않으면 걷기만, 이어지지 않은 칸은 null.
+export function routeSummary(
+  cell: TimetableCell,
+  pin: Access,
+  destination: Access,
+): { steps: string; summary: string | null } | null {
+  if (cell.minutes === null) return null;
+  const first = cell.legs[0];
+  const last = cell.legs.at(-1);
+  if (first === undefined || last === undefined) return { steps: `도보 ${cell.minutes}분`, summary: null };
+  const steps = [
+    accessStep(pin),
+    `${first.from_station} ${first.line}`,
+    ...cell.legs.slice(1).map((leg) => `${leg.from_station} 환승 ${leg.line}`),
+    `${last.to_station} 하차`,
+    accessStep(destination),
+  ];
+  const accessLabel = pin.method === "TRANSIT" || destination.method === "TRANSIT" ? "도보·버스" : "도보";
+  const summary = [
+    `${accessLabel} ${pin.minutes + destination.minutes}분`,
+    `지하철 ${cell.subway_minutes}분`,
+    transfersLabel(cell.transfers),
+  ].join(" · ");
+  return { steps: steps.join(" → "), summary };
 }
 
 // KST 날짜·시각 "12/12 토 11:12". 파싱에 실패하면 빈 문자열.

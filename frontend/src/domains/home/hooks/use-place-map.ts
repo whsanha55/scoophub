@@ -62,8 +62,6 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const sdk: KakaoSdkState = sdkState.url === sdkUrl ? sdkState : initialSdkState(sdkUrl);
   // 좌표→주소 변환 중(그동안 칩에 "주소 찾는 중…"을 보이고 저장을 막는다).
   const [geocoding, setGeocoding] = useState(false);
-  // 지금 고른 위치가 지도에서 나온 것인지 — 칩을 "위치: <장소 이름>" 대신 "지도에서 선택: <주소>"로 보인다.
-  const [pickedOnMap, setPickedOnMap] = useState(false);
   const [outOfKorea, setOutOfKorea] = useState(false);
   // 좌표→주소 요청 번호. 자기 번호가 최신일 때만 폼에 넣는다(lib/request-sequence).
   const [geocodeRequests] = useState(() => new RequestSequence());
@@ -94,7 +92,6 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
         setGeocoding(false);
         setOutOfKorea(false);
       }
-      setPickedOnMap(source === "map");
       latest.current.onSelect(place, source);
     },
     [geocodeRequests],
@@ -105,7 +102,6 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const resetPick = useCallback(() => {
     geocodeRequests.next();
     setGeocoding(false);
-    setPickedOnMap(false);
     setOutOfKorea(false);
   }, [geocodeRequests]);
 
@@ -292,5 +288,5 @@ export function usePlaceMap({ containerRef, sdkUrl, places, selected, onSelect }
   const status: PlaceMapStatus =
     sdk.status === "idle" ? "off" : sdk.status === "ready" ? "ready" : sdk.status === "loading" ? "loading" : "failed";
 
-  return { status, geocoding, pickedOnMap, outOfKorea, select, resetPick };
+  return { status, geocoding, outOfKorea, select, resetPick };
 }

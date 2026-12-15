@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.scoophub.home.vo.HomeAccess
 import com.scoophub.home.vo.HomeCellTime
 import com.scoophub.home.vo.HomeNearStation
+import com.scoophub.home.vo.HomeRideLeg
 import com.scoophub.home.vo.HomeTimetable
 import com.scoophub.home.vo.minutesOf
 import io.swagger.v3.oas.annotations.media.Schema
@@ -56,6 +57,21 @@ data class HomeAlternativeTimeResponse(
     val faster: Boolean,
 )
 
+data class HomeRideLegResponse(
+    @field:Schema(description = "노선 이름", example = "2호선")
+    val line: String,
+    @field:Schema(description = "탄 역", example = "신림")
+    val fromStation: String,
+    @field:Schema(description = "내린 역 (다음 구간이 있으면 환승역)", example = "강남")
+    val toStation: String,
+    @field:Schema(description = "지나간 역 수", example = "8")
+    val stops: Int,
+) {
+    companion object {
+        fun from(leg: HomeRideLeg) = HomeRideLegResponse(leg.line, leg.fromStation, leg.toStation, leg.stops)
+    }
+}
+
 /** 지하철로 이어지지 않는 칸은 시간·환승이 null 이다 — 키는 남긴다 */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 data class HomeCellTimeResponse(
@@ -65,6 +81,8 @@ data class HomeCellTimeResponse(
     val subwayMinutes: Int?,
     @field:Schema(description = "환승 횟수 (같은 노선 일반 ↔ 급행은 세지 않는다)", example = "1")
     val transfers: Int?,
+    @field:Schema(description = "탄 구간 (탄 순서). 같은 역이거나 이어지지 않으면 빈 목록")
+    val legs: List<HomeRideLegResponse>,
     @field:Schema(description = "양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼으면 true", example = "false")
     val estimated: Boolean,
     val alternatives: List<HomeAlternativeTimeResponse>,
@@ -74,6 +92,7 @@ data class HomeCellTimeResponse(
             minutes = cell.seconds?.let(::minutesOf),
             subwayMinutes = cell.ride?.let { minutesOf(it.seconds) },
             transfers = cell.ride?.transfers,
+            legs = cell.ride?.legs.orEmpty().map { HomeRideLegResponse.from(it) },
             estimated = cell.estimated,
             alternatives = cell.alternatives.map {
                 HomeAlternativeTimeResponse(it.stationId, minutesOf(it.seconds), it.faster)

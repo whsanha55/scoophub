@@ -22,7 +22,6 @@ import com.scoophub.home.vo.HomeNearStation
 import com.scoophub.home.vo.HomePinAccess
 import com.scoophub.home.vo.HomePoint
 import com.scoophub.home.vo.HomeSubwayNodeRow
-import com.scoophub.home.vo.HomeSubwayRide
 import com.scoophub.home.vo.HomeSubwayStationRow
 import io.mockk.every
 import io.mockk.verify
@@ -106,7 +105,7 @@ class HomeTimetableTest @Autowired constructor(
         assertThat(timetable.destinations.single().access.station.station.id).isEqualTo(S4)
         val cell = timetable.cells.single().single()
         assertThat(cell.seconds).isEqualTo(1490)
-        assertThat(cell.ride).isEqualTo(HomeSubwayRide(900, 1))
+        assertThat(cell.ride).extracting("seconds", "transfers").containsExactly(900, 1)
         assertThat(cell.estimated).isFalse()
         assertThat(usageCount(HomeApiKindEnum.WALK)).isEqualTo(2)
     }
@@ -289,7 +288,7 @@ class HomeTimetableTest @Autowired constructor(
         val cell = single(destinationPoint = nearDestination)
 
         // then — 직선 추정이 더 작아 그 값을 쓰고 추정으로 표시한다
-        assertThat(cell.ride).isEqualTo(HomeSubwayRide(0, 0))
+        assertThat(cell.ride).extracting("seconds", "transfers").containsExactly(0, 0)
         assertThat(cell.seconds).isEqualTo(267)
         assertThat(cell.estimated).isTrue()
 

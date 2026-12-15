@@ -12,5 +12,8 @@ data class HomeSubwayEdgeRow(val fromNodeId: Long, val toNodeId: Long, val trans
 /** 점에서 가까운 역과 직선거리(m) */
 data class HomeNearStation(val station: HomeSubwayStationRow, val distanceM: Double)
 
-/** 역 → 역 최단 경로 — 대기(탈 때·갈아탈 때 배차 절반)를 넣은 초와 환승 횟수 */
-data class HomeSubwayRide(val seconds: Int, val transfers: Int)
+/** 역 → 역 최단 경로 — 대기(탈 때·갈아탈 때 배차 절반)를 넣은 초, 환승 횟수, 탄 구간(노선별, 탄 순서) */
+data class HomeSubwayRide(val seconds: Int, val transfers: Int, val legs: List<HomeRideLeg> = emptyList())
+
+/** 한 노선을 탄 구간 — [line] 노선으로 [fromStation] 에서 타 [stops] 개 역을 가서 [toStation] 에서 내린다 */
+data class HomeRideLeg(val line: String, val fromStation: String, val toStation: String, val stops: Int)

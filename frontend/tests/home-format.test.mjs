@@ -3,8 +3,15 @@ import { test } from "node:test";
 import "./helpers/alias-hooks.mjs";
 
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
-const { accessMethodLabel, formatAggregateMinutes, formatDistance, formatKstShort, formatMinutes, transfersLabel } =
-  await import("../src/domains/home/lib/format.ts");
+const {
+  accessMethodLabel,
+  formatAggregateMinutes,
+  formatDistance,
+  formatKstShort,
+  formatMinutes,
+  routeSummary,
+  transfersLabel,
+} = await import("../src/domains/home/lib/format.ts");
 
 // 사는곳 비교 표시 규칙.
 
@@ -42,4 +49,29 @@ test("환승: 0회는 '환승 없음', 그 밖은 '환승 N회', 지하철을 �
 test("이력 저장 시각은 KST 로 '12/12 토 11:12'", () => {
   assert.equal(formatKstShort("2026-12-12T02:12:00Z"), "12/12 토 11:12");
   assert.equal(formatKstShort("invalid"), "");
+});
+
+test("경로 요약: 접근 → 노선·환승역 → 하차 → 접근, 합계는 도보·버스 / 지하철 / 환승", () => {
+  const access = (method, minutes) => ({ station: { id: 1, name: "역", distance_m: 100 }, minutes, method });
+  const cell = {
+    minutes: 52,
+    subway_minutes: 41,
+    transfers: 1,
+    legs: [
+      { line: "2호선", from_station: "신림", to_station: "강남", stops: 8 },
+      { line: "신분당선", from_station: "강남", to_station: "판교", stops: 4 },
+    ],
+    estimated: false,
+    alternatives: [],
+  };
+  assert.deepEqual(routeSummary(cell, access("WALK", 4), access("TRANSIT", 3)), {
+    steps: "도보 4분 → 신림 2호선 → 강남 환승 신분당선 → 판교 하차 → 버스 3분",
+    summary: "도보·버스 7분 · 지하철 41분 · 환승 1회",
+  });
+  // 같은 역이라 타지 않으면 걷기만, 이어지지 않은 칸은 없음
+  assert.deepEqual(routeSummary({ ...cell, minutes: 9, legs: [] }, access("WALK", 4), access("WALK", 3)), {
+    steps: "도보 9분",
+    summary: null,
+  });
+  assert.equal(routeSummary({ ...cell, minutes: null, legs: [] }, access("WALK", 4), access("WALK", 3)), null);
 });

@@ -64,12 +64,22 @@ export interface AlternativeTime {
 }
 
 // 핀 하나 → 목적지 하나. 지하철로 이어지지 않으면 minutes·subway_minutes·transfers 가 null 이다.
+// 한 노선을 탄 구간. to_station 은 다음 구간이 있으면 환승역이다.
+export interface RideLeg {
+  line: string;
+  from_station: string;
+  to_station: string;
+  stops: number;
+}
+
 export interface TimetableCell {
   // 핀 접근 + 승강장 2분 + 역→역 + 승강장 2분 + 목적지 접근
   minutes: number | null;
   // 역→역 시간(대기 포함)
   subway_minutes: number | null;
   transfers: number | null;
+  // 탄 구간(탄 순서). 같은 역이거나 이어지지 않으면 빈 목록
+  legs: RideLeg[];
   // 양 끝 접근 중 하나라도 공식 추정이다
   estimated: boolean;
   alternatives: AlternativeTime[];
