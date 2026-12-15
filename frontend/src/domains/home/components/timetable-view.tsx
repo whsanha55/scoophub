@@ -133,7 +133,7 @@ function AggregateCells({ stats }: { stats: Aggregate }) {
 function TimetableTable({ request, timetable }: { request: TimetableRequest; timetable: Timetable }) {
   const columnStats = timetable.destinations.map((_, index) => aggregate(columnCells(timetable, index)));
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div className="relative overflow-x-auto rounded-xl border border-border">
       <table className="w-full min-w-max border-collapse text-sm">
         <caption className="sr-only">핀 × 목적지 시간표 (분)</caption>
         <thead>
