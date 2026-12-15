@@ -1,0 +1,17 @@
+station,line_a,line_b,source_url,note
+고잔,04호선,수인분당선,https://ko.wikipedia.org/wiki/고잔역,선로 공용(안산선 한대앞~오이도). 같은 방향끼리 같은 승강장
+신길온천,04호선,수인분당선,https://ko.wikipedia.org/wiki/신길온천역,선로 공용. 같은 방향끼리 같은 승강장
+안산,04호선,수인분당선,https://ko.wikipedia.org/wiki/안산역,선로 공용. 같은 방향끼리 같은 섬식 승강장
+오이도,04호선,수인분당선,https://ko.wikipedia.org/wiki/오이도역,1~4번 승강장을 두 노선이 혼용
+정왕,04호선,수인분당선,https://ko.wikipedia.org/wiki/정왕역,선로 공용. 같은 방향끼리 같은 승강장
+중앙,04호선,수인분당선,https://ko.wikipedia.org/wiki/중앙역_(안산),선로 공용. 같은 방향끼리 같은 승강장
+초지,04호선,수인분당선,https://ko.wikipedia.org/wiki/초지역,선로 공용. 같은 방향끼리 같은 승강장 (서해선은 지하 3층 따로)
+한대앞,04호선,수인분당선,https://ko.wikipedia.org/wiki/한대앞역,쌍섬식. 같은 방향끼리 대면 환승
+금정,01호선,04호선,https://ko.wikipedia.org/wiki/금정역,같은 방향끼리 평면 환승. 방향이 엇갈리면 육교
+중랑,경의선,경춘선,https://ko.wikipedia.org/wiki/중랑역,선로 공용. 같은 방향끼리 같은 승강장
+회기,경의선,경춘선,https://ko.wikipedia.org/wiki/회기역,3·4번 섬식 승강장 공용. 양방향
+곡산,경의선,서해선,https://namu.wiki/w/곡산역,선로 공용(일산~대곡). 같은 방향끼리 같은 승강장
+대곡,경의선,서해선,https://namu.wiki/w/대곡역(고양),같은 방향끼리 맞은편 평면 환승
+백마,경의선,서해선,https://namu.wiki/w/백마역,선로 공용. 같은 방향끼리 같은 승강장
+일산,경의선,서해선,https://namu.wiki/w/일산역,3·4번 섬식 승강장 공용. 양방향
+풍산,경의선,서해선,https://namu.wiki/w/풍산역,선로 공용. 같은 방향끼리 같은 승강장

@@ -14,6 +14,7 @@
 - kric_station.xlsx 레일포털 KRIC id=32 「전체_도시철도역사정보」 (전국도시철도역사정보표준데이터 최신판). 좌표·역사도로명주소 → 도로명주소
 - incheon_addr.csv 공공데이터포털 15043811 「인천교통공사_인천지하철 역 주소 및 전화번호」 (CP949). 2026-07 검단·서해구 반영
 위 두 파일에 없거나 고칠 역(GTX-A 등)은 저장소의 address_manual.csv (출처 URL 포함)
+환승 CSV에 없는 같은 승강장 환승(선로 공용·대면 환승)은 저장소의 transfer_manual.csv (출처 URL 포함)
 
 출력 (OUT 디렉터리, 저장소에는 data/): 테이블마다 CSV 하나 — subway_lines / subway_stations / subway_station_nodes / subway_edges
 시각표는 저장하지 않는다. ride 구간 시간을 뽑는 데만 쓴다.
@@ -66,7 +67,7 @@ HEADWAY_FALLBACK = {
     "GTX-A": 370,
 }
 NO_PEAK_HEADWAY_S = 7200  # 출근 시간대에 열차가 없는 급행 노선: 사실상 쓰지 않게 2시간으로 둔다
-SAME_LINE_TRANSFER_S = 30  # ponytail: 같은 노선 일반↔급행 갈아타기. 대부분 같은 승강장이라 짧게 둔다
+SAME_LINE_TRANSFER_S = 30  # ponytail: 같은 노선 일반↔급행, transfer_manual.csv 의 같은 승강장 환승. 짧게 둔다
 # KRIC 노선번호 → 서울 LINE_NUM. 수도권 밖 노선(부산·대구 등)은 없다
 KRIC_LINE = {
     "I1101": "01호선", "I4101": "01호선", "S1101": "01호선", "I4103": "04호선", "I4106": "03호선",
@@ -146,7 +147,8 @@ def read_rows(path):
     it = ws.iter_rows(values_only=True)
     head = next(it)
     for row in it:
-        yield {h: ("" if v is None else str(v)) for h, v in zip(head, row) if h}
+        # openpyxl 은 셀 안 CR 을 OOXML 이스케이프 '_x000D_' 그대로 준다
+        yield {h: ("" if v is None else str(v).replace("_x000D_", "")) for h, v in zip(head, row) if h}
 
 
 def trips(rows):
@@ -458,14 +460,16 @@ def csv_line(name):
     return f"0{m.group(1)}호선" if m else CSV_LINE.get(name, name)
 
 
-def transfer_edges(rows, nd):
+def transfer_edges(rows, nd, same_platform=()):
     """같은 역의 노선별 역끼리 양방향 환승 구간. [(출발, 도착, 초, 거리 또는 None, is_fallback)].
 
     1. 그 방향이 CSV에 있으면 그대로 쓴다.
     2. 없으면 반대 방향의 CSV 원본 값을 쓴다 (양방향이 다 있는 37쌍은 값이 모두 같다).
-    3. 그것도 없으면 같은 역의 CSV 원본 행 중 가장 오래 걸리는 행(같으면 더 먼 행)의 시간·거리를 함께 쓴다.
-    4. 그 역에 원본 행이 하나도 없으면 CSV 전체에서 같은 기준으로 고른 행을 쓴다.
-    2~4는 is_fallback. 보완한 행은 다음 보완의 기준으로 쓰지 않는다.
+    3. 같은 승강장 환승 (same_platform: (역명, 노선, 노선)) 이면 SAME_LINE_TRANSFER_S.
+       ponytail: 그래프에 방향이 없어 같은 방향끼리만 같은 승강장인 역도 양방향 다 짧게 잡힌다
+    4. 같은 역의 CSV 원본 행 중 가장 오래 걸리는 행(같으면 더 먼 행)의 시간·거리를 함께 쓴다.
+    5. 그 역에 원본 행이 하나도 없으면 CSV 전체에서 같은 기준으로 고른 행을 쓴다.
+    2~5는 is_fallback. 보완한 행은 다음 보완의 기준으로 쓰지 않는다.
     급행 노드는 같은 노선 일반 노드의 값을 그대로 물려받는다. 같은 노선 일반↔급행은 SAME_LINE_TRANSFER_S (is_fallback).
     """
     at = {(n["line"], n["station"]): i for i, n in enumerate(nd) if "of" not in n}
@@ -476,7 +480,7 @@ def transfer_edges(rows, nd):
     for r in rows:
         m, s = r["환승소요시간"].split(":")
         val = (int(m) * 60 + int(s), float(r["환승거리"]))
-        name = norm(r["환승역명"])
+        name = SAME_STATION_ALIAS.get(norm(r["환승역명"]), norm(r["환승역명"]))
         fl, tl = csv_line(r["호선"]), CSV_STATION_LINE.get((name, r["환승노선"])) or csv_line(r["환승노선"])
         if fl == tl:
             tl = JUNCTION_LINE.get(name, tl)
@@ -489,6 +493,8 @@ def transfer_edges(rows, nd):
     by_station = defaultdict(list)
     for i, n in enumerate(nd):
         by_station[n["station"]].append(i)
+    platform = {(name, frozenset((a, b))) for name, a, b in same_platform}
+    used = set()
     out = []
     for st, members in by_station.items():
         for u in members:
@@ -502,8 +508,13 @@ def transfer_edges(rows, nd):
                     out.append((u, v, *given[(bu, bv)], False))
                 elif (bv, bu) in given:
                     out.append((u, v, *given[(bv, bu)], True))
+                elif (k := (norm(nd[bu]["name"]), frozenset((nd[bu]["line"], nd[bv]["line"])))) in platform:
+                    used.add(k)
+                    out.append((u, v, SAME_LINE_TRANSFER_S, None, True))
                 else:
                     out.append((u, v, *max(per_station[st], default=worst_all), True))
+    if platform - used:
+        raise SystemExit(f"transfer_manual.csv 에서 못 찾은 환승: {platform - used}")
     return out
 
 
@@ -516,8 +527,10 @@ def main(data, out):
     add_address(stations, nd, data)
     kric_trips = trips(read_rows(data / "kric_run.xlsx"))
     rides, headway, unmatched = ride_edges(chain(kric_trips, incheon2_trips(sorted(data.glob("incheon2_*.csv")))), nd)
+    with open(Path(__file__).with_name("transfer_manual.csv")) as f:
+        same_platform = [(r["station"], r["line_a"], r["line_b"]) for r in csv.DictReader(f)]
     with open(data / "transfer.csv", encoding="cp949") as f:
-        transfers = transfer_edges(list(csv.DictReader(f)), nd)
+        transfers = transfer_edges(list(csv.DictReader(f)), nd, same_platform)
     with open(data / "seoul_dist.csv", encoding="cp949") as f, open(data / "korail_dist.csv", encoding="cp949") as g:
         dists = ride_distances(rides, nd, list(csv.DictReader(f)), list(csv.DictReader(g)))
 

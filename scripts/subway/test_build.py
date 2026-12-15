@@ -53,4 +53,15 @@ assert edges[(2, 3)] == [203, 244.0, True]  # 수인분당 → 경의중앙: 왕
 assert edges[(4, 5)] == [203, 244.0, True]  # 정자: CSV 전체에서 가장 오래 걸리는 행
 assert len(edges) == 12 + 2
 
+# 같은 승강장 환승 목록에 있는 쌍만 SAME_LINE_TRANSFER_S. 정자는 목록에 없어 그대로
+nd += [{"line": "04호선", "name": "안산", "station": 2}, {"line": "수인분당선", "name": "안산", "station": 2}]
+edges = {(u, v): rest for u, v, *rest in transfer_edges(csv_rows, nd, [("안산", "04호선", "수인분당선")])}
+assert edges[(6, 7)] == edges[(7, 6)] == [30, None, True]
+assert edges[(4, 5)] == [203, 244.0, True]
+
+# 다른 이름의 같은 역: 7호선 쪽 CSV 행은 '이수'로 적혀 있다
+nd = [{"line": "04호선", "name": "총신대입구", "station": 0}, {"line": "07호선", "name": "이수", "station": 0}]
+csv_rows = [{"호선": "7", "환승역명": "이수", "환승노선": "4호선", "환승거리": "171", "환승소요시간": "02:23"}]
+assert {(u, v): rest for u, v, *rest in transfer_edges(csv_rows, nd)}[(1, 0)] == [143, 171.0, False]
+
 print("ok")
