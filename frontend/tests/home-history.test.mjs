@@ -62,3 +62,12 @@ test("읽을 수 없는 항목은 건너뛰고, 조건은 읽을 수 없는 키�
   // 조건이 아예 없으면 기본 조건
   assert.deepEqual(parseHistory(storedHistory([{ ...entry(3), conditions: undefined }]))[0].conditions, DEFAULT_CONDITIONS);
 });
+
+test("점의 label 은 있으면 읽고, 없거나 글자가 아니면 빼고 읽는다(예전 이력도 버리지 않는다)", () => {
+  const labeled = { ...entry(1), pins: [{ name: "집", lat: 37.5, lng: 127, label: "경기 성남시 분당구 판교역로 1" }] };
+  const odd = { ...entry(2), pins: [{ name: "집", lat: 37.5, lng: 127, label: 42 }] };
+  const parsed = parseHistory(JSON.parse(JSON.stringify(storedHistory([labeled, entry(3), odd]))));
+  assert.deepEqual(parsed[0], labeled);
+  assert.deepEqual(parsed[1], entry(3));
+  assert.deepEqual(parsed[2].pins, [{ name: "집", lat: 37.5, lng: 127 }]);
+});

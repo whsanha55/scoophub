@@ -1,11 +1,12 @@
 // 핀·목적지 입력: 화면 목록의 한 줄(PointItem)과 추가·수정 창의 폼. 화면 컴포넌트는 이 함수만 쓴다.
 import type { Place, TimetablePoint } from "../types";
+import type { HistoryPoint } from "./history";
 
 // 시간표 API 의 상한과 같다(핀·목적지 각각 1~10개, 이름 50자 이하).
 export const MAX_POINTS = 10;
 export const POINT_NAME_MAX_LENGTH = 50;
 
-// 이력에서 되살린 점은 좌표만 있어서 장소 이름 대신 이 말을 보인다.
+// label 없이 쌓인 예전 이력의 점은 보일 글자가 없어서 이 말을 보인다.
 export const RESTORED_PLACE_LABEL = "이력에서 불러온 위치";
 
 // 화면 목록의 핀·목적지 한 줄. label 은 고른 장소를 사람이 알아보게 보여 줄 글자(주소나 장소 이름)다.
@@ -67,8 +68,16 @@ export function pointFrom(form: PointForm, key: string): PointItem {
 }
 
 // 이력의 점을 목록의 한 줄로 되살린다.
-export function pointFromHistory(point: TimetablePoint, key: string): PointItem {
-  return { key, name: point.name, lat: point.lat, lng: point.lng, label: RESTORED_PLACE_LABEL };
+export function pointFromHistory(point: HistoryPoint, key: string): PointItem {
+  return { key, name: point.name, lat: point.lat, lng: point.lng, label: point.label || RESTORED_PLACE_LABEL };
+}
+
+// 이력에 넣을 점. 요청 점에 보이던 글자(label)를 더한다. '이력에서 불러온 위치'는 주소가 아니라 자리표시자라
+// 남기지 않는다 — label 없는 예전 이력에서 되살린 뒤 다시 계산하면 그 말이 주소인 양 영구히 저장된다.
+export function toHistoryPoint(item: PointItem): HistoryPoint {
+  const point: HistoryPoint = toTimetablePoint(item);
+  if (item.label !== undefined && item.label !== RESTORED_PLACE_LABEL) point.label = item.label;
+  return point;
 }
 
 // 요청·이력에 넣을 점. 화면용 key·label 은 뺀다.

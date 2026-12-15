@@ -9,11 +9,16 @@ export const HISTORY_STORAGE_KEY = "scoophub.home.timetable-history";
 export const HISTORY_VERSION = 1;
 export const HISTORY_LIMIT = 30;
 
+// 이력의 점. label 은 화면에 보이던 글자(주소나 장소 이름)다. label 을 넣기 전에 쌓인 이력에는 없다.
+export interface HistoryPoint extends TimetablePoint {
+  label?: string;
+}
+
 export interface HistoryEntry {
   // ISO-8601
   savedAt: string;
-  pins: TimetablePoint[];
-  destinations: TimetablePoint[];
+  pins: HistoryPoint[];
+  destinations: HistoryPoint[];
   conditions: Conditions;
 }
 
@@ -34,17 +39,17 @@ export function storedHistory(entries: HistoryEntry[]): StoredHistory {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-function parsePoint(value: unknown): TimetablePoint | null {
+function parsePoint(value: unknown): HistoryPoint | null {
   if (!isRecord(value)) return null;
-  const { name, lat, lng } = value;
+  const { name, lat, lng, label } = value;
   if (typeof name !== "string" || !isFiniteNumber(lat) || !isFiniteNumber(lng)) return null;
-  return { name, lat, lng };
+  return typeof label === "string" ? { name, lat, lng, label } : { name, lat, lng };
 }
 
-function parsePoints(value: unknown): TimetablePoint[] | null {
+function parsePoints(value: unknown): HistoryPoint[] | null {
   if (!Array.isArray(value)) return null;
   const points = value.map(parsePoint);
-  return points.every((point): point is TimetablePoint => point !== null) ? points : null;
+  return points.every((point): point is HistoryPoint => point !== null) ? points : null;
 }
 
 const optionalNumber = (value: unknown): number | null => (isFiniteNumber(value) && value >= 0 ? value : null);

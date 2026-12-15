@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocalValue } from "@/hooks/use-local-value";
 import { homeApi } from "../lib/api";
-import { pointFromHistory, toTimetablePoint } from "../lib/forms";
+import { pointFromHistory, toHistoryPoint, toTimetablePoint } from "../lib/forms";
 import type { PointItem } from "../lib/forms";
 import { HISTORY_STORAGE_KEY, appendHistory, parseHistory, storedHistory } from "../lib/history";
 import type { HistoryEntry } from "../lib/history";
@@ -55,7 +55,16 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
       pins: pins.map(toTimetablePoint),
       destinations: destinations.map(toTimetablePoint),
     };
-    setStoredValue(storedHistory(appendHistory(history, { savedAt: new Date().toISOString(), ...request, conditions })));
+    setStoredValue(
+      storedHistory(
+        appendHistory(history, {
+          savedAt: new Date().toISOString(),
+          pins: pins.map(toHistoryPoint),
+          destinations: destinations.map(toHistoryPoint),
+          conditions,
+        }),
+      ),
+    );
     const id = requests.next();
     setLoading(true);
     setError(null);

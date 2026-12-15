@@ -10,6 +10,7 @@ const {
   pointFrom,
   pointFromHistory,
   submitBlockedReason,
+  toHistoryPoint,
   toTimetablePoint,
   validatePointForm,
 } = await import("../src/domains/home/lib/forms.ts");
@@ -70,7 +71,14 @@ test("수정 폼은 저장된 줄의 이름·좌표·위치 글자로 채우고,
   assert.deepEqual(toTimetablePoint(item), { name: "회사", lat: 37.4, lng: 127.1 });
 });
 
-test("이력의 점은 좌표만 있어 '이력에서 불러온 위치'로 보인다", () => {
+test("이력에 넣는 점은 보이던 글자(label)를 함께 담고, 되살리면 그 글자가 보인다", () => {
+  const item = pointFrom({ name: "회사", place }, "k1");
+  const stored = toHistoryPoint(item);
+  assert.deepEqual(stored, { name: "회사", lat: 37.4, lng: 127.1, label: item.label });
+  assert.deepEqual(pointFromHistory(stored, "k2"), { ...item, key: "k2" });
+});
+
+test("label 없는 예전 이력의 점은 '이력에서 불러온 위치'로 보인다", () => {
   assert.deepEqual(pointFromHistory({ name: "집 A", lat: 37.5, lng: 127 }, "k9"), {
     key: "k9",
     name: "집 A",
@@ -78,4 +86,14 @@ test("이력의 점은 좌표만 있어 '이력에서 불러온 위치'로 보�
     lng: 127,
     label: RESTORED_PLACE_LABEL,
   });
+});
+
+test("'이력에서 불러온 위치'로 보이던 줄을 다시 이력에 넣을 때는 그 말을 주소(label)로 남기지 않는다", () => {
+  // label 없는 예전 이력에서 되살린 줄이다. 그대로 다시 계산해도 이 말이 주소인 것처럼 저장되면 안 된다.
+  const restored = pointFromHistory({ name: "집 A", lat: 37.5, lng: 127 }, "k3");
+  const stored = toHistoryPoint(restored);
+  assert.equal(stored.label, undefined);
+  assert.equal(JSON.stringify(stored).includes(RESTORED_PLACE_LABEL), false);
+  // 되살리면 여전히 그 말로 보인다 — 주소를 지어내지 않는다.
+  assert.equal(pointFromHistory(stored, "k4").label, RESTORED_PLACE_LABEL);
 });
