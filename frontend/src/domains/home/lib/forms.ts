@@ -72,9 +72,12 @@ export function pointFromHistory(point: HistoryPoint, key: string): PointItem {
   return { key, name: point.name, lat: point.lat, lng: point.lng, label: point.label || RESTORED_PLACE_LABEL };
 }
 
-// 이력에 넣을 점. 요청 점에 보이던 글자(label)를 더한다.
+// 이력에 넣을 점. 요청 점에 보이던 글자(label)를 더한다. '이력에서 불러온 위치'는 주소가 아니라 자리표시자라
+// 남기지 않는다 — label 없는 예전 이력에서 되살린 뒤 다시 계산하면 그 말이 주소인 양 영구히 저장된다.
 export function toHistoryPoint(item: PointItem): HistoryPoint {
-  return { ...toTimetablePoint(item), label: item.label };
+  const point: HistoryPoint = toTimetablePoint(item);
+  if (item.label !== undefined && item.label !== RESTORED_PLACE_LABEL) point.label = item.label;
+  return point;
 }
 
 // 요청·이력에 넣을 점. 화면용 key·label 은 뺀다.

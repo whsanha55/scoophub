@@ -87,3 +87,13 @@ test("label 없는 예전 이력의 점은 '이력에서 불러온 위치'로 �
     label: RESTORED_PLACE_LABEL,
   });
 });
+
+test("'이력에서 불러온 위치'로 보이던 줄을 다시 이력에 넣을 때는 그 말을 주소(label)로 남기지 않는다", () => {
+  // label 없는 예전 이력에서 되살린 줄이다. 그대로 다시 계산해도 이 말이 주소인 것처럼 저장되면 안 된다.
+  const restored = pointFromHistory({ name: "집 A", lat: 37.5, lng: 127 }, "k3");
+  const stored = toHistoryPoint(restored);
+  assert.equal(stored.label, undefined);
+  assert.equal(JSON.stringify(stored).includes(RESTORED_PLACE_LABEL), false);
+  // 되살리면 여전히 그 말로 보인다 — 주소를 지어내지 않는다.
+  assert.equal(pointFromHistory(stored, "k4").label, RESTORED_PLACE_LABEL);
+});
