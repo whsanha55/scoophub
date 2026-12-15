@@ -367,14 +367,19 @@ class HomeLegMeasureService(
 
     companion object {
         /**
-         * 하루 호출 상한 — 카카오 무료 쿼터와 같은 값이다(대중교통 경로 1,000건/일, 자동차 길찾기 5,000건/일).
+         * 하루 호출 상한 — 카카오 무료 쿼터와 같은 값이다(대중교통 경로 1,000건/일, 자동차 길찾기 5,000건/일, 도보 길찾기 1,000건/일).
          * 자체 상한은 두지 않는다: 사용자가 한 명이라 자동 측정이 쿼터를 다 쓸 규모가 아니라고 소유자가 정했다(2026-12-14).
          * 상한은 호출이 쿼터를 넘어 계속 거절당하지 않게 세는 용도다 — 닿으면 그날 남은 측정을 멈추고 알린다
          */
         const val DAILY_CALL_CAP_TRANSIT = 1_000
         const val DAILY_CALL_CAP_CAR = 5_000
+        const val DAILY_CALL_CAP_WALK = 1_000
 
-        fun dailyCallCap(kind: String): Int = if (kind == MODE_CAR) DAILY_CALL_CAP_CAR else DAILY_CALL_CAP_TRANSIT
+        fun dailyCallCap(kind: String): Int = when (kind) {
+            MODE_CAR -> DAILY_CALL_CAP_CAR
+            HomeTimetableService.API_KIND_WALK -> DAILY_CALL_CAP_WALK
+            else -> DAILY_CALL_CAP_TRANSIT
+        }
 
         /** 자차 예측에 쓰는 평일 수 — 요일마다 같은 도착 시각이라도 값이 최대 10분까지 달라져 여러 날의 중앙값을 쓴다 */
         const val WEEKDAYS_TO_PREDICT = 5

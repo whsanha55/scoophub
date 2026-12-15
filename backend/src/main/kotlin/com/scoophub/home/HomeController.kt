@@ -13,9 +13,11 @@ import com.scoophub.home.dto.HomeNoteDetailResponse
 import com.scoophub.home.dto.HomeNoteRequest
 import com.scoophub.home.dto.HomeNoteResponse
 import com.scoophub.home.dto.HomePlaceResponse
+import com.scoophub.home.dto.HomeTimetableResponse
 import com.scoophub.home.facade.HomeNoteFacade
 import com.scoophub.home.service.HomeLegMeasureService
 import com.scoophub.home.service.HomeNoteService
+import com.scoophub.home.service.HomeTimetableService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -48,6 +50,7 @@ class HomeController(
     private val noteService: HomeNoteService,
     private val noteFacade: HomeNoteFacade,
     private val measureService: HomeLegMeasureService,
+    private val timetableService: HomeTimetableService,
     private val jsonMapper: JsonMapper,
     private val clock: Clock,
 ) {
@@ -223,6 +226,15 @@ class HomeController(
     @PostMapping("/notes/{id}/measure-now")
     fun measureNow(@PathVariable("id") noteId: Long): ApiResponse<HomeMeasureNowResponse> =
         ApiResponse.ok(HomeMeasureNowResponse.from(measureService.measureNow(noteId)), meta())
+
+    @Tag(name = "Home")
+    @Operation(
+        summary = "시간표 — 후보지 × 켜진 목적지의 지하철 기준 시간. 점마다 가장 가까운 역까지 카카오를 한 번 부른다(저장하지 않는다)",
+    )
+    @SuperOnly
+    @PostMapping("/notes/{id}/timetable")
+    fun timetable(@PathVariable("id") noteId: Long): ApiResponse<HomeTimetableResponse> =
+        ApiResponse.ok(HomeTimetableResponse.from(timetableService.compute(noteId)), meta())
 
     private fun meta(): ResponseMeta = ResponseMeta(clock.instant())
 

@@ -43,6 +43,8 @@ class HomeTestFixtures(private val jdbcClient: JdbcClient, private val transacti
         enabled: Boolean = true,
         mode: String = "TRANSIT",
         placeName: String = "",
+        lat: Double = 37.3948,
+        lng: Double = 127.1116,
     ): Long = jdbcClient.sql(
         """
         INSERT INTO home_destination (note_id, name, place_name, lat, lng, arrive_time, mode, enabled)
@@ -53,8 +55,8 @@ class HomeTestFixtures(private val jdbcClient: JdbcClient, private val transacti
         .param("noteId", noteId)
         .param("name", name)
         .param("placeName", placeName)
-        .param("lat", 37.3948)
-        .param("lng", 127.1116)
+        .param("lat", lat)
+        .param("lng", lng)
         .param("arriveTime", arriveTime)
         .param("mode", mode)
         .param("enabled", enabled)

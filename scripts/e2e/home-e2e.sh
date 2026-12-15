@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 사는곳 비교: 노트 → 목적지·후보지 등록 → 지금 측정(스텁 대중교통 경로) → 통계(임시값·출근 슬롯 표본·자차 예측)
-#            → 변경(PATCH null 로 선택 입력 지우기·좌표를 바꾼 구간의 표본 삭제와 재측정) → 삭제 → 일일 사용량.
+#            → 변경(PATCH null 로 선택 입력 지우기·좌표를 바꾼 구간의 표본 삭제와 재측정) → 삭제 → 일일 사용량 → 시간표(지하철 그래프).
 # 등록·변경 뒤의 구간 갱신은 요청이 돌아간 뒤 비동기로 돌기 때문에 스텁 호출 수를 기다린다(wait_count).
 source "$(dirname "$0")/lib.sh"
 stub_reset
@@ -233,5 +233,41 @@ step "삭제한 노트" 404 GET "/api/home/notes/$NOTE_ID" "" "$SUPER"
 USAGE="$(sql "SELECT string_agg(api_kind || ':' || call_count, ',' ORDER BY api_kind) FROM home_api_usage WHERE usage_date = (now() AT TIME ZONE 'Asia/Seoul')::date")"
 # TRANSIT 3 = 후보지 등록 뒤 갱신 1 + 지금 측정 1 + 좌표 변경 뒤 갱신 1
 [ "$USAGE" = "CAR:10,TRANSIT:3" ] || fail "일일 사용량이 다르다: '$USAGE'"
+
+# ---- 시간표 — 점마다 가장 가까운 역까지 카카오 도보 1번 + 지하철 그래프 ----
+# 노선도는 운영에서 손으로 넣는 기준 데이터라 SQL 로 넣는다: A선(배차 240초) 역1—역2—역3, B선(배차 600초) 역3—역4, 역3 환승 60초
+sql "INSERT INTO subway_lines (id, code, name, headway_seconds) VALUES (9001, 'E2E_A', 'A선', 240), (9002, 'E2E_B', 'B선', 600) ON CONFLICT DO NOTHING;
+INSERT INTO subway_stations (id, name, lat, lng, bjd_code, road_address) VALUES
+  (9001, '역1', 37.500, 127.000, '', ''), (9002, '역2', 37.500, 127.010, '', ''),
+  (9003, '역3', 37.500, 127.020, '', ''), (9004, '역4', 37.510, 127.020, '', '') ON CONFLICT DO NOTHING;
+INSERT INTO subway_station_nodes (id, station_id, line_id, station_code) VALUES
+  (9001, 9001, 9001, 'E1'), (9002, 9002, 9001, 'E2'), (9003, 9003, 9001, 'E3'), (9004, 9003, 9002, 'E3'), (9005, 9004, 9002, 'E4') ON CONFLICT DO NOTHING;
+INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds) VALUES
+  (9001, 9001, 9002, 'ride', 120), (9002, 9002, 9001, 'ride', 120), (9003, 9002, 9003, 'ride', 120), (9004, 9003, 9002, 'ride', 120),
+  (9005, 9004, 9005, 'ride', 180), (9006, 9005, 9004, 'ride', 180), (9007, 9003, 9004, 'transfer', 60), (9008, 9004, 9003, 'transfer', 60)
+  ON CONFLICT DO NOTHING" >/dev/null
+
+stub_json GET /kakao/v2/routing/walk '{"status": "OK", "route": {"properties": {"totalDistance": 150, "totalTime": 200}}}'
+
+step "시간표용 노트" 200 POST /api/home/notes "{\"title\": \"E2E 시간표 $ID\"}" "$SUPER"
+TT_NOTE="$(json '.data.id')"
+# 핀은 역1 남쪽 약 111m, 목적지는 역4 북쪽 약 111m
+step "시간표 목적지" 200 POST "/api/home/notes/$TT_NOTE/destinations" \
+  '{"name": "회사", "lat": 37.511, "lng": 127.020, "arrive_time": "08:30"}' "$SUPER"
+step "시간표 핀" 200 POST "/api/home/notes/$TT_NOTE/candidates" '{"name": "집", "lat": 37.499, "lng": 127.000}' "$SUPER"
+
+expect_super_only POST "/api/home/notes/$TT_NOTE/timetable"
+step "시간표" 200 POST "/api/home/notes/$TT_NOTE/timetable" "" "$SUPER"
+# 200 + 120 + 900(역1→역4: 대기 120 + 240 + 환승 60 + 대기 300 + 180) + 120 + 200 = 1540초 → 26분
+expect '.data.pins[0].access.station.name' '역1'
+expect '.data.pins[0].access.method' 'WALK'
+expect '.data.pins[0].alternatives | length' '3'
+expect '.data.destinations[0].access.station.name' '역4'
+expect '.data.cells[0].minutes' '26'
+expect '.data.cells[0].subway_minutes' '15'
+expect '.data.cells[0].transfers' '1'
+expect '.data.cells[0].estimated' 'false'
+[ "$(stub_count GET /kakao/v2/routing/walk)" = "2" ] || fail "도보는 핀 1 + 목적지 1 = 2 번 불러야 한다"
+step "없는 노트의 시간표" 404 POST /api/home/notes/999999999/timetable "" "$SUPER"
 
 ok "home"
