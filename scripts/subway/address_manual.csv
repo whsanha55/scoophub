@@ -1,0 +1,25 @@
+line,station,road_address,source_url,note
+01호선,청산,경기도 연천군 학담로 46,https://www.data.go.kr/data/15041120/fileData.do,국가철도공단_수도권1호선_주소데이터. KRIC 역사정보에는 지번만 있음
+경의선,양원,서울시 중랑구 송림길 147(망우동),https://data.kric.go.kr/rips/M_01_01/detail.do?id=32,KRIC 역사정보. 좌표가 경북 봉화 양원역으로 잘못 들어 있어 거리로 못 맞춘다
+GTX-A,운정중앙,경기도 파주시 운정중앙로 60,https://www.gtx-a.com/stationIF.do?lineCd=L08,GTX-A 운영사 역 정보. KRIC 역사정보에 GTX-A 없음
+GTX-A,킨텍스,경기도 고양시 일산서구 킨텍스로 지하217,https://www.gtx-a.com/stationIF.do?lineCd=L08,GTX-A 운영사 역 정보
+GTX-A,동탄,경기도 화성시 동탄구 동탄역로 151,https://www.gtx-a.com/stationIF.do?lineCd=L09,GTX-A 운영사 역 정보에 2026-02 신설 동탄구(동탄1~9동 관할 https://www.khan.co.kr/article/202508231629001)를 넣음. 법정동 코드 41597
+04호선,성신여대입구,서울특별시 성북구 동소문로 지하 102,https://www.data.go.kr/data/15041130/fileData.do,국가철도공단_우이신설_주소데이터. KRIC 역사정보는 지번
+06호선,보문,서울특별시 성북구 보문로 지하116(보문동1가),https://www.data.go.kr/data/15041124/fileData.do,국가철도공단_서울교통공사_주소데이터. KRIC 역사정보는 지번
+06호선,신내,서울특별시 중랑구 신내역로 20,https://www.data.go.kr/data/15041115/fileData.do,국가철도공단_경춘선_주소데이터. KRIC 역사정보는 지번이고 6호선 파일은 차량기지 주소
+경의선,구리,경기도 구리시 건원대로 34번길 32-29,https://www.data.go.kr/data/15041117/fileData.do,국가철도공단_경의중앙선_주소데이터. KRIC 역사정보는 시·도 없는 지번
+경의선,용문,경기도 양평군 용문면 용문역길 21,https://www.data.go.kr/data/15041117/fileData.do,국가철도공단_경의중앙선_주소데이터. KRIC 역사정보는 지번
+수인분당선,구룡,서울특별시 강남구 개포로 지하 403,https://www.data.go.kr/data/15041114/fileData.do,국가철도공단_분당선_주소데이터. KRIC 역사정보는 지번
+수인분당선,개포동,서울시 강남구 개포로 지하420,https://www.data.go.kr/data/15041114/fileData.do,국가철도공단_분당선_주소데이터. KRIC 역사정보는 도로명 빠짐
+수인분당선,어천,경기도 화성시 효행구 매송면 어천역길 8(어천리),https://www.data.go.kr/data/15041116/fileData.do,국가철도공단_수인선_주소데이터에 2026-02 신설 효행구(매송면 관할 https://www.kyeonggi.com/article/20250823580015)를 넣음. 법정동 코드 41593. KRIC 역사정보 값과 다름(화성로 2227-5)
+수인분당선,인하대,인천광역시 미추홀구 독배로 지하 313,https://www.data.go.kr/data/15041113/fileData.do,국가철도공단_코레일_지하철_주소데이터. KRIC 역사정보는 2018년 전 남구 지번
+경춘선,마석,경기도 남양주시 화도읍 마석중앙로 107,https://www.data.go.kr/data/15041115/fileData.do,국가철도공단_경춘선_주소데이터. KRIC 역사정보는 지번
+서해선,원종,경기도 부천시 소사로 752-2,https://www.data.go.kr/data/15041113/fileData.do,국가철도공단_코레일_지하철_주소데이터. KRIC 역사정보는 지번
+07호선,석남,인천광역시 서해구 가석로 257 (석남동),https://www.data.go.kr/data/15043811/fileData.do,인천교통공사 파일의 인천2호선 행. 같은 파일 7호선 행은 분구 전 서구
+공항철도,청라국제도시,인천광역시 서해구 에코로 163,https://data.kric.go.kr/rips/M_01_01/detail.do?id=32,KRIC 역사정보의 '서구'를 '서해구'로 고침. 역 법정동 코드 28275(서해구청역과 같은 구)로 확인
+서해선,신현,경기도 시흥시 신현로 12번길 지하 2-10,https://data.kric.go.kr/rips/M_01_01/detail.do?id=32,KRIC 역사정보 원문 오타 '시승시'를 고침
+서해선,시흥대야,경기도 시흥시 대야동 289-21,https://www.seohaerail.co.kr/jsp/front/m1/m1_s03_t03.jsp,지번. 운영사 역 안내에 지번만 있음. KRIC 역사정보는 부천시 소사로 지하 120 으로 법정동 코드(시흥시)와 시가 다름
+08호선,동구릉,경기 구리시 인창동 679-8,https://www.guri.go.kr/www/contents.do?key=7232,지번. 구리시 안내. KRIC 역사정보는 시·도 없는 지번
+08호선,장자호수공원,경기도 구리시 장자대로 67,https://itwiki.kr/w/%EC%9E%A5%EC%9E%90%ED%98%B8%EC%88%98%EA%B3%B5%EC%9B%90%EC%97%AD,위키 소재지. 공식 출처는 지번뿐(구리시 수택동 878-4 https://www.guri.go.kr/www/contents.do?key=7196). KRIC 역사정보는 시·도 없는 지번(870-3)
+01호선,병점,경기도 화성시 병점구 떡전골로 97,https://data.kric.go.kr/rips/M_01_01/detail.do?id=32,KRIC 역사정보에 2026-02 신설 병점구(병점1·2동·진안동 등 관할 https://www.khan.co.kr/article/202508231629001)를 넣음. 법정동 코드 41595
+수인분당선,야목,경기도 화성시 효행구 매송면 본오매송로 286(야목리),https://data.kric.go.kr/rips/M_01_01/detail.do?id=32,KRIC 역사정보에 2026-02 신설 효행구(매송면 관할 https://www.kyeonggi.com/article/20250823580015)를 넣음. 법정동 코드 41593
