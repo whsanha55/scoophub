@@ -1,5 +1,5 @@
 // 사는곳 비교 표시 규칙. 서버 값·집계 값을 화면 글자로 바꾼다.
-import type { Access, AccessMethod, TimetableCell } from "../types";
+import type { Access, AccessMethod, TimetableCell, TimetablePoint } from "../types";
 
 const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
   WALK: "도보",
@@ -73,6 +73,13 @@ export function routeSummary(cell: TimetableCell): { steps: string; summary: str
     transfersLabel(cell.transfers),
   ].join(" · ");
   return { steps: steps.join(" → "), summary };
+}
+
+// 카카오맵 대중교통 길찾기 링크. 시간표는 지하철만 보므로 버스까지 넣은 실제 경로를 여기서 확인한다.
+// 출발·도착 칸은 "이름,위도,경도"이고, 이름의 쉼표는 encodeURIComponent 가 %2C 로 바꿔 구분자와 섞이지 않는다.
+export function kakaoTransitUrl(from: TimetablePoint, to: TimetablePoint): string {
+  const stop = (point: TimetablePoint) => `${encodeURIComponent(point.name)},${point.lat},${point.lng}`;
+  return `https://map.kakao.com/link/by/traffic/${stop(from)}/${stop(to)}`;
 }
 
 // KST 날짜·시각 "12/12 토 11:12". 파싱에 실패하면 빈 문자열.

@@ -31,7 +31,7 @@ export function HistoryPanel({ entries, onRestore }: HistoryPanelProps) {
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-2 px-4 pb-4">
         <p className="text-xs text-muted-foreground">
-          &quot;시간표 보기&quot;를 누를 때마다 입력과 조건이 이 브라우저에 쌓여요(최근 30건). 고르면 입력칸에 되살리고, 시간표는
+          &quot;이동 시간 계산&quot;을 누를 때마다 입력과 조건이 이 브라우저에 쌓여요(최근 30건). 고르면 입력칸에 되살리고, 시간표는
           버튼을 다시 눌러 계산해요.
         </p>
         {entries.length === 0 ? (
