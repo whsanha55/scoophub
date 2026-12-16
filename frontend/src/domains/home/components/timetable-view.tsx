@@ -14,6 +14,13 @@ const AGGREGATE_COLUMNS = [
 
 const MISSING_NOTE = "연결 없는 칸 있음";
 
+// 좁은 화면: 표가 래퍼 안에서 가로로 넘어갈 때 첫 열(핀 이름)은 제자리에 둔다. 배경은 칸마다 불투명한 색을 덧붙인다 —
+// 비치면 넘어가는 칸이 글자 뒤로 보인다. border-collapse 표에서 셀 테두리는 표가 그려서 셀을 따라오지 않으므로
+// 오른쪽 가장자리는 안쪽 그림자로 그린다.
+const STICKY_FIRST_COLUMN = "sticky left-0 z-10 shadow-[inset_-1px_0_0_var(--border)]";
+// 표 아래 집계 줄의 바탕. bg-muted/40 은 반투명해서 고정된 첫 열 칸 아래로 칸이 비치므로, 같은 색을 배경색과 섞어 불투명하게 만든다.
+const FOOTER_BACKGROUND = "bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))]";
+
 function AccessText({ access }: { access: Access }) {
   return (
     <>
@@ -138,7 +145,7 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
         <caption className="sr-only">핀 × 목적지 시간표 (분)</caption>
         <thead>
           <tr className="border-b border-border text-xs text-muted-foreground">
-            <th scope="col" className="px-3 py-2 text-left font-medium">
+            <th scope="col" className={cn("px-3 py-2 text-left font-medium", STICKY_FIRST_COLUMN, "bg-background")}>
               핀 \ 목적지
             </th>
             {request.destinations.map((destination, index) => (
@@ -160,7 +167,10 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
             const stats = aggregate(cells);
             return (
               <tr key={pinIndex} className="border-b border-border">
-                <th scope="row" className="max-w-48 px-3 py-2 text-left align-top font-medium">
+                <th
+                  scope="row"
+                  className={cn("max-w-48 px-3 py-2 text-left align-top font-medium", STICKY_FIRST_COLUMN, "bg-background")}
+                >
                   <span className="block [overflow-wrap:anywhere]">{request.pins[pinIndex]?.name}</span>
                   {stats.hasMissing && (
                     <span className="block text-xs font-normal text-muted-foreground">{MISSING_NOTE}</span>
@@ -180,10 +190,13 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
             );
           })}
         </tbody>
-        <tfoot className="bg-muted/40">
+        <tfoot className={FOOTER_BACKGROUND}>
           {AGGREGATE_COLUMNS.map((row) => (
             <tr key={row.key} className="border-b border-border last:border-b-0">
-              <th scope="row" className="px-3 py-1.5 text-left text-xs font-medium text-muted-foreground">
+              <th
+                scope="row"
+                className={cn("px-3 py-1.5 text-left text-xs font-medium text-muted-foreground", STICKY_FIRST_COLUMN, FOOTER_BACKGROUND)}
+              >
                 {row.label}
               </th>
               {columnStats.map((stats, index) => (
