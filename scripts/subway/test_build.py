@@ -1,5 +1,8 @@
 """build.py 파싱·역명 매칭·구간 규칙 자체 검사. 실행: python test_build.py"""
 
+import csv
+from pathlib import Path
+
 from build import drop_shortcuts, parse_stops, parse_times, resolve, transfer_edges, trips
 
 # 기관마다 다른 시각 표기
@@ -63,5 +66,36 @@ assert edges[(4, 5)] == [203, 244.0, True]
 nd = [{"line": "04호선", "name": "총신대입구", "station": 0}, {"line": "07호선", "name": "이수", "station": 0}]
 csv_rows = [{"호선": "7", "환승역명": "이수", "환승노선": "4호선", "환승거리": "171", "환승소요시간": "02:23"}]
 assert {(u, v): rest for u, v, *rest in transfer_edges(csv_rows, nd)}[(1, 0)] == [143, 171.0, False]
+
+# transfer_manual.csv 의 실측 행(seconds): 그 방향은 CSV 원본·보완보다 우선하고 is_fallback 이 아니다.
+# 반대 방향 행이 없으면 같은 값을 쓰고 is_fallback. 거리는 원본 행 값을 물려받고 급행 노드도 같은 값을 쓴다
+nd = [{"line": ln, "name": "왕십리", "station": 0} for ln in ("02호선", "05호선", "수인분당선")]
+nd += [{"line": "수인분당선 급행", "name": "왕십리", "station": 0, "of": 2},
+       {"line": "신분당선", "name": "정자", "station": 1}, {"line": "수인분당선", "name": "정자", "station": 1}]
+csv_rows = [{"호선": h, "환승역명": "왕십리", "환승노선": t, "환승거리": d, "환승소요시간": s} for h, t, d, s in [("2", "5호선", "86", "01:12"), ("5", "수인분당선", "244", "03:23")]]
+measured = [("왕십리", "02호선", "수인분당선", 229, None), ("정자", "신분당선", "수인분당선", 163, None), ("왕십리", "05호선", "02호선", 300, None)]
+edges = {(u, v): rest for u, v, *rest in transfer_edges(csv_rows, nd, (), measured)}
+assert edges[(0, 2)] == [229, None, False]  # 원본에 없던 왕십리 2호선 → 수인분당선
+assert edges[(2, 0)] == [229, None, True]  # 반대 방향 행이 없다: 같은 값, is_fallback
+assert edges[(0, 3)] == [229, None, False] and edges[(3, 0)] == [229, None, True]  # 급행 노드는 일반 노드 값을 물려받는다
+assert edges[(1, 0)] == [300, 86.0, False]  # 원본 반대 방향(72초)이 있어도 실측 행이 이긴다. 거리는 원본 값
+assert edges[(0, 1)] == [300, 86.0, True]  # 쌍의 다른 방향도 실측 값으로 맞춘다 (원본 직행 72초보다 앞선다)
+assert edges[(1, 2)] == [203, 244.0, False] and edges[(2, 1)] == [203, 244.0, True]  # 실측 행이 없는 쌍은 그대로
+assert edges[(4, 5)] == [163, None, False] and edges[(5, 4)] == [163, None, True]  # 정자: 보완 대신 실측
+try:
+    transfer_edges(csv_rows, nd, (), measured + [("왕십리", "04호선", "02호선", 100, None)])
+    raise AssertionError("그래프에 없는 실측 행이면 멈춰야 한다")
+except SystemExit as e:
+    assert "왕십리" in str(e)
+
+# 환승 구간 중 기본값(is_fallback) 비중. 2026-12-16 운영 데이터는 1,330개 중 1,059개(79.6%)였다 (#398).
+# 상한은 그 값보다 여유 있게 두고 실측 환승 시간을 더해 내린 다음 조인다. 장기 목표는 0.5 이하 —
+# 나머지 기본값 대부분은 같은 노선 일반↔급행 구간(30초)이라 그것을 어떻게 셀지부터 정해야 한다
+MAX_TRANSFER_FALLBACK_RATIO = 0.85
+with open(Path(__file__).with_name("data") / "subway_edges.csv") as f:
+    is_fallback = [e["is_fallback"] == "t" for e in csv.DictReader(f) if e["kind"] == "transfer"]
+ratio = sum(is_fallback) / len(is_fallback)
+print(f"환승 구간 {len(is_fallback)}개 중 기본값 {sum(is_fallback)}개 ({ratio:.1%}), 상한 {MAX_TRANSFER_FALLBACK_RATIO:.0%}")
+assert ratio <= MAX_TRANSFER_FALLBACK_RATIO, f"환승 기본값 비중 {ratio:.1%}"
 
 print("ok")
