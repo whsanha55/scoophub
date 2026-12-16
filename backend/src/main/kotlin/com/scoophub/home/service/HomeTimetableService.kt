@@ -68,7 +68,10 @@ class HomeTimetableService(
 
     private fun cell(pin: HomePointAccess, destination: HomePointAccess, route: Route): HomeCellTime {
         var seconds = route.seconds
-        var estimated = route.start.method == HomeAccessMethod.ESTIMATE || route.end.method == HomeAccessMethod.ESTIMATE
+        // 접근을 공식으로 추정했거나, 경로가 기본값 환승 구간을 지나면 추정이다
+        var estimated = route.start.method == HomeAccessMethod.ESTIMATE ||
+            route.end.method == HomeAccessMethod.ESTIMATE ||
+            route.ride.fallbackTransfer
         if (route.start.station.station.id == route.end.station.station.id) {
             // 같은 역이면 역을 거쳐 걷는 것보다 점 ↔ 점으로 바로 가는 게 짧을 수 있다
             val direct = estimateSeconds(

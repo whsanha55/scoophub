@@ -19,15 +19,19 @@ import kotlin.math.sqrt
  * 수도권 지하철 그래프(#382) — 가까운 역 찾기와 역 → 역 최단 경로.
  * 노드는 노선별 역이다. 출발역의 노드에 탈 때 그 노선 배차 간격의 절반을, 환승 구간을 지날 때 갈아탈 노선 배차의 절반을 기다린다고 본다.
  * 같은 노선 안에서 갈래가 나뉘는 역([BRANCH_TURNS])은 노드를 갈래별로 나눠, 직통이 없는 갈래 사이를 환승으로 잇는다.
- * 같은 노선의 일반 ↔ 급행·직통 갈아타기(9호선 등)는 열차를 기다리지만 환승 횟수에는 넣지 않는다
+ * 같은 노선의 일반 ↔ 급행·직통 갈아타기(9호선 등)는 열차를 기다리지만 환승 횟수에는 넣지 않는다.
+ * 기본값 환승 구간(is_fallback)을 지난 경로는 [HomeSubwayRide.fallbackTransfer] 로 알린다
  */
 class HomeSubwayGraph(
     val stations: List<HomeSubwayStationRow>,
     rawNodes: List<HomeSubwayNodeRow>,
     rawEdges: List<HomeSubwayEdgeRow>,
 ) {
-    /** 노드 사이 한 방향 이동 — [wait] 면 도착 노드 노선의 배차 절반을 기다리고, [change] 는 환승 횟수에 더할 값이다 */
-    private class Arc(val to: Int, val seconds: Int, val wait: Boolean, val change: Int)
+    /**
+     * 노드 사이 한 방향 이동 — [wait] 면 도착 노드 노선의 배차 절반을 기다리고, [change] 는 환승 횟수에 더할 값이다.
+     * [fallback] 은 기본값 환승 구간이다
+     */
+    private class Arc(val to: Int, val seconds: Int, val wait: Boolean, val change: Int, val fallback: Boolean)
 
     private val split = splitBranches(stations, rawNodes, rawEdges)
     private val nodes = split.nodes
@@ -46,7 +50,7 @@ class HomeSubwayGraph(
                         (edge.fromNodeId to edge.toNodeId) in split.branchChanges ||
                             baseLine(node) != baseLine(nodes[next])
                         )
-                Arc(next, edge.durationSeconds, edge.transfer, if (change) 1 else 0)
+                Arc(next, edge.durationSeconds, edge.transfer, if (change) 1 else 0, edge.transfer && edge.isFallback)
             }
         }
     }
@@ -67,9 +71,10 @@ class HomeSubwayGraph(
     fun ridesFrom(fromStationId: Long): Map<Long, HomeSubwayRide> {
         val seconds = IntArray(nodeStation.size) { Int.MAX_VALUE }
         val transfers = IntArray(nodeStation.size)
-        // 경로를 되짚을 직전 노드와 그 노드에서 온 이동이 환승이었는지 (출발 노드는 -1)
+        // 경로를 되짚을 직전 노드, 그 노드에서 온 이동이 환승이었는지 (출발 노드는 -1), 기본값 환승 구간을 지났는지
         val previous = IntArray(nodeStation.size) { -1 }
         val viaTransfer = BooleanArray(nodeStation.size)
+        val viaFallback = BooleanArray(nodeStation.size)
         val queue = PriorityQueue<IntArray>(compareBy<IntArray> { it[0] }.thenBy { it[1] })
         for (node in nodesOfStation[fromStationId].orEmpty()) {
             seconds[node] = halfHeadway[node]
@@ -87,6 +92,7 @@ class HomeSubwayGraph(
                     transfers[next] = nextChanges
                     previous[next] = node
                     viaTransfer[next] = arc.wait
+                    viaFallback[next] = viaFallback[node] || arc.fallback
                     queue.add(intArrayOf(nextCost, nextChanges, next))
                 }
             }
@@ -103,7 +109,7 @@ class HomeSubwayGraph(
             }
         }
         val rides = best.mapValues { (_, node) ->
-            HomeSubwayRide(seconds[node], transfers[node], legsTo(node, previous, viaTransfer))
+            HomeSubwayRide(seconds[node], transfers[node], legsTo(node, previous, viaTransfer), viaFallback[node])
         }.toMutableMap()
         rides[fromStationId] = HomeSubwayRide(0, 0)
         return rides

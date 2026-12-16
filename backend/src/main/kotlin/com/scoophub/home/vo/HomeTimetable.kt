@@ -20,7 +20,8 @@ data class HomePointAccess(val point: HomePoint, val candidates: List<HomeAccess
 
 /**
  * 시간표 한 칸 — 고른 양 끝 역의 접근([start]·[end])과 그 사이 경로. 지하철로 이어지지 않으면 [seconds]·[ride] 가 null 이고
- * 양 끝은 가장 가까운 역이다. [estimated] 는 고른 양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼으면 true
+ * 양 끝은 가장 가까운 역이다. [estimated] 는 고른 양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼거나,
+ * 경로가 기본값 환승 구간([HomeSubwayRide.fallbackTransfer])을 지났으면 true
  */
 data class HomeCellTime(
     val seconds: Int?,
