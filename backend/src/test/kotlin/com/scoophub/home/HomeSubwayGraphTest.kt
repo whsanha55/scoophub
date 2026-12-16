@@ -182,6 +182,31 @@ class HomeSubwayGraphTest {
         // 갈라지는 역에서 타면 어느 갈래든 바로 탄다
         assertThat(graph.ridesFrom(101)[103]).extracting("seconds", "transfers").containsExactly(240, 0)
         assertThat(graph.ridesFrom(103)[101]).extracting("seconds", "transfers").containsExactly(240, 0)
+        // 갈래를 잇는 환승은 데이터에 없는 구간이라 기본값으로 보지 않는다
+        assertThat(graph.ridesFrom(102)[103]!!.fallbackTransfer).isFalse()
+    }
+
+    @Test
+    fun `경로가 기본값 환승 구간을 지나면 그 경로임을 표시한다`() {
+        // given — 역3 A선 ↔ B선 환승이 기본값(is_fallback)이다
+        val graph = HomeSubwayGraph(
+            HomeSubwayFixture.stations,
+            HomeSubwayFixture.nodes,
+            HomeSubwayFixture.edges.map { if (it.transfer) it.copy(isFallback = true) else it },
+        )
+
+        // when / then — 역1 → 역4 는 그 환승을 쓰고, 역3에서 B선을 바로 타거나 A선만 타는 경로는 쓰지 않는다
+        assertThat(graph.ridesFrom(HomeSubwayFixture.S1)[HomeSubwayFixture.S4]!!.fallbackTransfer).isTrue()
+        assertThat(graph.ridesFrom(HomeSubwayFixture.S1)[HomeSubwayFixture.S3]!!.fallbackTransfer).isFalse()
+        assertThat(graph.ridesFrom(HomeSubwayFixture.S3)[HomeSubwayFixture.S4]!!.fallbackTransfer).isFalse()
+    }
+
+    @Test
+    fun `실측 환승과 열차 구간만 쓴 경로는 기본값 표시가 없다`() {
+        // when / then — 시험용 노선도의 환승(60초)은 기본값이 아니다
+        val rides = graph.ridesFrom(HomeSubwayFixture.S1)
+        assertThat(rides[HomeSubwayFixture.S4]!!.fallbackTransfer).isFalse()
+        assertThat(rides[HomeSubwayFixture.S2]!!.fallbackTransfer).isFalse()
     }
 
     @Test

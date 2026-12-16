@@ -40,7 +40,7 @@ class HomeSubwayQueryRepository(private val jdbcClient: JdbcClient) {
 
     fun findEdges(): List<HomeSubwayEdgeRow> = jdbcClient.sql(
         """
-        SELECT from_node_id, to_node_id, kind, duration_seconds
+        SELECT from_node_id, to_node_id, kind, duration_seconds, is_fallback
         FROM subway_edges
         """,
     )
@@ -50,6 +50,7 @@ class HomeSubwayQueryRepository(private val jdbcClient: JdbcClient) {
                 toNodeId = rs.getLong("to_node_id"),
                 transfer = rs.getString("kind") == KIND_TRANSFER,
                 durationSeconds = rs.getInt("duration_seconds"),
+                isFallback = rs.getBoolean("is_fallback"),
             )
         }
         .list()

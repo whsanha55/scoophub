@@ -12,6 +12,7 @@ import com.scoophub.home.HomeSubwayFixture.S2
 import com.scoophub.home.HomeSubwayFixture.S4
 import com.scoophub.home.enums.HomeApiKindEnum
 import com.scoophub.home.facade.HomeFacade
+import com.scoophub.home.repository.HomeSubwayQueryRepository
 import com.scoophub.home.service.HomeSubwayGraph
 import com.scoophub.home.service.HomeTimetableService
 import com.scoophub.home.vo.HomeAccess
@@ -48,6 +49,7 @@ import java.time.LocalDate
 class HomeTimetableTest @Autowired constructor(
     private val facade: HomeFacade,
     private val timetableService: HomeTimetableService,
+    private val subwayQueryRepository: HomeSubwayQueryRepository,
     private val mockMvc: MockMvc,
     private val jwtService: JwtService,
     private val jdbcClient: JdbcClient,
@@ -157,6 +159,52 @@ class HomeTimetableTest @Autowired constructor(
         assertThat(cell.seconds).isEqualTo(2237)
         assertThat(cell.start.station.station.id).isEqualTo(S2)
         assertThat(cell.estimated).isTrue()
+    }
+
+    @Test
+    fun `경로가 기본값 환승 구간을 쓰면 접근을 잰 칸도 추정이다`() {
+        // given — 역3 A선 ↔ B선 환승이 기본값이다. 접근은 둘 다 카카오로 잰 값
+        val fallbackGraph = HomeSubwayGraph(
+            HomeSubwayFixture.stations,
+            HomeSubwayFixture.nodes,
+            HomeSubwayFixture.edges.map { if (it.transfer) it.copy(isFallback = true) else it },
+        )
+        val start = HomeAccess(HomeNearStation(HomeSubwayFixture.stations.first(), 111.0), 200, HomeAccessMethod.WALK)
+        val end = HomeAccess(HomeNearStation(HomeSubwayFixture.stations.last(), 111.0), 150, HomeAccessMethod.WALK)
+        val pins = listOf(HomePointAccess(pin, listOf(start)))
+        val destinations = listOf(HomePointAccess(destination, listOf(end)))
+
+        // when — 역1 → 역4 는 역3에서 환승한다
+        val estimated = timetableService.timetable(fallbackGraph, pins, destinations).cells.single().single()
+        val measured = timetableService.timetable(HomeSubwayFixture.graph(), pins, destinations).cells.single().single()
+
+        // then
+        assertThat(estimated.start.method).isEqualTo(HomeAccessMethod.WALK)
+        assertThat(estimated.end.method).isEqualTo(HomeAccessMethod.WALK)
+        assertThat(estimated.ride!!.transfers).isEqualTo(1)
+        assertThat(estimated.ride!!.fallbackTransfer).isTrue()
+        assertThat(estimated.estimated).isTrue()
+        assertThat(measured.ride!!.fallbackTransfer).isFalse()
+        assertThat(measured.estimated).isFalse()
+    }
+
+    @Test
+    fun `구간의 기본값 표시는 subway_edges 의 is_fallback 을 그대로 읽는다`() {
+        // given — 역3 A선 → B선 환승만 기본값이다. 다른 시험이 그래프를 캐시할 수 있어 끝내기 전에 되돌린다
+        val update = "UPDATE subway_edges SET is_fallback = :fallback WHERE from_node_id = 3 AND to_node_id = 4"
+        try {
+            jdbcClient.sql(update).param("fallback", true).update()
+
+            // when
+            val edges = subwayQueryRepository.findEdges()
+
+            // then
+            assertThat(edges.single { it.fromNodeId == 3L && it.toNodeId == 4L }.isFallback).isTrue()
+            assertThat(edges.single { it.fromNodeId == 4L && it.toNodeId == 3L }.isFallback).isFalse()
+            assertThat(edges.filterNot { it.transfer }).noneMatch { it.isFallback }
+        } finally {
+            jdbcClient.sql(update).param("fallback", false).update()
+        }
     }
 
     @Test

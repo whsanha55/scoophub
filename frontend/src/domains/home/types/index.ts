@@ -69,7 +69,7 @@ export interface TimetableCell {
   transfers: number | null;
   // 탄 구간(탄 순서). 같은 역이거나 이어지지 않으면 빈 목록
   legs: RideLeg[];
-  // 고른 양 끝 접근 중 하나라도 공식 추정이다
+  // 고른 양 끝 접근 중 하나라도 공식 추정이거나, 경로에 기본값 환승 구간이 있다
   estimated: boolean;
   // 핀 → 탄 역, 내린 역 → 목적지
   start: Access;

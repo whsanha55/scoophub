@@ -81,7 +81,11 @@ data class HomeCellTimeResponse(
     val transfers: Int?,
     @field:Schema(description = "탄 구간 (탄 순서). 같은 역이거나 이어지지 않으면 빈 목록")
     val legs: List<HomeRideLegResponse>,
-    @field:Schema(description = "고른 양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼으면 true", example = "false")
+    @field:Schema(
+        description = "추정 여부 — 고른 양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼거나, " +
+            "경로가 기본값으로 채운 환승 구간을 지나면 true",
+        example = "false",
+    )
     val estimated: Boolean,
     @field:Schema(description = "핀 → 탄 역 (이어지지 않으면 가장 가까운 역)")
     val start: HomeAccessResponse,
