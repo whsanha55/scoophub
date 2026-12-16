@@ -84,9 +84,14 @@ assert edges[(1, 2)] == [203, 244.0, False] and edges[(2, 1)] == [203, 244.0, Tr
 assert edges[(4, 5)] == [163, None, False] and edges[(5, 4)] == [163, None, True]  # 정자: 보완 대신 실측
 try:
     transfer_edges(csv_rows, nd, (), measured + [("왕십리", "04호선", "02호선", 100, None)])
-    raise AssertionError("그래프에 없는 실측 행이면 멈춰야 한다")
+    raise AssertionError("그래프에 없는 노선 조합의 실측 행이면 멈춰야 한다")
 except SystemExit as e:
     assert "왕십리" in str(e)
+try:
+    transfer_edges(csv_rows, nd, (), measured + [("없는역", "02호선", "05호선", 100, None)])
+    raise AssertionError("그래프에 없는 역의 실측 행이면 멈춰야 한다 — 조용히 지나가면 옛 기본값이 남는다")
+except SystemExit as e:
+    assert "없는역" in str(e)
 
 # 환승 구간 중 기본값(is_fallback) 비중. 2026-12-16 운영 데이터는 1,330개 중 1,059개(79.6%)였다 (#398).
 # 상한은 그 값보다 여유 있게 두고 실측 환승 시간을 더해 내린 다음 조인다. 장기 목표는 0.5 이하 —

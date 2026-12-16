@@ -496,7 +496,10 @@ def transfer_edges(rows, nd, same_platform=(), measured=()):
     worst_all = max(v for vals in per_station.values() for v in vals)
     manual = {}
     for name, la, lb, sec, dist in measured:
-        for st in by_name[SAME_STATION_ALIAS.get(norm(name), norm(name))]:
+        key = SAME_STATION_ALIAS.get(norm(name), norm(name))
+        if key not in by_name:  # 조용히 지나가면 옛 기본값이 남는다
+            raise SystemExit(f"transfer_manual.csv 의 실측 행이 그래프에서 역을 찾지 못한다: {(name, la, lb, sec)}")
+        for st in by_name[key]:
             manual[(st, la, lb)] = (sec, dist)
     by_station = defaultdict(list)
     for i, n in enumerate(nd):
