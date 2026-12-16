@@ -67,14 +67,15 @@ step "핀이 없으면 400" 400 POST /api/home/timetable '{"pins": [], "destinat
 step "한국 밖 좌표면 400" 400 POST /api/home/timetable '{"pins": [{"name": "집", "lat": 40.0, "lng": 127.000}], "destinations": [{"name": "회사", "lat": 37.511, "lng": 127.020}]}' "$SUPER"
 
 # ---- 대중교통 추정 — 지하철로 이어지지 않는 칸을 요청 시에만 카카오 대중교통(버스 포함) 1건으로 잰다 ----
-# 1,380초 → 23분. steps 중 걷기 아닌 구간(BUS 1개)이 탑승 구간 수다
+# 본문은 칸 하나(pin → destination)다 — 시간표 본문(pins·destinations)과 모양이 다르다. 1,380초 → 23분, steps 중 걷기 아닌 구간(BUS 1개)이 탑승 구간 수다
+CELL='{"pin": {"name": "집", "lat": 37.499, "lng": 127.000}, "destination": {"name": "회사", "lat": 37.511, "lng": 127.020}}'
 stub_json GET /kakao/v2/routing/publictraffic \
   '{"status": "OK", "routes": [{"properties": {"type": "BUS", "totalTime": 1380, "totalDistance": 8100, "fare": {"currency": "KRW", "value": 1500}}, "steps": [{"properties": {"type": "WALKING", "duration": 300, "distance": 400}}, {"properties": {"type": "BUS", "duration": 780, "distance": 7300, "vehicles": [{"id": "1001", "name": "관악01", "type": "마을버스"}]}}, {"properties": {"type": "WALKING", "duration": 300, "distance": 400}}]}]}'
 
-expect_super_only POST /api/home/timetable/estimate "$BODY"
-step "대중교통 추정" 200 POST /api/home/timetable/estimate "$BODY" "$SUPER"
+expect_super_only POST /api/home/timetable/estimate "$CELL"
+step "대중교통 추정" 200 POST /api/home/timetable/estimate "$CELL" "$SUPER"
 expect '.data.minutes' '23'
-expect '.data.transfers' '1'
+expect '.data.transit_sections' '1'
 expect '.data.method' 'transit'
 [ "$(stub_count GET /kakao/v2/routing/publictraffic)" = "1" ] || fail "대중교통 추정은 누른 칸 수(1)만큼만 불러야 한다"
 
