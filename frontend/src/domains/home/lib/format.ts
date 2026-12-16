@@ -9,11 +9,8 @@ const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
   ESTIMATE: "추정",
 };
 
-// 순위 축과 그 반대쪽 축(특정 대상이 속한 축)의 이름. 조건 패널의 단추·글자와 같은 말을 쓴다.
-const AXIS_WORDS: Record<RankAxis, { ranked: string; other: string }> = {
-  pins: { ranked: "핀 순위", other: "목적지" },
-  destinations: { ranked: "목적지 순위", other: "핀" },
-};
+// 순위 축의 이름. 조건 패널의 단추와 같은 말을 쓴다.
+const AXIS_RANKED_LABELS: Record<RankAxis, string> = { pins: "핀 순위", destinations: "목적지 순위" };
 
 // 이력 저장 시각은 KST 로 보인다.
 const KST = "Asia/Seoul";
@@ -56,15 +53,18 @@ export function transfersLabel(transfers: number | null): string {
 
 // 조건 요약 한 줄: 계산 전(조건 패널이 아직 없을 때) 버튼 위에 보인다. 기본값과 다른 조건만 조건 패널의 말로
 // 패널 순서(축 → 거르기 → 정렬)대로 잇고, 모두 기본값이면 null.
-// targetName 은 특정 대상(다른 축의 항목)의 이름으로, 입력 목록에서 읽어 넘긴다. 못 읽으면 축의 이름만 쓴다("특정 목적지").
-export function conditionsSummary(conditions: Conditions, targetName?: string): string | null {
-  const words = AXIS_WORDS[conditions.axis];
+// others 는 특정 대상이 속한 축의 입력 목록(핀 순위면 목적지들)이다. 대상과 분이 모두 있고 그 대상이 목록에 있어야
+// 건다(rankItems 의 passes) — 지워졌거나 옛 이력·링크의 번호라 목록 밖이면 요약에도 쓰지 않는다.
+export function conditionsSummary(
+  conditions: Conditions,
+  others: readonly { name: string }[] = [],
+): string | null {
   const parts: string[] = [];
-  if (conditions.axis !== DEFAULT_CONDITIONS.axis) parts.push(words.ranked);
+  if (conditions.axis !== DEFAULT_CONDITIONS.axis) parts.push(AXIS_RANKED_LABELS[conditions.axis]);
   if (conditions.allWithin !== null) parts.push(`모두 ${conditions.allWithin}분 이내`);
-  // 특정 대상은 대상과 분이 모두 있어야 걸린다(rankItems 의 passes)
-  if (conditions.targetIndex !== null && conditions.targetWithin !== null) {
-    parts.push(`${targetName ?? `특정 ${words.other}`} ${conditions.targetWithin}분 이내`);
+  const target = conditions.targetIndex === null ? undefined : others[conditions.targetIndex];
+  if (target !== undefined && conditions.targetWithin !== null) {
+    parts.push(`${target.name} ${conditions.targetWithin}분 이내`);
   }
   if (conditions.diffWithin !== null) parts.push(`서로 차이 ${conditions.diffWithin}분 이내`);
   if (conditions.maxTransfers !== null) parts.push(`환승 ${conditions.maxTransfers}회 이하`);
