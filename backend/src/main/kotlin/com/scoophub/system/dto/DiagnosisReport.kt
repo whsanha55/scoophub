@@ -10,13 +10,16 @@ data class DiagnosisItem(val id: String, val label: String, val passed: Boolean,
     }
 }
 
-/** 자가진단 결과 — 지하철 데이터·그래프 점검. 실패가 있으면 [recovery] 명령으로 복구한다 */
-data class DiagnosisReport(val healthy: Boolean, val items: List<DiagnosisItem>, val recovery: List<String>) {
+/** 복구 안내 — [summary] 한 문장과 저장소 루트에서 순서대로 실행하는 명령 [steps] */
+data class DiagnosisRecovery(val summary: String, val steps: List<String>)
+
+/** 자가진단 결과 — 지하철 데이터·그래프 점검. 실패가 있으면 [recovery] 대로 복구한다 */
+data class DiagnosisReport(val healthy: Boolean, val items: List<DiagnosisItem>, val recovery: DiagnosisRecovery) {
     companion object {
-        fun from(items: List<SubwayGraphCheckService.Item>) = DiagnosisReport(
-            healthy = items.all { it.passed },
-            items = items.map(DiagnosisItem::from),
-            recovery = SubwayGraphCheckService.RECOVERY_COMMANDS,
+        fun from(result: SubwayGraphCheckService.Result) = DiagnosisReport(
+            healthy = result.healthy,
+            items = result.items.map(DiagnosisItem::from),
+            recovery = DiagnosisRecovery(summary = result.recovery.summary, steps = result.recovery.steps),
         )
     }
 }

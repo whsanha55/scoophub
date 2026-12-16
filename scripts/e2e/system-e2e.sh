@@ -15,7 +15,7 @@ step "자가진단 결과" 200 GET /api/diagnosis "" "$SUPER"
 expect '.success' 'true'
 expect '.data.healthy' 'false'
 expect '[.data.items[] | select(.id == "stations" and .passed == false)] | length' '1'
-expect '.data.recovery[1]' 'docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql'
+expect '[.data.recovery.steps[] | select(contains("-v ON_ERROR_STOP=1 -f ../load.sql"))] | length' '1'
 expect_super_only GET /api/diagnosis
 
 # ---- LLM ----

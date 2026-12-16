@@ -68,7 +68,7 @@ class SubwayGraphCheckServiceTest {
     }
 
     @Test
-    fun `표가 비어 있으면 규모 검사가 실패하고 복구 명령을 담아 system 라우트로 알린다`() {
+    fun `표가 비어 있으면 규모 검사가 실패하고 빈 표용 복구 안내를 담아 system 라우트로 알린다`() {
         // given
         every { repository.stats() } returns stats(stations = 0, nodes = 0, edges = 0, transfers = 0, fallbacks = 0)
 
@@ -81,26 +81,54 @@ class SubwayGraphCheckServiceTest {
         verify(exactly = 1) {
             notifyRouter.dispatch("system", "subway-graph", "system:subway-graph:2026-12-17", any())
         }
-        val text = captured()
-        // 알림 전문 — 실패한 항목만 실고(통과한 고립 노드·비율은 올리지 않는다) 복구 명령은 코드 태그 안에 둔다
-        assertThat(text).isEqualTo(
-            """
-            🩺 <b>지하철 데이터 점검</b>
-            🚇 <b>지하철 표가 비었거나 깨졌다</b> — 사는곳 비교 시간표 칸이 계산되지 않는다
-            • 역 0개 (기준 650개 이상)
-            • 역-노선 노드 0개 (기준 1,060개 이상)
-            • 구간 0개 (기준 3,400개 이상)
-            복구 — 빈 표에 다시 넣는다(scripts/subway/load.sql):
-            <code>docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load</code>
-            <code>docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql</code>
-            """.trimIndent(),
+        // 알림 전문 — 실패한 항목만 실고(통과한 고립 노드·비율은 올리지 않는다) 빈 표는 바로 넣는 명령 두 줄이다
+        assertThat(captured()).isEqualTo(
+            listOf(
+                "🩺 <b>지하철 데이터 점검</b>",
+                "🚇 <b>지하철 표가 비었거나 깨졌다</b> — 사는곳 비교 시간표 칸이 계산되지 않는다",
+                "• 역 0개 (기준 650개 이상)",
+                "• 역-노선 노드 0개 (기준 1,060개 이상)",
+                "• 구간 0개 (기준 3,400개 이상)",
+                "복구 — 빈 표에 다시 넣는다(scripts/subway/load.sql). 저장소 루트에서 한 줄씩 실행:",
+                "<code>$COPY_CMD</code>",
+                "<code>$LOAD_CMD</code>",
+            ).joinToString("\n"),
         )
+        assertThat(report.recovery.steps).containsExactly(COPY_CMD, LOAD_CMD)
+    }
+
+    @Test
+    fun `데이터가 남아 있는 깨진 그래프에는 비우고 다시 넣는 복구 안내를 알린다 — 고립 노드`() {
+        // given
+        every { repository.stats() } returns stats(isolated = 2)
+
+        // when
+        val report = service.check()
+
+        // then
+        assertThat(report.failures).extracting("id", "detail")
+            .containsExactly(tuple("isolated_nodes", "2개 (기준 0개)"))
+        assertThat(report.alerted).isTrue
+        // load.sql 은 PK 가 겹치면 통째로 롤백되므로 먼저 비운다. 읽어 둔 그래프는 재생성해야 바뀐다
+        assertThat(captured()).isEqualTo(
+            listOf(
+                "🩺 <b>지하철 데이터 점검</b>",
+                "🚇 <b>지하철 표가 비었거나 깨졌다</b> — 사는곳 비교 시간표 칸이 계산되지 않는다",
+                "• 고립 노드 2개 (기준 0개)",
+                "복구 — 데이터가 남아 있다 — 표를 비운 뒤 다시 넣고, 마지막에 앱을 재생성한다" +
+                    "(backend/deploy.sh 안내대로. 읽어 둔 그래프는 재생성해야 바뀐다). 저장소 루트에서 한 줄씩 실행:",
+                "<code>$TRUNCATE_CMD</code>",
+                "<code>$COPY_CMD</code>",
+                "<code>$LOAD_CMD</code>",
+            ).joinToString("\n"),
+        )
+        assertThat(report.recovery.steps).containsExactly(TRUNCATE_CMD, COPY_CMD, LOAD_CMD)
     }
 
     @Test
     fun `알림은 system 라우트의 채널인 Discord 마크다운으로도 태그가 남지 않고 복구 명령이 코드로 보인다`() {
-        // given
-        every { repository.stats() } returns stats(stations = 0, nodes = 0, edges = 0, transfers = 0, fallbacks = 0)
+        // given — 남아 있는 데이터를 비우는 안내가 세 명령을 모두 실으니 이쪽으로 본다
+        every { repository.stats() } returns stats(isolated = 1)
 
         // when
         service.check()
@@ -110,8 +138,9 @@ class SubwayGraphCheckServiceTest {
         assertThat(discord).contains(
             "**지하철 데이터 점검**",
             "**지하철 표가 비었거나 깨졌다** — 사는곳 비교 시간표 칸이 계산되지 않는다",
-            "`docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load`",
-            "`docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql`",
+            "`$TRUNCATE_CMD`",
+            "`$COPY_CMD`",
+            "`$LOAD_CMD`",
         )
         assertThat(discord).doesNotContain("<b>", "</b>", "<code>", "</code>")
     }
@@ -148,21 +177,6 @@ class SubwayGraphCheckServiceTest {
     }
 
     @Test
-    fun `고립 노드가 있으면 실패한다 — 구간이 하나도 없는 노드 수`() {
-        // given
-        every { repository.stats() } returns stats(isolated = 2)
-
-        // when
-        val report = service.check()
-
-        // then
-        assertThat(report.failures).extracting("id", "detail")
-            .containsExactly(tuple("isolated_nodes", "2개 (기준 0개)"))
-        assertThat(report.alerted).isTrue
-        assertThat(captured()).contains("고립 노드 2개 (기준 0개)")
-    }
-
-    @Test
     fun `환승 기본값 비율이 상한(85%)을 넘으면 실패한다 — 85% 는 통과`() {
         // given
         every { repository.stats() } returns stats(transfers = 100, fallbacks = 86)
@@ -195,10 +209,11 @@ class SubwayGraphCheckServiceTest {
         every { repository.stats() } returns stats(stations = 0, nodes = 0, edges = 0, transfers = 0, fallbacks = 0)
 
         // when
-        val items = service.inspect()
+        val result = service.inspect()
 
         // then
-        assertThat(items.map { it.passed }).containsExactly(false, false, false, true, true)
+        assertThat(result.items.map { it.passed }).containsExactly(false, false, false, true, true)
+        assertThat(result.recovery.steps).containsExactly(COPY_CMD, LOAD_CMD)
         verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
     }
 
@@ -214,5 +229,15 @@ class SubwayGraphCheckServiceTest {
         // then
         assertThat(report.failures).hasSize(3)
         assertThat(report.alerted).isFalse
+    }
+
+    companion object {
+        private const val COPY_CMD = "docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load"
+        private const val LOAD_CMD =
+            "docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub " +
+                "-v ON_ERROR_STOP=1 -f ../load.sql"
+        private const val TRUNCATE_CMD =
+            "docker exec infra-postgres-1 psql -U jjong -d scoophub " +
+                "-c \"TRUNCATE subway_edges, subway_station_nodes, subway_lines, subway_stations\""
     }
 }

@@ -103,11 +103,9 @@ export function HealthPanel() {
             </ul>
             {!diagnosis.healthy && (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-                <p className="font-medium">
-                  복구 — 빈 표에 다시 넣는다(scripts/subway/load.sql)
-                </p>
+                <p className="font-medium">복구 — {diagnosis.recovery.summary}</p>
                 <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-xs">
-                  {diagnosis.recovery.join("\n")}
+                  {diagnosis.recovery.steps.join("\n")}
                 </pre>
               </div>
             )}

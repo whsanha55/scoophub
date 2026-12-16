@@ -28,10 +28,13 @@ async function withFetch(impl, run) {
 const report = {
   healthy: false,
   items: [
-    { id: "stations", label: "역", passed: false, detail: "0개 (기준 600개 이상)" },
+    { id: "stations", label: "역", passed: false, detail: "0개 (기준 650개 이상)" },
     { id: "isolated_nodes", label: "고립 노드", passed: true, detail: "0개 (기준 0개)" },
   ],
-  recovery: ["docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load"],
+  recovery: {
+    summary: "빈 표에 다시 넣는다(scripts/subway/load.sql). 저장소 루트에서 한 줄씩 실행:",
+    steps: ["docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load"],
+  },
 };
 
 test("자가진단 결과는 본문 없이 GET 하고 data 를 그대로 돌려준다", async () => {

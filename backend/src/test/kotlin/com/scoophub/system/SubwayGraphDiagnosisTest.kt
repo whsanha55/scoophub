@@ -138,6 +138,8 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             "<code>docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load</code>",
             "<code>$LOAD_SQL_COMMAND</code>",
         )
+        // 빈 표는 바로 넣는다 — 비우는 명령은 없다
+        assertThat(message.captured.text).doesNotContain("TRUNCATE")
     }
 
     @Test
@@ -155,7 +157,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
     }
 
     @Test
-    fun `고립 노드가 하나 있으면 그 항목만 실패한다`() {
+    fun `고립 노드가 하나 있으면 그 항목만 실패하고 비우고 다시 넣는 안내를 알린다`() {
         // given — 이어진 그래프에 구간 없는 노드 하나
         insertFullGraph()
         insertNode(FULL_NODES + 1, station = 1, line = 3)
@@ -167,6 +169,12 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         assertThat(report.failures).extracting("id", "detail")
             .containsExactly(tuple("isolated_nodes", "1개 (기준 0개)"))
         assertThat(report.alerted).isTrue
+        verify(exactly = 1) { notifyRouter.dispatch("system", "subway-graph", any(), capture(message)) }
+        assertThat(message.captured.text).contains(
+            "데이터가 남아 있다",
+            "<code>$TRUNCATE_SQL_COMMAND</code>",
+            "<code>$LOAD_SQL_COMMAND</code>",
+        )
     }
 
     @Test
@@ -201,17 +209,17 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.items[0].passed") { value(true) }
             jsonPath("$.data.items[0].detail") { value("650개 (기준 650개 이상)") }
             jsonPath("$.data.items[4].id") { value("transfer_fallback_ratio") }
-            jsonPath("$.data.recovery.length()") { value(2) }
-            jsonPath("$.data.recovery[1]") {
-                value("docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql")
-            }
+            jsonPath("$.data.recovery.steps.length()") { value(3) }
+            jsonPath("$.data.recovery.steps[0]") { value(TRUNCATE_SQL_COMMAND) }
+            jsonPath("$.data.recovery.steps[2]") { value(LOAD_SQL_COMMAND) }
+            jsonPath("$.data.recovery.summary") { value(LEFTOVER_SUMMARY) }
         }
         // 조회만 한다 — 알림을 보내지 않는다
         verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `진단 결과 API — 빈 표는 healthy false, 앞의 세 항목만 실패`() {
+    fun `진단 결과 API — 빈 표는 healthy false, 앞의 세 항목만 실패, 바로 넣는 복구 안내`() {
         // when / then
         mockMvc.get("/api/diagnosis") { header("Authorization", superBearer) }.andExpect {
             status { isOk() }
@@ -223,6 +231,10 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.items[2].passed") { value(false) }
             jsonPath("$.data.items[3].passed") { value(true) }
             jsonPath("$.data.items[4].passed") { value(true) }
+            jsonPath("$.data.recovery.steps.length()") { value(2) }
+            jsonPath("$.data.recovery.steps[0]") { value(COPY_SQL_COMMAND) }
+            jsonPath("$.data.recovery.steps[1]") { value(LOAD_SQL_COMMAND) }
+            jsonPath("$.data.recovery.summary") { value(EMPTY_SUMMARY) }
         }
         verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
     }
@@ -359,7 +371,17 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
 
     companion object {
         private const val FULL_NODES = 1_060L
+        private const val COPY_SQL_COMMAND = "docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load"
         private const val LOAD_SQL_COMMAND =
-            "docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql"
+            "docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub " +
+                "-v ON_ERROR_STOP=1 -f ../load.sql"
+        private const val TRUNCATE_SQL_COMMAND =
+            "docker exec infra-postgres-1 psql -U jjong -d scoophub " +
+                "-c \"TRUNCATE subway_edges, subway_station_nodes, subway_lines, subway_stations\""
+        private const val EMPTY_SUMMARY =
+            "빈 표에 다시 넣는다(scripts/subway/load.sql). 저장소 루트에서 한 줄씩 실행:"
+        private const val LEFTOVER_SUMMARY =
+            "데이터가 남아 있다 — 표를 비운 뒤 다시 넣고, 마지막에 앱을 재생성한다" +
+                "(backend/deploy.sh 안내대로. 읽어 둔 그래프는 재생성해야 바뀐다). 저장소 루트에서 한 줄씩 실행:"
     }
 }

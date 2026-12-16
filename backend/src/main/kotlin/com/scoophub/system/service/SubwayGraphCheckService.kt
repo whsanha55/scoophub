@@ -31,29 +31,40 @@ class SubwayGraphCheckService(
     /** 점검 항목 하나 — 관리 화면 목록과 알림 문장을 같은 값으로 만든다 */
     data class Item(val id: String, val label: String, val passed: Boolean, val detail: String)
 
-    data class Report(val items: List<Item>, val alerted: Boolean) {
+    /** 복구 안내 — [summary] 한 문장과 저장소 루트에서 순서대로 실행하는 명령 [steps] */
+    data class Recovery(val summary: String, val steps: List<String>)
+
+    /** 점검 결과 — 항목과 표의 상태에 맞는 복구 안내 */
+    data class Result(val items: List<Item>, val recovery: Recovery) {
         val failures: List<Item> get() = items.filter { !it.passed }
         val healthy: Boolean get() = failures.isEmpty()
     }
 
+    data class Report(val result: Result, val alerted: Boolean) {
+        val items: List<Item> get() = result.items
+        val failures: List<Item> get() = result.failures
+        val healthy: Boolean get() = result.healthy
+        val recovery: Recovery get() = result.recovery
+    }
+
     /** 점검만 한다 — 관리 화면이 부른다. 알림을 보내지 않는다 */
-    fun inspect(): List<Item> {
+    fun inspect(): Result {
         val stats = repository.stats()
-        return listOf(
+        val items = listOf(
             atLeast(ID_STATIONS, "역", stats.stations, MIN_STATIONS),
             atLeast(ID_STATION_NODES, "역-노선 노드", stats.stationNodes, MIN_STATION_NODES),
             atLeast(ID_EDGES, "구간", stats.edges, MIN_EDGES),
             atMost(ID_ISOLATED_NODES, "고립 노드", stats.isolatedNodes, MAX_ISOLATED_NODES),
             fallbackRatio(stats),
         )
+        return Result(items, recovery(stats))
     }
 
     /** 점검하고 실패가 있으면 알린다 */
     fun check(): Report {
-        val items = inspect()
-        val failures = items.filter { !it.passed }
-        val alerted = failures.isNotEmpty() && dispatch(failures, clock.instant())
-        return Report(items, alerted)
+        val result = inspect()
+        val alerted = result.failures.isNotEmpty() && dispatch(result.failures, result.recovery, clock.instant())
+        return Report(result, alerted)
     }
 
     private fun atLeast(id: String, label: String, actual: Long, min: Long): Item =
@@ -72,16 +83,23 @@ class SubwayGraphCheckService(
         return Item(ID_FALLBACK_RATIO, "환승 기본값 비율", percent <= MAX_FALLBACK_PERCENT, detail)
     }
 
+    /**
+     * 빈 표면 바로 넣고, 데이터가 남아 있으면 비운 뒤 넣는다 — `load.sql` 은 PK 가 겹치면 통째로 롤백된다.
+     * 빈 표는 세 규모가 모두 0 인 때다. 깨진 그래프가 비어 있지 않으면 서버가 그걸 읽어 뒀으므로 재생성까지 안내한다.
+     */
+    private fun recovery(stats: SubwayGraphStatsRow): Recovery =
+        if (stats.stations == 0L && stats.stationNodes == 0L && stats.edges == 0L) EMPTY_RECOVERY else LEFTOVER_RECOVERY
+
     private fun format(n: Long): String = String.format(Locale.ROOT, "%,d개", n)
 
-    private fun dispatch(failures: List<Item>, now: Instant): Boolean {
+    private fun dispatch(failures: List<Item>, recovery: Recovery, now: Instant): Boolean {
         val today = now.atZone(SEOUL).toLocalDate()
         val lines = buildList {
             add("🩺 <b>지하철 데이터 점검</b>")
             add("🚇 <b>지하철 표가 비었거나 깨졌다</b> — 사는곳 비교 시간표 칸이 계산되지 않는다")
             failures.forEach { add("• ${NotifyCard.escapeHtml(it.label)} ${it.detail}") }
-            add("복구 — 빈 표에 다시 넣는다(scripts/subway/load.sql):")
-            RECOVERY_COMMANDS.forEach { add("<code>${NotifyCard.escapeHtml(it)}</code>") }
+            add("복구 — ${NotifyCard.escapeHtml(recovery.summary)}")
+            recovery.steps.forEach { add("<code>${NotifyCard.escapeHtml(it)}</code>") }
         }
         return try {
             notifyRouter.dispatch(
@@ -124,10 +142,32 @@ class SubwayGraphCheckService(
          */
         const val MAX_FALLBACK_PERCENT = 85.0
 
-        /** 알림·관리 화면에 그대로 실을 복구 명령 — 순서대로 실행한다(`scripts/subway/load.sql` 머리말) */
-        val RECOVERY_COMMANDS: List<String> = listOf(
+        /** `scripts/subway/load.sql` 을 운영 컨테이너에 맞춘 것. ON_ERROR_STOP 이 없으면 적재가 실패해도 psql 이 0 으로 끝난다 */
+        private val LOAD_COMMANDS: List<String> = listOf(
             "docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load",
-            "docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql",
+            "docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub " +
+                "-v ON_ERROR_STOP=1 -f ../load.sql",
+        )
+
+        /** 빈 표가 아니면 먼저 비운다 — `load.sql` 이 PK 충돌로 통째로 롤백되는 것을 막는다 */
+        private const val TRUNCATE_COMMAND =
+            "docker exec infra-postgres-1 psql -U jjong -d scoophub " +
+                "-c \"TRUNCATE subway_edges, subway_station_nodes, subway_lines, subway_stations\""
+
+        /** 빈 표(새 DB·적재를 빠뜨린 복구)용 — 바로 넣는다. 명령은 저장소 루트에서 실행한다(`scripts/subway/.` 가 상대 경로다) */
+        private val EMPTY_RECOVERY = Recovery(
+            summary = "빈 표에 다시 넣는다(scripts/subway/load.sql). 저장소 루트에서 한 줄씩 실행:",
+            steps = LOAD_COMMANDS,
+        )
+
+        /**
+         * 데이터가 남아 있는 깨진 그래프용 — 먼저 비운다. 앱은 읽어 둔 그래프를 다시 읽지 않으니 재생성까지 한다.
+         * 재생성 명령은 따로 만들지 않는다 — 배포 절차(backend/deploy.sh)가 이 저장소의 유일한 공식 경로다.
+         */
+        private val LEFTOVER_RECOVERY = Recovery(
+            summary = "데이터가 남아 있다 — 표를 비운 뒤 다시 넣고, 마지막에 앱을 재생성한다" +
+                "(backend/deploy.sh 안내대로. 읽어 둔 그래프는 재생성해야 바뀐다). 저장소 루트에서 한 줄씩 실행:",
+            steps = listOf(TRUNCATE_COMMAND) + LOAD_COMMANDS,
         )
 
         private const val ID_STATIONS = "stations"
