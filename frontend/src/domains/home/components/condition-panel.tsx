@@ -99,7 +99,8 @@ export function ConditionPanel({ conditions, onChange, request, timetable }: Con
   const items = conditions.axis === "pins" ? request.pins : request.destinations;
   // 특정 대상은 반대쪽 축의 항목이다(핀 순위면 목적지들).
   const others = conditions.axis === "pins" ? request.destinations : request.pins;
-  const otherLabel = AXIS_LABELS[conditions.axis === "pins" ? "destinations" : "pins"].other;
+  // AXIS_LABELS[축].other 는 이미 "그 축의 반대쪽"이라 다시 축을 뒤집지 않는다(핀 순위 → 목적지).
+  const otherLabel = AXIS_LABELS[conditions.axis].other;
   const ranked = rankItems(timetable, conditions);
   const passing = ranked.filter((item) => item.passes).length;
   const set = (patch: Partial<Conditions>) => onChange({ ...conditions, ...patch });
