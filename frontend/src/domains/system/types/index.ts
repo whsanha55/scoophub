@@ -2,6 +2,20 @@ export interface HealthData {
   status: "ok" | "error";
 }
 
+// 자가진단 결과 — 크롤 헬스 잡이 매일 돌리는 지하철 데이터·그래프 점검. 실패 항목은 recovery 명령으로 복구한다.
+export interface DiagnosisItem {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string; // 실제 값과 기준
+}
+
+export interface DiagnosisReport {
+  healthy: boolean;
+  items: DiagnosisItem[];
+  recovery: string[]; // 순서대로 실행할 복구 명령
+}
+
 export interface CrawlLog {
   id: number;
   crawler: string;
