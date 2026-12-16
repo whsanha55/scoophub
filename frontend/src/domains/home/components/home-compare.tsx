@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocalValue } from "@/hooks/use-local-value";
@@ -12,6 +12,8 @@ import { HISTORY_STORAGE_KEY, appendHistory, parseHistory, storedHistory } from 
 import type { HistoryEntry } from "../lib/history";
 import type { KakaoMapProps } from "../lib/kakao-map";
 import { RequestSequence } from "../lib/request-sequence";
+import { decodeShareState, encodeShareState } from "../lib/share-link";
+import type { SharedState } from "../lib/share-link";
 import { DEFAULT_CONDITIONS } from "../lib/timetable";
 import type { Conditions } from "../lib/timetable";
 import type { Timetable, TimetablePoint, TimetableRequest } from "../types";
@@ -35,21 +37,76 @@ const newKey = () => {
 
 const toItems = (points: TimetablePoint[] = []) => points.map((point) => pointFromHistory(point, newKey()));
 
+// 링크 복사 안내가 사라지기까지의 시간.
+const SHARE_STATUS_MS = 4000;
+
+// 주소 해시(#s=…)에 담긴 입력. 이 화면은 로그인 확인 뒤에 클라이언트에서 마운트되므로(where-to-live-page) 첫 렌더에서
+// 주소를 읽는다. 못 읽는 해시는 null(조용히 무시하고 최근 이력으로 간다).
+function readSharedState(): SharedState | null {
+  if (typeof window === "undefined") return null;
+  return decodeShareState(window.location.hash);
+}
+
 // 사는곳 비교 화면: 핀·목적지 입력 → "이동 시간 계산" → 시간표·접근 구간·조건과 순위. 서버는 아무것도 저장하지 않고,
-// 입력과 조건은 버튼을 누를 때마다 이 브라우저의 이력(localStorage)에 남는다.
+// 입력과 조건은 버튼을 누를 때마다 이 브라우저의 이력(localStorage)에 남는다. 다른 기기로는 "이 입력 링크 복사"로
+// 주소 해시에 담아 넘긴다.
 export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const [storedValue, setStoredValue] = useLocalValue<unknown>(HISTORY_STORAGE_KEY, null);
   const history = useMemo(() => parseHistory(storedValue), [storedValue]);
-  // 화면을 열면 가장 최근 이력의 입력·조건으로 시작한다(시간표는 부르지 않는다). 이 화면은 로그인 확인 뒤에
-  // 마운트돼(where-to-live-page) 첫 렌더부터 localStorage 값을 읽으므로 effect 없이 초기값으로 넣는다.
-  const [pins, setPins] = useState<PointItem[]>(() => toItems(history[0]?.pins));
-  const [destinations, setDestinations] = useState<PointItem[]>(() => toItems(history[0]?.destinations));
-  const [conditions, setConditions] = useState<Conditions>(() => history[0]?.conditions ?? DEFAULT_CONDITIONS);
+  // 화면을 열면 입력 링크(#s=…)의 입력이 있으면 그것으로, 없으면 가장 최근 이력의 입력·조건으로 시작한다(시간표는
+  // 부르지 않는다). 첫 렌더부터 localStorage 값과 주소를 읽으므로 effect 없이 초기값으로 넣는다.
+  const [shared] = useState(readSharedState);
+  const [initial] = useState(() => shared ?? history[0] ?? null);
+  const [pins, setPins] = useState<PointItem[]>(() => toItems(initial?.pins));
+  const [destinations, setDestinations] = useState<PointItem[]>(() => toItems(initial?.destinations));
+  const [conditions, setConditions] = useState<Conditions>(() => initial?.conditions ?? DEFAULT_CONDITIONS);
   const [result, setResult] = useState<TimetableResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 이력을 되살리면 진행 중이던 요청의 응답은 받지 않는다(lib/request-sequence).
   const [requests] = useState(() => new RequestSequence());
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 적용한 해시는 주소에서 지운다 — 남아 있으면 입력을 고친 뒤 새로고침할 때 옛 입력이 다시 채워진다. replaceState 라
+  // 기록에 새 항목을 쌓지 않는다(검색어는 그대로 둔다). 읽지 못한 해시는 건드리지 않는다.
+  useEffect(() => {
+    if (shared === null) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, [shared]);
+
+  useEffect(
+    () => () => {
+      if (shareTimer.current !== null) clearTimeout(shareTimer.current);
+    },
+    [],
+  );
+
+  // 안내는 잠깐 보였다가 사라진다. 다시 누르면 앞 안내의 타이머를 거둔다.
+  const showShareStatus = (message: string) => {
+    if (shareTimer.current !== null) clearTimeout(shareTimer.current);
+    setShareStatus(message);
+    shareTimer.current = setTimeout(() => setShareStatus(null), SHARE_STATUS_MS);
+  };
+
+  // 지금 입력을 주소 해시에 담은 링크를 클립보드에 복사한다. 서버로 보내는 것은 없다.
+  const copyShareLink = async () => {
+    const encoded = encodeShareState({
+      pins: pins.map(toHistoryPoint),
+      destinations: destinations.map(toHistoryPoint),
+      conditions,
+    });
+    if (encoded === null) {
+      showShareStatus("입력이 많아 링크로 못 실어요");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#${encoded}`);
+      showShareStatus("링크를 복사했어요");
+    } catch {
+      showShareStatus("복사하지 못했어요");
+    }
+  };
 
   const kakaoCalls = pins.length + destinations.length;
   const canRun = pins.length > 0 && destinations.length > 0 && !loading;
@@ -138,9 +195,18 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
             </>
           )}
         </p>
-        <Button onClick={() => void showTimetable()} disabled={!canRun} className="cursor-pointer">
-          {loading ? "이동 시간 계산 중…" : "이동 시간 계산"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => void showTimetable()} disabled={!canRun} className="cursor-pointer">
+            {loading ? "이동 시간 계산 중…" : "이동 시간 계산"}
+          </Button>
+          <Button variant="outline" onClick={() => void copyShareLink()} className="cursor-pointer">
+            이 입력 링크 복사
+          </Button>
+          {/* 복사 안내. 영역을 늘 두어야 보조 기기가 바뀐 글자를 읽는다 */}
+          <p role="status" className="text-sm text-muted-foreground">
+            {shareStatus}
+          </p>
+        </div>
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           <li>카카오 길찾기를 핀 수 + 목적지 수(= {kakaoCalls}건)만큼 부릅니다.</li>
           <li>역까지 1.2km가 넘는 점의 대중교통 접근 시간은 조회 시각 기준이에요.</li>
