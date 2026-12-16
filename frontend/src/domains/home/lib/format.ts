@@ -1,4 +1,6 @@
 // 사는곳 비교 표시 규칙. 서버 값·집계 값을 화면 글자로 바꾼다.
+import { AXIS_LABELS, DEFAULT_CONDITIONS, SORT_LABELS } from "./timetable";
+import type { Conditions } from "./timetable";
 import type { Access, AccessMethod, TimetableCell, TimetablePoint } from "../types";
 
 const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
@@ -44,6 +46,27 @@ export function accessMethodLabel(method: AccessMethod): string {
 export function transfersLabel(transfers: number | null): string {
   if (transfers === null) return "";
   return transfers === 0 ? "환승 없음" : `환승 ${transfers}회`;
+}
+
+// 조건 요약 한 줄: 계산 전(조건 패널이 아직 없을 때) 버튼 위에 보인다. 기본값과 다른 조건만 조건 패널의 말로
+// 패널 순서(축 → 거르기 → 정렬)대로 잇고, 모두 기본값이면 null.
+// others 는 특정 대상이 속한 축의 입력 목록(핀 순위면 목적지들)이다. 대상과 분이 모두 있고 그 대상이 목록에 있어야
+// 건다(rankItems 의 passes) — 지워졌거나 옛 이력·링크의 번호라 목록 밖이면 요약에도 쓰지 않는다.
+export function conditionsSummary(
+  conditions: Conditions,
+  others: readonly { name: string }[] = [],
+): string | null {
+  const parts: string[] = [];
+  if (conditions.axis !== DEFAULT_CONDITIONS.axis) parts.push(AXIS_LABELS[conditions.axis].ranked);
+  if (conditions.allWithin !== null) parts.push(`모두 ${conditions.allWithin}분 이내`);
+  const target = conditions.targetIndex === null ? undefined : others[conditions.targetIndex];
+  if (target !== undefined && conditions.targetWithin !== null) {
+    parts.push(`${target.name} ${conditions.targetWithin}분 이내`);
+  }
+  if (conditions.diffWithin !== null) parts.push(`서로 차이 ${conditions.diffWithin}분 이내`);
+  if (conditions.maxTransfers !== null) parts.push(`환승 ${conditions.maxTransfers}회 이하`);
+  if (conditions.sortBy !== DEFAULT_CONDITIONS.sortBy) parts.push(`${SORT_LABELS[conditions.sortBy]} 순`);
+  return parts.length === 0 ? null : parts.join(" · ");
 }
 
 // 경로 한 줄의 접근 구간 이름. 역이 멀어 카카오 대중교통으로 잰 구간은 버스로 본다(추정은 칸의 "추정" 표시가 따로 있다).

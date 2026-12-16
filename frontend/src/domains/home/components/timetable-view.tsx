@@ -14,6 +14,15 @@ const AGGREGATE_COLUMNS = [
 
 const MISSING_NOTE = "연결 없는 칸 있음";
 
+// 줄 사이 가로줄. 칸마다 그린다 — border-separate 표에서는 tr 의 테두리가 그려지지 않는다.
+const ROW_BORDER = "border-b border-border";
+// 좁은 화면: 표가 래퍼 안에서 가로로 넘어갈 때 첫 열(핀 이름)은 제자리에 둔다. 배경은 칸마다 불투명한 색을 덧붙인다 —
+// 비치면 넘어가는 칸이 글자 뒤로 보인다. 표를 border-separate 로 두었으니 칸의 테두리(오른쪽·아래 가장자리)는 칸과
+// 함께 움직인다. border-collapse 였다면 표가 그리는 가로줄이 불투명한 첫 열 칸(위치가 있는 칸, 나중에 그려진다)에 가렸을 것이다.
+const STICKY_FIRST_COLUMN = "sticky left-0 z-10 border-r border-border";
+// 표 아래 집계 줄의 바탕. bg-muted/40 은 반투명해서 고정된 첫 열 칸 아래로 칸이 비치므로, 같은 색을 배경색과 섞어 불투명하게 만든다.
+const FOOTER_BACKGROUND = "bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))]";
+
 function AccessText({ access }: { access: Access }) {
   return (
     <>
@@ -123,7 +132,7 @@ function Cell({ cell, from, to }: { cell: TimetableCell; from?: TimetablePoint; 
 
 function AggregateCells({ stats }: { stats: Aggregate }) {
   return AGGREGATE_COLUMNS.map((column) => (
-    <td key={column.key} className="px-3 py-2 text-right align-top tabular-nums text-muted-foreground">
+    <td key={column.key} className={cn("px-3 py-2 text-right align-top tabular-nums text-muted-foreground", ROW_BORDER)}>
       {formatAggregateMinutes(stats[column.key])}
     </td>
   ));
@@ -134,21 +143,21 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
   const columnStats = timetable.destinations.map((_, index) => aggregate(columnCells(timetable, index)));
   return (
     <div className="relative overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-max border-collapse text-sm">
+      <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
         <caption className="sr-only">핀 × 목적지 시간표 (분)</caption>
         <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground">
-            <th scope="col" className="px-3 py-2 text-left font-medium">
+          <tr className="text-xs text-muted-foreground">
+            <th scope="col" className={cn("px-3 py-2 text-left font-medium", ROW_BORDER, STICKY_FIRST_COLUMN, "bg-background")}>
               핀 \ 목적지
             </th>
             {request.destinations.map((destination, index) => (
-              <th key={index} scope="col" className="max-w-48 px-3 py-2 text-left align-top font-medium">
+              <th key={index} scope="col" className={cn("max-w-48 px-3 py-2 text-left align-top font-medium", ROW_BORDER)}>
                 <span className="block text-foreground [overflow-wrap:anywhere]">{destination.name}</span>
                 {columnStats[index]?.hasMissing && <span className="block font-normal">{MISSING_NOTE}</span>}
               </th>
             ))}
             {AGGREGATE_COLUMNS.map((column) => (
-              <th key={column.key} scope="col" className="px-3 py-2 text-right font-medium">
+              <th key={column.key} scope="col" className={cn("px-3 py-2 text-right font-medium", ROW_BORDER)}>
                 {column.label}
               </th>
             ))}
@@ -159,15 +168,18 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
             const cells = rowCells(timetable, pinIndex);
             const stats = aggregate(cells);
             return (
-              <tr key={pinIndex} className="border-b border-border">
-                <th scope="row" className="max-w-48 px-3 py-2 text-left align-top font-medium">
+              <tr key={pinIndex}>
+                <th
+                  scope="row"
+                  className={cn("max-w-48 px-3 py-2 text-left align-top font-medium", ROW_BORDER, STICKY_FIRST_COLUMN, "bg-background")}
+                >
                   <span className="block [overflow-wrap:anywhere]">{request.pins[pinIndex]?.name}</span>
                   {stats.hasMissing && (
                     <span className="block text-xs font-normal text-muted-foreground">{MISSING_NOTE}</span>
                   )}
                 </th>
                 {cells.map((cell, destinationIndex) => (
-                  <td key={destinationIndex} className="max-w-56 px-3 py-2 align-top">
+                  <td key={destinationIndex} className={cn("max-w-56 px-3 py-2 align-top", ROW_BORDER)}>
                     <Cell
                       cell={cell}
                       from={request.pins[pinIndex]}
@@ -180,20 +192,32 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
             );
           })}
         </tbody>
-        <tfoot className="bg-muted/40">
-          {AGGREGATE_COLUMNS.map((row) => (
-            <tr key={row.key} className="border-b border-border last:border-b-0">
-              <th scope="row" className="px-3 py-1.5 text-left text-xs font-medium text-muted-foreground">
-                {row.label}
-              </th>
-              {columnStats.map((stats, index) => (
-                <td key={index} className="px-3 py-1.5 tabular-nums text-muted-foreground">
-                  {formatAggregateMinutes(stats[row.key])}
-                </td>
-              ))}
-              <td colSpan={AGGREGATE_COLUMNS.length} />
-            </tr>
-          ))}
+        <tfoot className={FOOTER_BACKGROUND}>
+          {AGGREGATE_COLUMNS.map((row, rowIndex) => {
+            // 마지막 줄 아래에는 가로줄을 그리지 않는다 — 래퍼의 테두리가 바로 그 아래에 있다.
+            const bottom = rowIndex === AGGREGATE_COLUMNS.length - 1 ? "" : ROW_BORDER;
+            return (
+              <tr key={row.key}>
+                <th
+                  scope="row"
+                  className={cn(
+                    "px-3 py-1.5 text-left text-xs font-medium text-muted-foreground",
+                    bottom,
+                    STICKY_FIRST_COLUMN,
+                    FOOTER_BACKGROUND,
+                  )}
+                >
+                  {row.label}
+                </th>
+                {columnStats.map((stats, index) => (
+                  <td key={index} className={cn("px-3 py-1.5 tabular-nums text-muted-foreground", bottom)}>
+                    {formatAggregateMinutes(stats[row.key])}
+                  </td>
+                ))}
+                <td colSpan={AGGREGATE_COLUMNS.length} className={bottom} />
+              </tr>
+            );
+          })}
         </tfoot>
       </table>
     </div>
