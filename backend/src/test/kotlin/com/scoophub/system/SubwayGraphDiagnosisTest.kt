@@ -8,8 +8,6 @@ import com.scoophub.global.notify.NotifyRouter
 import com.scoophub.system.repository.SubwayGraphQueryRepository
 import com.scoophub.system.service.SubwayGraphCheckService
 import io.mockk.every
-import io.mockk.just
-import io.mockk.runs
 import io.mockk.slot
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
@@ -47,7 +45,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        every { notifyRouter.dispatch(any(), any(), any(), any()) } just runs
+        every { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) } returns true
         truncateSubway()
     }
 
@@ -132,7 +130,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         // then
         assertThat(report.failures.map { it.id }).containsExactly("stations", "station_nodes", "edges")
         assertThat(report.alerted).isTrue
-        verify(exactly = 1) { notifyRouter.dispatch("system", "subway-graph", any(), capture(message)) }
+        verify(exactly = 1) { notifyRouter.dispatchConfirmed("system", "subway-graph", any(), capture(message)) }
         assertThat(message.captured.text).contains(
             "역 0개 (기준 650개 이상)",
             "<code>docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load</code>",
@@ -153,7 +151,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         // then
         assertThat(report.healthy).isTrue
         assertThat(report.alerted).isFalse
-        verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) }
     }
 
     @Test
@@ -169,7 +167,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         assertThat(report.failures).extracting("id", "detail")
             .containsExactly(tuple("isolated_nodes", "1개 (기준 0개 이하)"))
         assertThat(report.alerted).isTrue
-        verify(exactly = 1) { notifyRouter.dispatch("system", "subway-graph", any(), capture(message)) }
+        verify(exactly = 1) { notifyRouter.dispatchConfirmed("system", "subway-graph", any(), capture(message)) }
         assertThat(message.captured.text).contains(
             "데이터가 남아 있다",
             "<code>$TRUNCATE_SQL_COMMAND</code>",
@@ -242,7 +240,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.recovery.summary") { value(LEFTOVER_SUMMARY) }
         }
         // 조회만 한다 — 알림을 보내지 않는다
-        verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) }
     }
 
     @Test
@@ -265,7 +263,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.recovery.steps[1]") { value(LOAD_SQL_COMMAND) }
             jsonPath("$.data.recovery.summary") { value(EMPTY_SUMMARY) }
         }
-        verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) }
     }
 
     @Test

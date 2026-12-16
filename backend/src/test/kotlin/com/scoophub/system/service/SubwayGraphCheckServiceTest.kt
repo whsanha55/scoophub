@@ -11,6 +11,7 @@ import io.mockk.slot
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -23,6 +24,12 @@ class SubwayGraphCheckServiceTest {
     private val notifyRouter = mockk<NotifyRouter>(relaxed = true)
     private val service = SubwayGraphCheckService(repository, notifyRouter, clock)
     private val message = slot<NotifyMessage>()
+
+    @BeforeEach
+    fun setUp() {
+        // 라우터는 보냈다고 보고한다 — 발송 결과를 바꾸는 시험만 따로 덮는다
+        every { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) } returns true
+    }
 
     /** 2026-12-16 운영 값 — 역 654·노드 1,062·구간 3,404(열차 2,074 + 환승 1,330, 그중 기본값 1,059)·고립 노드 0 */
     private fun stats(
@@ -42,7 +49,7 @@ class SubwayGraphCheckServiceTest {
     )
 
     private fun captured(): String {
-        verify(exactly = 1) { notifyRouter.dispatch("system", "subway-graph", any(), capture(message)) }
+        verify(exactly = 1) { notifyRouter.dispatchConfirmed("system", "subway-graph", any(), capture(message)) }
         return message.captured.text
     }
 
@@ -64,7 +71,7 @@ class SubwayGraphCheckServiceTest {
             tuple("isolated_nodes", "0개 (기준 0개 이하)"),
             tuple("transfer_fallback_ratio", "79.6% (기준 85% 이하)"),
         )
-        verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) }
     }
 
     @Test
@@ -79,7 +86,7 @@ class SubwayGraphCheckServiceTest {
         assertThat(report.failures.map { it.id }).containsExactly("stations", "station_nodes", "edges")
         assertThat(report.alerted).isTrue
         verify(exactly = 1) {
-            notifyRouter.dispatch("system", "subway-graph", "system:subway-graph:2026-12-17", any())
+            notifyRouter.dispatchConfirmed("system", "subway-graph", "system:subway-graph:2026-12-17", any())
         }
         // 알림 전문 — 실패한 항목만 실고(통과한 고립 노드·비율은 올리지 않는다) 빈 표는 바로 넣는 명령 두 줄이다
         assertThat(captured()).isEqualTo(
@@ -250,14 +257,30 @@ class SubwayGraphCheckServiceTest {
         // then
         assertThat(result.items.map { it.passed }).containsExactly(false, false, false, true, true)
         assertThat(result.recovery.steps).containsExactly(COPY_CMD, LOAD_CMD)
-        verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `alerted 는 라우터가 보낸 결과를 그대로 실는다`() {
+        // given
+        every { repository.stats() } returns stats(stations = 0, nodes = 0, edges = 0, transfers = 0, fallbacks = 0)
+        every { notifyRouter.dispatchConfirmed("system", "subway-graph", any(), any()) } returns false
+
+        // when / then — 라우트가 없거나 발송에 실패하면 false
+        assertThat(service.check().alerted).isFalse
+
+        // given
+        every { notifyRouter.dispatchConfirmed("system", "subway-graph", any(), any()) } returns true
+
+        // when / then
+        assertThat(service.check().alerted).isTrue
     }
 
     @Test
     fun `알림 발송이 실패해도 점검 결과는 그대로 돌아온다`() {
         // given
         every { repository.stats() } returns stats(stations = 0, nodes = 0, edges = 0, transfers = 0, fallbacks = 0)
-        every { notifyRouter.dispatch(any(), any(), any(), any()) } throws IllegalStateException("boom")
+        every { notifyRouter.dispatchConfirmed(any(), any(), any(), any()) } throws IllegalStateException("boom")
 
         // when
         val report = service.check()

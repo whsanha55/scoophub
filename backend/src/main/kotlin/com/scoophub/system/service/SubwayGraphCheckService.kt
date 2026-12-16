@@ -49,6 +49,7 @@ class SubwayGraphCheckService(
         val healthy: Boolean get() = failures.isEmpty()
     }
 
+    /** [alerted] 는 라우터가 보냈다고 보고했느냐다 — 라우트가 없거나 발송이 실패하면 거짓(하루 중복 스킵은 참) */
     data class Report(val result: Result, val alerted: Boolean) {
         val items: List<Item> get() = result.items
         val failures: List<Item> get() = result.failures
@@ -125,13 +126,12 @@ class SubwayGraphCheckService(
             recovery.steps.forEach { add("<code>${NotifyCard.escapeHtml(it)}</code>") }
         }
         return try {
-            notifyRouter.dispatch(
+            notifyRouter.dispatchConfirmed(
                 CrawlHealthService.CATEGORY,
                 PURPOSE,
                 "${CrawlHealthService.CATEGORY}:$PURPOSE:$today",
                 NotifyMessage(lines.joinToString("\n")),
             )
-            true
         } catch (e: Exception) {
             log.warn { "subway_graph alert dispatch failed: ${e.message}" }
             false
