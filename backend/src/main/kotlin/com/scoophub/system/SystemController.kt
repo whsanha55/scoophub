@@ -7,7 +7,9 @@ import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
 import com.scoophub.global.config.ScoophubProperties
 import com.scoophub.system.dto.CrawlLogItem
+import com.scoophub.system.dto.DiagnosisReport
 import com.scoophub.system.service.CrawlLogService
+import com.scoophub.system.service.SubwayGraphCheckService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -25,6 +27,7 @@ class SystemController(
     private val llmClient: LlmClient,
     private val props: ScoophubProperties,
     private val crawlLogService: CrawlLogService,
+    private val subwayGraphCheckService: SubwayGraphCheckService,
     private val clock: Clock,
 ) {
     @Tag(name = "System")
@@ -33,6 +36,15 @@ class SystemController(
     fun health(): ApiResponse<Map<String, String>> {
         log.info { "health check requested" }
         return ApiResponse.ok(mapOf("status" to "ok"), ResponseMeta(clock.instant()))
+    }
+
+    @Tag(name = "System")
+    @Operation(summary = "자가진단 결과 — 지하철 데이터·그래프 점검(크롤 헬스 잡이 매일 돌리는 것과 같다). 알림은 보내지 않는다")
+    @SuperOnly
+    @GetMapping("/api/diagnosis")
+    fun diagnosis(): ApiResponse<DiagnosisReport> {
+        val report = DiagnosisReport.from(subwayGraphCheckService.inspect())
+        return ApiResponse.ok(report, ResponseMeta(clock.instant()))
     }
 
     data class LlmTestRequest(val message: String, val system: String = "You are a helpful assistant.")
