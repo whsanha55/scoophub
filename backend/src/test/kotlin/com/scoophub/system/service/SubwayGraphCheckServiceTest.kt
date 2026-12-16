@@ -61,7 +61,7 @@ class SubwayGraphCheckServiceTest {
             tuple("stations", "654개 (기준 650개 이상)"),
             tuple("station_nodes", "1,062개 (기준 1,060개 이상)"),
             tuple("edges", "3,404개 (기준 3,400개 이상)"),
-            tuple("isolated_nodes", "0개 (기준 0개)"),
+            tuple("isolated_nodes", "0개 (기준 0개 이하)"),
             tuple("transfer_fallback_ratio", "79.6% (기준 85% 이하)"),
         )
         verify(exactly = 0) { notifyRouter.dispatch(any(), any(), any(), any()) }
@@ -107,14 +107,14 @@ class SubwayGraphCheckServiceTest {
 
         // then
         assertThat(report.failures).extracting("id", "detail")
-            .containsExactly(tuple("isolated_nodes", "2개 (기준 0개)"))
+            .containsExactly(tuple("isolated_nodes", "2개 (기준 0개 이하)"))
         assertThat(report.alerted).isTrue
         // load.sql 은 PK 가 겹치면 통째로 롤백되므로 먼저 비운다. 읽어 둔 그래프는 재생성해야 바뀐다
         assertThat(captured()).isEqualTo(
             listOf(
                 "🩺 <b>지하철 데이터 점검</b>",
                 "🚇 <b>지하철 표가 비었거나 깨졌다</b> — 사는곳 비교 시간표 칸이 계산되지 않는다",
-                "• 고립 노드 2개 (기준 0개)",
+                "• 고립 노드 2개 (기준 0개 이하)",
                 "복구 — 데이터가 남아 있다 — 표를 비운 뒤 다시 넣고, 마지막에 앱을 재생성한다" +
                     "(backend/deploy.sh 안내대로. 읽어 둔 그래프는 재생성해야 바뀐다). 저장소 루트에서 한 줄씩 실행:",
                 "<code>$TRUNCATE_CMD</code>",
@@ -191,7 +191,26 @@ class SubwayGraphCheckServiceTest {
     }
 
     @Test
-    fun `환승 구간이 하나도 없으면 비율은 판단하지 않는다`() {
+    fun `비율은 보이는 값으로 판정한다 — 85_0% 로 보이면 통과하고 85_1% 로 보이면 실패한다`() {
+        // given — 2,126/2,500 = 85.04% → 소수 첫째 자리로 85.0%
+        every { repository.stats() } returns stats(transfers = 2_500, fallbacks = 2_126)
+
+        // when / then
+        assertThat(service.check().healthy).isTrue
+
+        // given — 1,701/2,000 = 85.05% → 85.1%. 보이는 값이 기준을 넘으니 실패해야 한다
+        every { repository.stats() } returns stats(transfers = 2_000, fallbacks = 1_701)
+
+        // when
+        val report = service.check()
+
+        // then
+        assertThat(report.failures).extracting("id", "detail")
+            .containsExactly(tuple("transfer_fallback_ratio", "85.1% (기준 85% 이하)"))
+    }
+
+    @Test
+    fun `그래프가 있는데 환승 구간이 하나도 없으면 실패한다 — 환승 데이터가 빠진 것이다`() {
         // given
         every { repository.stats() } returns stats(transfers = 0, fallbacks = 0)
 
@@ -199,8 +218,25 @@ class SubwayGraphCheckServiceTest {
         val report = service.check()
 
         // then
-        assertThat(report.healthy).isTrue
-        assertThat(report.items.last().detail).isEqualTo("환승 구간 0개 — 판단하지 않음")
+        assertThat(report.failures).extracting("id", "judged", "detail")
+            .containsExactly(tuple("transfer_fallback_ratio", true, "환승 구간 0개 — 그래프에 환승이 없다"))
+        assertThat(report.alerted).isTrue
+        assertThat(captured()).contains("• 환승 기본값 비율 환승 구간 0개 — 그래프에 환승이 없다")
+    }
+
+    @Test
+    fun `표가 통째로 비어 있으면 비율은 판단하지 않는다 — 실패로 세지 않는다`() {
+        // given
+        every { repository.stats() } returns stats(stations = 0, nodes = 0, edges = 0, transfers = 0, fallbacks = 0)
+
+        // when
+        val result = service.inspect()
+
+        // then
+        assertThat(result.items.last().judged).isFalse
+        assertThat(result.items.last().passed).isTrue
+        assertThat(result.items.last().detail).isEqualTo("환승 구간 0개 — 판단하지 않음")
+        assertThat(result.failures.map { it.id }).containsExactly("stations", "station_nodes", "edges")
     }
 
     @Test

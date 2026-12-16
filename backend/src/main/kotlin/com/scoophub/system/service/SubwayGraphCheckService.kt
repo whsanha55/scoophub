@@ -28,8 +28,17 @@ class SubwayGraphCheckService(
     private val notifyRouter: NotifyRouter,
     private val clock: Clock,
 ) {
-    /** 점검 항목 하나 — 관리 화면 목록과 알림 문장을 같은 값으로 만든다 */
-    data class Item(val id: String, val label: String, val passed: Boolean, val detail: String)
+    /**
+     * 점검 항목 하나 — 관리 화면 목록과 알림 문장을 같은 값으로 만든다.
+     * [judged] 가 거짓이면 판단할 데이터가 없다는 뜻이고(빈 표의 비율) 실패로 세지 않는다.
+     */
+    data class Item(
+        val id: String,
+        val label: String,
+        val passed: Boolean,
+        val detail: String,
+        val judged: Boolean = true,
+    )
 
     /** 복구 안내 — [summary] 한 문장과 저장소 루트에서 순서대로 실행하는 명령 [steps] */
     data class Recovery(val summary: String, val steps: List<String>)
@@ -71,16 +80,30 @@ class SubwayGraphCheckService(
         Item(id, label, actual >= min, "${format(actual)} (기준 ${format(min)} 이상)")
 
     private fun atMost(id: String, label: String, actual: Long, max: Long): Item =
-        Item(id, label, actual <= max, "${format(actual)} (기준 ${format(max)})")
+        Item(id, label, actual <= max, "${format(actual)} (기준 ${format(max)} 이하)")
 
-    /** 기본값 환승 비율(%) — 환승 구간이 하나도 없으면 판단하지 않는다(빈 표는 구간 검사가 이미 잡는다) */
+    /**
+     * 환승 기본값 비율(%) — 표가 통째로 비어 있으면 판단하지 않는다(구간 검사가 이미 실패한다).
+     * 그래프가 있는데 환승 구간이 하나도 없으면 환승 데이터가 빠진 것이므로 실패다.
+     * 판정은 보이는 값(소수 첫째 자리)으로 한다 — "85.0%"로 보이는데 실패하면 읽는 사람이 어리둥절해진다.
+     */
     private fun fallbackRatio(stats: SubwayGraphStatsRow): Item {
+        if (stats.edges == 0L) {
+            return Item(
+                ID_FALLBACK_RATIO,
+                LABEL_FALLBACK_RATIO,
+                passed = true,
+                detail = "환승 구간 0개 — 판단하지 않음",
+                judged = false,
+            )
+        }
         if (stats.transferEdges == 0L) {
-            return Item(ID_FALLBACK_RATIO, "환승 기본값 비율", true, "환승 구간 0개 — 판단하지 않음")
+            return Item(ID_FALLBACK_RATIO, LABEL_FALLBACK_RATIO, passed = false, detail = "환승 구간 0개 — 그래프에 환승이 없다")
         }
         val percent = stats.fallbackTransferEdges * PERCENT / stats.transferEdges
-        val detail = String.format(Locale.ROOT, "%.1f%% (기준 %.0f%% 이하)", percent, MAX_FALLBACK_PERCENT)
-        return Item(ID_FALLBACK_RATIO, "환승 기본값 비율", percent <= MAX_FALLBACK_PERCENT, detail)
+        val shown = Math.round(percent * DISPLAY_SCALE) / DISPLAY_SCALE
+        val detail = String.format(Locale.ROOT, "%.1f%% (기준 %.0f%% 이하)", shown, MAX_FALLBACK_PERCENT)
+        return Item(ID_FALLBACK_RATIO, LABEL_FALLBACK_RATIO, passed = shown <= MAX_FALLBACK_PERCENT, detail = detail)
     }
 
     /**
@@ -137,7 +160,7 @@ class SubwayGraphCheckService(
         const val MAX_ISOLATED_NODES = 0L
 
         /**
-         * 기본값 환승 비율(%) 상한 — 운영은 1,059/1,330 = 79.6% 다. 목표하는 50% 는 환승 CSV 를 보강한 뒤의 값이라
+         * 환승 기본값 비율(%) 상한 — 운영은 1,059/1,330 = 79.6% 다. 목표하는 50% 는 환승 CSV 를 보강한 뒤의 값이라
          * 지금 두면 매일 알린다. 현재값보다 5%p 넘게 뭉개졌을 때만 알린다.
          */
         const val MAX_FALLBACK_PERCENT = 85.0
@@ -175,7 +198,11 @@ class SubwayGraphCheckService(
         private const val ID_EDGES = "edges"
         private const val ID_ISOLATED_NODES = "isolated_nodes"
         private const val ID_FALLBACK_RATIO = "transfer_fallback_ratio"
+        private const val LABEL_FALLBACK_RATIO = "환승 기본값 비율"
         private const val PERCENT = 100.0
+
+        /** 비율은 소수 첫째 자리까지 보이고 그 값으로 판정한다 */
+        private const val DISPLAY_SCALE = 10.0
         private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }

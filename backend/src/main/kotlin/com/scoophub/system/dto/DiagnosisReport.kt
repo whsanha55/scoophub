@@ -2,11 +2,22 @@ package com.scoophub.system.dto
 
 import com.scoophub.system.service.SubwayGraphCheckService
 
-/** 자가진단 점검 항목 — 통과 여부와 실제 값(기준 포함) */
-data class DiagnosisItem(val id: String, val label: String, val passed: Boolean, val detail: String) {
+/** 자가진단 점검 항목 — 통과 여부와 실제 값(기준 포함). [judged] 가 거짓이면 판단할 데이터가 없다는 뜻이다 */
+data class DiagnosisItem(
+    val id: String,
+    val label: String,
+    val passed: Boolean,
+    val judged: Boolean,
+    val detail: String,
+) {
     companion object {
-        fun from(item: SubwayGraphCheckService.Item) =
-            DiagnosisItem(id = item.id, label = item.label, passed = item.passed, detail = item.detail)
+        fun from(item: SubwayGraphCheckService.Item) = DiagnosisItem(
+            id = item.id,
+            label = item.label,
+            passed = item.passed,
+            judged = item.judged,
+            detail = item.detail,
+        )
     }
 }
 

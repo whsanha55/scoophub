@@ -3,7 +3,7 @@ import { test } from "node:test";
 import "./helpers/alias-hooks.mjs";
 
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
-const { fetchDiagnosis } = await import("../src/domains/system/lib/diagnosis.ts");
+const { fetchDiagnosis, diagnosisBadge } = await import("../src/domains/system/lib/diagnosis.ts");
 
 // /api/diagnosis 클라이언트의 응답 언랩. 응답은 ApiResponse { success, data } 로 싸여 있고, 오류는 { detail } 이다.
 
@@ -28,8 +28,9 @@ async function withFetch(impl, run) {
 const report = {
   healthy: false,
   items: [
-    { id: "stations", label: "역", passed: false, detail: "0개 (기준 650개 이상)" },
-    { id: "isolated_nodes", label: "고립 노드", passed: true, detail: "0개 (기준 0개)" },
+    { id: "stations", label: "역", passed: false, judged: true, detail: "0개 (기준 650개 이상)" },
+    { id: "isolated_nodes", label: "고립 노드", passed: true, judged: true, detail: "0개 (기준 0개 이하)" },
+    { id: "transfer_fallback_ratio", label: "환승 기본값 비율", passed: true, judged: false, detail: "환승 구간 0개 — 판단하지 않음" },
   ],
   recovery: {
     summary: "빈 표에 다시 넣는다(scripts/subway/load.sql). 저장소 루트에서 한 줄씩 실행:",
@@ -63,4 +64,10 @@ test("200 이라도 실패 envelope 와 JSON 아닌 오류는 실패로 던진�
     withFetch(async () => new Response("Bad Gateway", { status: 502 }), () => fetchDiagnosis()),
     /자가진단 조회 실패 \(HTTP 502\)/,
   );
+});
+
+test("판단하지 않은 항목은 미판단 배지, 나머지는 정상·실패", () => {
+  assert.equal(diagnosisBadge({ passed: true, judged: false }), "미판단");
+  assert.equal(diagnosisBadge({ passed: true, judged: true }), "정상");
+  assert.equal(diagnosisBadge({ passed: false, judged: true }), "실패");
 });

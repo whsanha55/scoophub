@@ -167,7 +167,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
 
         // then
         assertThat(report.failures).extracting("id", "detail")
-            .containsExactly(tuple("isolated_nodes", "1개 (기준 0개)"))
+            .containsExactly(tuple("isolated_nodes", "1개 (기준 0개 이하)"))
         assertThat(report.alerted).isTrue
         verify(exactly = 1) { notifyRouter.dispatch("system", "subway-graph", any(), capture(message)) }
         assertThat(message.captured.text).contains(
@@ -192,6 +192,32 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         assertThat(report.alerted).isTrue
     }
 
+    @Test
+    fun `환승 구간이 하나도 없는 그래프(규모는 충분)에서는 비율 항목만 실패한다`() {
+        // given — 환승 구간을 지우고 열차 구간으로 채워 규모는 기준을 넘긴다
+        insertFullGraph()
+        jdbc.sql("DELETE FROM subway_edges WHERE kind = 'transfer'").update()
+        jdbc.sql(
+            """
+            INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds)
+            SELECT 10000 + i, i, i + 3, 'ride', 180 FROM generate_series(1, 1057) i
+            """.trimIndent(),
+        ).update()
+        jdbc.sql(
+            """
+            INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds)
+            SELECT 12000 + i, i + 3, i, 'ride', 180 FROM generate_series(1, 1057) i
+            """.trimIndent(),
+        ).update()
+
+        // when
+        val report = service.check()
+
+        // then — 2,118 + 2,114 = 4,232개 열차 구간만 있다
+        assertThat(report.failures).extracting("id", "detail")
+            .containsExactly(tuple("transfer_fallback_ratio", "환승 구간 0개 — 그래프에 환승이 없다"))
+    }
+
     // ── 관리 화면 ──────────────────────────────────────────────────────
 
     @Test
@@ -209,6 +235,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.items[0].passed") { value(true) }
             jsonPath("$.data.items[0].detail") { value("650개 (기준 650개 이상)") }
             jsonPath("$.data.items[4].id") { value("transfer_fallback_ratio") }
+            jsonPath("$.data.items[4].judged") { value(true) }
             jsonPath("$.data.recovery.steps.length()") { value(3) }
             jsonPath("$.data.recovery.steps[0]") { value(TRUNCATE_SQL_COMMAND) }
             jsonPath("$.data.recovery.steps[2]") { value(LOAD_SQL_COMMAND) }
@@ -231,6 +258,8 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.items[2].passed") { value(false) }
             jsonPath("$.data.items[3].passed") { value(true) }
             jsonPath("$.data.items[4].passed") { value(true) }
+            jsonPath("$.data.items[4].judged") { value(false) }
+            jsonPath("$.data.items[4].detail") { value("환승 구간 0개 — 판단하지 않음") }
             jsonPath("$.data.recovery.steps.length()") { value(2) }
             jsonPath("$.data.recovery.steps[0]") { value(COPY_SQL_COMMAND) }
             jsonPath("$.data.recovery.steps[1]") { value(LOAD_SQL_COMMAND) }

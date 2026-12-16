@@ -7,6 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RefreshCw } from "lucide-react";
 import { useHealth } from "../hooks/use-health";
 import { useDiagnosis } from "../hooks/use-diagnosis";
+import { diagnosisBadge } from "../lib/diagnosis";
+
+// 두 "정상" 배지는 같은 초록이다 — 자가진단 항목만 초록이면 서비스 상태의 "정상"이 다른 뜻처럼 보인다
+const PASSED_BADGE_CLASS = "bg-green-500/15 text-green-600 dark:text-green-400";
 
 export function HealthPanel() {
   const { health, loading, error, fetchHealth } = useHealth();
@@ -57,7 +61,10 @@ export function HealthPanel() {
 
         {health && (
           <div className="flex items-center gap-2">
-            <Badge variant={health.status === "ok" ? "default" : "destructive"}>
+            <Badge
+              variant={health.status === "ok" ? "default" : "destructive"}
+              className={health.status === "ok" ? PASSED_BADGE_CLASS : undefined}
+            >
               {health.status === "ok" ? "정상" : "오류"}
             </Badge>
           </div>
@@ -84,22 +91,21 @@ export function HealthPanel() {
         {diagnosis && (
           <>
             <ul className="space-y-1">
-              {diagnosis.items.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge
-                    variant={item.passed ? "default" : "destructive"}
-                    className={
-                      item.passed
-                        ? "bg-green-500/15 text-green-600 dark:text-green-400"
-                        : ""
-                    }
-                  >
-                    {item.passed ? "정상" : "실패"}
-                  </Badge>
-                  <span className="font-medium">{item.label}</span>
-                  <span className="text-muted-foreground">{item.detail}</span>
-                </li>
-              ))}
+              {diagnosis.items.map((item) => {
+                const state = diagnosisBadge(item);
+                return (
+                  <li key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <Badge
+                      variant={state === "실패" ? "destructive" : state === "정상" ? "default" : "outline"}
+                      className={state === "정상" ? PASSED_BADGE_CLASS : undefined}
+                    >
+                      {state}
+                    </Badge>
+                    <span className="font-medium">{item.label}</span>
+                    <span className="text-muted-foreground">{item.detail}</span>
+                  </li>
+                );
+              })}
             </ul>
             {!diagnosis.healthy && (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">

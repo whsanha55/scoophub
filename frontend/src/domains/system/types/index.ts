@@ -7,6 +7,7 @@ export interface DiagnosisItem {
   id: string;
   label: string;
   passed: boolean;
+  judged: boolean; // false 면 판단할 데이터가 없다는 뜻(빈 표의 환승 비율) — 실패로 세지 않는다
   detail: string; // 실제 값과 기준
 }
 
