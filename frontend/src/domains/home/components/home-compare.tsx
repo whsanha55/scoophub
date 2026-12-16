@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,7 +10,6 @@ import { conditionsSummary } from "../lib/format";
 import { pointFromHistory, toHistoryPoint, toTimetablePoint } from "../lib/forms";
 import type { PointItem } from "../lib/forms";
 import { HISTORY_STORAGE_KEY, appendHistory, parseHistory, storedHistory } from "../lib/history";
-import type { HistoryEntry } from "../lib/history";
 import type { KakaoMapProps } from "../lib/kakao-map";
 import { RequestSequence } from "../lib/request-sequence";
 import { decodeShareState, encodeShareState } from "../lib/share-link";
@@ -56,6 +55,12 @@ function readSharedState(): SharedState | null {
   return decodeShareState(window.location.hash);
 }
 
+// 적용한 해시를 주소에서 지운다 — 남아 있으면 입력을 고친 뒤 새로고침할 때 옛 입력이 다시 채워진다. replaceState 라
+// 기록에 새 항목을 쌓지 않는다. 검색어와 프레임워크가 남긴 history.state 는 그대로 둔다(null 이 덮어쓰지 않게).
+function clearHash() {
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+}
+
 // 사는곳 비교 화면: 핀·목적지 입력 → "이동 시간 계산" → 시간표·접근 구간·조건과 순위. 서버는 아무것도 저장하지 않고,
 // 입력과 조건은 버튼을 누를 때마다 이 브라우저의 이력(localStorage)에 남는다. 다른 기기로는 "이 입력 링크 복사"로
 // 주소 해시에 담아 넘긴다.
@@ -77,13 +82,36 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const [shareNotice, setShareNotice] = useState<ShareNotice | null>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 적용한 해시는 주소에서 지운다 — 남아 있으면 입력을 고친 뒤 새로고침할 때 옛 입력이 다시 채워진다. replaceState 라
-  // 기록에 새 항목을 쌓지 않는다. 검색어와 프레임워크가 남긴 history.state 는 그대로 둔다(null 이 덮어쓰지 않게).
-  // 읽지 못한 해시는 건드리지 않는다.
+  // 입력·조건을 입력칸에 넣는다. 지난 시간표는 다른 입력의 것이라 치운다 — 이력을 고를 때와 링크를 적용할 때 쓴다.
+  const restore = useCallback(
+    (entry: SharedState) => {
+      requests.next();
+      setPins(toItems(entry.pins));
+      setDestinations(toItems(entry.destinations));
+      setConditions(entry.conditions);
+      setResult(null);
+      setLoading(false);
+      setError(null);
+    },
+    [requests],
+  );
+
+  // 열 때 적용한 해시는 지운다. 읽지 못한 해시는 건드리지 않는다.
   useEffect(() => {
-    if (shared === null) return;
-    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    if (shared !== null) clearHash();
   }, [shared]);
+
+  // 같은 탭에 링크를 붙여넣으면 해시만 바뀌고 페이지는 다시 열리지 않는다(hashchange). 그 입력도 적용한다.
+  useEffect(() => {
+    const applyHash = () => {
+      const next = decodeShareState(window.location.hash);
+      if (next === null) return;
+      restore(next);
+      clearHash();
+    };
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, [restore]);
 
   useEffect(
     () => () => {
@@ -154,17 +182,6 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
     } finally {
       if (requests.isCurrent(id)) setLoading(false);
     }
-  };
-
-  // 이력의 입력·조건을 입력칸에 되살린다. 지난 시간표는 다른 입력의 것이라 치운다.
-  const restore = (entry: HistoryEntry) => {
-    requests.next();
-    setPins(toItems(entry.pins));
-    setDestinations(toItems(entry.destinations));
-    setConditions(entry.conditions);
-    setResult(null);
-    setLoading(false);
-    setError(null);
   };
 
   return (
