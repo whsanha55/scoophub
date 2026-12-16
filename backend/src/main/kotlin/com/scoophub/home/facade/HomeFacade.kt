@@ -78,7 +78,9 @@ class HomeFacade(
     /**
      * 지하철로 이어지지 않는 칸의 대중교통 추정 — 핀 → 목적지를 카카오 대중교통(버스 포함)으로 딱 한 번 잰다. 화면이 요청할 때만 부른다.
      * 시간표와 달리 실패를 추정값으로 바꾸지 않는다 — 이 값 하나만 보려고 누른 것이므로 그대로 알린다.
-     * 일일 상한이면 429 (카카오를 부르지 않는다), 카카오 실패는 502, 경로 없음은 빈 값이다
+     * 일일 상한이면 429 (카카오를 부르지 않는다), 카카오 실패는 502, 경로 없음은 빈 값이다.
+     * 카카오가 429 로 답한 것(카카오 쪽 무료 쿼터 소진)도 429 다 — 오늘은 더 못 잰다는 같은 사정이고, 장애(502)로 보이면
+     * 사용자는 다시 시도만 하게 된다
      */
     fun estimate(pin: HomePoint, destination: HomePoint): HomeTransitEstimate {
         val queriedAt = clock.instant()
@@ -93,6 +95,9 @@ class HomeFacade(
         } catch (e: KakaoApiException) {
             // 로그에는 상태 코드만 — 예외 메시지·좌표는 남기지 않는다
             log.warn { "home transit estimate failed. status=${e.statusCode}" }
+            if (e.statusCode == HTTP_TOO_MANY_REQUESTS) {
+                throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, TRANSIT_QUOTA_MESSAGE)
+            }
             throw ResponseStatusException(HttpStatus.BAD_GATEWAY, TRANSIT_FAILED_MESSAGE)
         }
     }

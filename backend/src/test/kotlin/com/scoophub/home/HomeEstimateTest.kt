@@ -160,6 +160,20 @@ class HomeEstimateTest @Autowired constructor(
     }
 
     @Test
+    fun `카카오가 429 를 주면 장애(502) 가 아니라 한도 소진(429) 으로 던진다`() {
+        // given — 카카오 쪽 무료 쿼터가 다 됐다(우리 일일 상한과 따로 세어지는 경우)
+        stubFailure(KakaoApiException(429, "HTTP 429"))
+
+        // when
+        val exception = assertThrows<ResponseStatusException> { facade.estimate(pin, destination) }
+
+        // then — 오늘은 더 못 잰다는 같은 안내이다. 부른 호출은 센다
+        assertThat(exception.statusCode.value()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value())
+        assertThat(exception.reason).isEqualTo("오늘 대중교통 경로 조회 한도(1000건)를 다 썼습니다. 내일 다시 시도해주세요.")
+        assertThat(usageCount(HomeApiKindEnum.TRANSIT)).isEqualTo(1)
+    }
+
+    @Test
     fun `POST estimate 는 분·탑승 구간 수(transit_sections)·조회 시각(KST)을 돌려준다`() {
         // given — JWT 검증은 실제 시계를 본다
         clock.flow()
