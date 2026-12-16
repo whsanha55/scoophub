@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocalValue } from "@/hooks/use-local-value";
 import { homeApi } from "../lib/api";
@@ -39,6 +40,14 @@ const toItems = (points: TimetablePoint[] = []) => points.map((point) => pointFr
 
 // 링크 복사 안내가 사라지기까지의 시간.
 const SHARE_STATUS_MS = 4000;
+// 클립보드를 쓸 수 없을 때(보안 접속이 아님·권한 거부)의 안내. 주소는 읽기 전용 칸에 보여 직접 복사하게 한다.
+const MANUAL_COPY_MESSAGE = "아래 주소를 복사하세요";
+
+// 링크 복사 안내. manualUrl 은 클립보드를 쓸 수 없어 직접 복사하게 보여 주는 주소다(그때만 있다).
+interface ShareNotice {
+  message: string;
+  manualUrl: string | null;
+}
 
 // 주소 해시(#s=…)에 담긴 입력. 이 화면은 로그인 확인 뒤에 클라이언트에서 마운트되므로(where-to-live-page) 첫 렌더에서
 // 주소를 읽는다. 못 읽는 해시는 null(조용히 무시하고 최근 이력으로 간다).
@@ -65,7 +74,7 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const [error, setError] = useState<string | null>(null);
   // 이력을 되살리면 진행 중이던 요청의 응답은 받지 않는다(lib/request-sequence).
   const [requests] = useState(() => new RequestSequence());
-  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [shareNotice, setShareNotice] = useState<ShareNotice | null>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 적용한 해시는 주소에서 지운다 — 남아 있으면 입력을 고친 뒤 새로고침할 때 옛 입력이 다시 채워진다. replaceState 라
@@ -82,11 +91,12 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
     [],
   );
 
-  // 안내는 잠깐 보였다가 사라진다. 다시 누르면 앞 안내의 타이머를 거둔다.
-  const showShareStatus = (message: string) => {
+  // 안내는 잠깐 보였다가 사라진다. 다시 누르면 앞 안내의 타이머를 거둔다. 직접 복사 안내는 주소 칸이 있는 동안 남는다.
+  const showNotice = (notice: ShareNotice) => {
     if (shareTimer.current !== null) clearTimeout(shareTimer.current);
-    setShareStatus(message);
-    shareTimer.current = setTimeout(() => setShareStatus(null), SHARE_STATUS_MS);
+    setShareNotice(notice);
+    shareTimer.current =
+      notice.manualUrl === null ? setTimeout(() => setShareNotice(null), SHARE_STATUS_MS) : null;
   };
 
   // 지금 입력을 주소 해시에 담은 링크를 클립보드에 복사한다. 서버로 보내는 것은 없다.
@@ -97,15 +107,15 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
       conditions,
     });
     if (encoded === null) {
-      showShareStatus("이 입력은 링크로 못 실어요");
+      showNotice({ message: "이 입력은 링크로 못 실어요", manualUrl: null });
       return;
     }
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#${encoded}`);
-      showShareStatus("링크를 복사했어요");
-    } catch {
-      showShareStatus("복사하지 못했어요");
-    }
+    const url = `${window.location.origin}${window.location.pathname}#${encoded}`;
+    // 클립보드는 보안 접속(https·localhost)에서만 있고(navigator.clipboard) 권한을 거부될 수 있다.
+    // 그때는 주소를 보여 직접 복사하게 한다.
+    const clipboard = navigator.clipboard;
+    const copied = clipboard !== undefined && (await clipboard.writeText(url).then(() => true, () => false));
+    showNotice(copied ? { message: "링크를 복사했어요", manualUrl: null } : { message: MANUAL_COPY_MESSAGE, manualUrl: url });
   };
 
   const kakaoCalls = pins.length + destinations.length;
@@ -204,9 +214,20 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
           </Button>
           {/* 복사 안내. 영역을 늘 두어야 보조 기기가 바뀐 글자를 읽는다 */}
           <p role="status" className="text-sm text-muted-foreground">
-            {shareStatus}
+            {shareNotice?.message}
           </p>
         </div>
+        {/* 클립보드를 쓸 수 없을 때: 주소를 보여 직접 복사하게 한다. 칸이 생기며 Focus 를 받아 전체가 선택된다 */}
+        {shareNotice?.manualUrl != null && (
+          <Input
+            readOnly
+            autoFocus
+            value={shareNotice.manualUrl}
+            onFocus={(event) => event.currentTarget.select()}
+            aria-label="입력 링크 주소"
+            className="font-mono text-xs"
+          />
+        )}
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           <li>카카오 길찾기를 핀 수 + 목적지 수(= {kakaoCalls}건)만큼 부릅니다.</li>
           <li>역까지 1.2km가 넘는 점의 대중교통 접근 시간은 조회 시각 기준이에요.</li>
