@@ -58,9 +58,9 @@ class SubwayGraphCheckServiceTest {
         assertThat(report.healthy).isTrue
         assertThat(report.alerted).isFalse
         assertThat(report.items).extracting("id", "detail").containsExactly(
-            tuple("stations", "654개 (기준 600개 이상)"),
-            tuple("station_nodes", "1,062개 (기준 1,000개 이상)"),
-            tuple("edges", "3,404개 (기준 3,000개 이상)"),
+            tuple("stations", "654개 (기준 650개 이상)"),
+            tuple("station_nodes", "1,062개 (기준 1,060개 이상)"),
+            tuple("edges", "3,404개 (기준 3,400개 이상)"),
             tuple("isolated_nodes", "0개 (기준 0개)"),
             tuple("transfer_fallback_ratio", "79.6% (기준 85% 이하)"),
         )
@@ -87,9 +87,9 @@ class SubwayGraphCheckServiceTest {
             """
             🩺 <b>지하철 데이터 점검</b>
             🚇 <b>지하철 표가 비었거나 깨졌다</b> — 사는곳 비교 시간표 칸이 계산되지 않는다
-            • 역 0개 (기준 600개 이상)
-            • 역-노선 노드 0개 (기준 1,000개 이상)
-            • 구간 0개 (기준 3,000개 이상)
+            • 역 0개 (기준 650개 이상)
+            • 역-노선 노드 0개 (기준 1,060개 이상)
+            • 구간 0개 (기준 3,400개 이상)
             복구 — 빈 표에 다시 넣는다(scripts/subway/load.sql):
             <code>docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load</code>
             <code>docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql</code>
@@ -117,16 +117,31 @@ class SubwayGraphCheckServiceTest {
     }
 
     @Test
-    fun `기준은 경계값을 포함한다 — 600·1,000·3,000개, 85%`() {
+    fun `기준은 경계값을 포함한다 — 650·1,060·3,400개, 85%`() {
         // given
         every { repository.stats() } returns
-            stats(stations = 600, nodes = 1_000, edges = 3_000, transfers = 100, fallbacks = 85)
+            stats(stations = 650, nodes = 1_060, edges = 3_400, transfers = 100, fallbacks = 85)
 
         // when / then
         assertThat(service.check().healthy).isTrue
 
         // given — 하나씩만 모자라도
-        every { repository.stats() } returns stats(stations = 599, nodes = 999, edges = 2_999)
+        every { repository.stats() } returns stats(stations = 649, nodes = 1_059, edges = 3_399)
+
+        // when / then
+        assertThat(service.check().failures.map { it.id }).containsExactly("stations", "station_nodes", "edges")
+    }
+
+    @Test
+    fun `노선 하나가 통째로 빠져도 걸린다 — 가장 작은 노선과 2호선`() {
+        // given — 공항철도 직통(가장 작은 노선)이 노드 3개·구간 26개와 함께 빠진 값
+        every { repository.stats() } returns stats(nodes = 1_059, edges = 3_378)
+
+        // when / then
+        assertThat(service.check().failures.map { it.id }).containsExactly("station_nodes", "edges")
+
+        // given — 2호선이 역 43개·노드 43개·구간 164개와 함께 빠진 값. 옛 기준(600·1,000·3,000)으로는 통과하던 값이다
+        every { repository.stats() } returns stats(stations = 611, nodes = 1_019, edges = 3_240)
 
         // when / then
         assertThat(service.check().failures.map { it.id }).containsExactly("stations", "station_nodes", "edges")

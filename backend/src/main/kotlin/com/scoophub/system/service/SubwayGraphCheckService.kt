@@ -100,14 +100,20 @@ class SubwayGraphCheckService(
     companion object {
         const val PURPOSE = "subway-graph"
 
-        /** 역 수 하한 — 기준을 정한 때(2026-12) 운영은 654개. 노선 개통으로 늘고 줄지는 않으니 그 아래로 8% 여유 */
-        const val MIN_STATIONS = 600L
+        /**
+         * 역 수 하한 — 기준을 정한 때(2026-12) 운영은 654개. 여유를 크게 두면 노선 몇 개가 통째로 빠져도 통과한다.
+         * 역은 환승역을 노선마다 따로 세지 않아 노선 단위 유실은 [MIN_STATION_NODES] 가 잡는다.
+         */
+        const val MIN_STATIONS = 650L
 
-        /** 역-노선 노드 하한 — 운영 1,062개. 역이나 노선이 빠지면 노드도 함께 빠진다 */
-        const val MIN_STATION_NODES = 1_000L
+        /**
+         * 역-노선 노드 하한 — 운영 1,062개. 가장 작은 노선(공항철도 직통)이 노드 3개라
+         * 어떤 노선이 통째로 빠져도 1,059 이하가 된다.
+         */
+        const val MIN_STATION_NODES = 1_060L
 
-        /** 구간(열차 + 환승) 하한 — 운영 3,404개(열차 2,074·환승 1,330). 방향마다 한 행이라 노드 수의 배수다 */
-        const val MIN_EDGES = 3_000L
+        /** 구간(열차 + 환승) 하한 — 운영 3,404개(열차 2,074·환승 1,330). 가장 작은 노선이 빠져도 구간 26개가 함께 빠진다 */
+        const val MIN_EDGES = 3_400L
 
         /** 고립 노드(어느 방향에도 구간이 없는 역-노선) 상한 — 하나면 그 역의 칸은 영원히 '—'다 */
         const val MAX_ISOLATED_NODES = 0L

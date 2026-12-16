@@ -134,7 +134,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         assertThat(report.alerted).isTrue
         verify(exactly = 1) { notifyRouter.dispatch("system", "subway-graph", any(), capture(message)) }
         assertThat(message.captured.text).contains(
-            "역 0개 (기준 600개 이상)",
+            "역 0개 (기준 650개 이상)",
             "<code>docker cp scripts/subway/. infra-postgres-1:/tmp/subway-load</code>",
             "<code>$LOAD_SQL_COMMAND</code>",
         )
@@ -199,7 +199,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.items[0].id") { value("stations") }
             jsonPath("$.data.items[0].label") { value("역") }
             jsonPath("$.data.items[0].passed") { value(true) }
-            jsonPath("$.data.items[0].detail") { value("600개 (기준 600개 이상)") }
+            jsonPath("$.data.items[0].detail") { value("650개 (기준 650개 이상)") }
             jsonPath("$.data.items[4].id") { value("transfer_fallback_ratio") }
             jsonPath("$.data.recovery.length()") { value(2) }
             jsonPath("$.data.recovery[1]") {
@@ -218,7 +218,7 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
             jsonPath("$.data.healthy") { value(false) }
             jsonPath("$.data.items[0].id") { value("stations") }
             jsonPath("$.data.items[0].passed") { value(false) }
-            jsonPath("$.data.items[0].detail") { value("0개 (기준 600개 이상)") }
+            jsonPath("$.data.items[0].detail") { value("0개 (기준 650개 이상)") }
             jsonPath("$.data.items[1].passed") { value(false) }
             jsonPath("$.data.items[2].passed") { value(false) }
             jsonPath("$.data.items[3].passed") { value(true) }
@@ -309,8 +309,8 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
     }
 
     /**
-     * 기준을 넘기는 규모의 그래프 — 역 600·노선 10·노드 1,000(1~600 은 1호선, 601~1,000 은 역 1~400 의 2호선).
-     * 구간은 이웃 노드 양방향(1,998)과 두 칸 건너 환승 양방향(1,996), 모두 기본값 아님 → 3,994개, 고립 노드 0
+     * 기준을 넘기는 규모의 그래프 — 역 650·노선 10·노드 1,060(1~650 은 1호선, 651~1,060 은 역 1~410 의 2호선).
+     * 구간은 이웃 노드 양방향(2,118)과 두 칸 건너 환승 양방향(2,116), 모두 기본값 아님 → 4,234개, 고립 노드 0
      */
     private fun insertFullGraph() {
         jdbc.sql(
@@ -322,43 +322,43 @@ class SubwayGraphDiagnosisTest @Autowired constructor(
         jdbc.sql(
             """
             INSERT INTO subway_stations (id, name, lat, lng, bjd_code, road_address)
-            SELECT i, '역' || i, 37.5, 127.0, '', '' FROM generate_series(1, 600) i
+            SELECT i, '역' || i, 37.5, 127.0, '', '' FROM generate_series(1, 650) i
             """.trimIndent(),
         ).update()
         jdbc.sql(
             """
             INSERT INTO subway_station_nodes (id, station_id, line_id, station_code)
-            SELECT i, (i - 1) % 600 + 1, (i - 1) / 600 + 1, 'N' || i FROM generate_series(1, 1000) i
+            SELECT i, (i - 1) % 650 + 1, (i - 1) / 650 + 1, 'N' || i FROM generate_series(1, 1060) i
             """.trimIndent(),
         ).update()
         jdbc.sql(
             """
             INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds)
-            SELECT i, i, i + 1, 'ride', 120 FROM generate_series(1, 999) i
+            SELECT i, i, i + 1, 'ride', 120 FROM generate_series(1, 1059) i
             """.trimIndent(),
         ).update()
         jdbc.sql(
             """
             INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds)
-            SELECT 1000 + i, i + 1, i, 'ride', 120 FROM generate_series(1, 999) i
+            SELECT 2000 + i, i + 1, i, 'ride', 120 FROM generate_series(1, 1059) i
             """.trimIndent(),
         ).update()
         jdbc.sql(
             """
             INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds)
-            SELECT 2000 + i, i, i + 2, 'transfer', 60 FROM generate_series(1, 998) i
+            SELECT 4000 + i, i, i + 2, 'transfer', 60 FROM generate_series(1, 1058) i
             """.trimIndent(),
         ).update()
         jdbc.sql(
             """
             INSERT INTO subway_edges (id, from_node_id, to_node_id, kind, duration_seconds)
-            SELECT 3000 + i, i + 2, i, 'transfer', 60 FROM generate_series(1, 998) i
+            SELECT 6000 + i, i + 2, i, 'transfer', 60 FROM generate_series(1, 1058) i
             """.trimIndent(),
         ).update()
     }
 
     companion object {
-        private const val FULL_NODES = 1_000L
+        private const val FULL_NODES = 1_060L
         private const val LOAD_SQL_COMMAND =
             "docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql"
     }
