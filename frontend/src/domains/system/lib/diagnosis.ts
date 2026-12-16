@@ -7,7 +7,13 @@ import type { DiagnosisItem, DiagnosisReport } from "../types";
 type Envelope<T> = Partial<ApiResponse<T>> & { detail?: unknown };
 
 export async function fetchDiagnosis(): Promise<DiagnosisReport> {
-  const res = await fetch("/api/diagnosis");
+  let res: Response;
+  try {
+    res = await fetch("/api/diagnosis");
+  } catch {
+    // 오프라인·프록시 불통 — 브라우저의 영문("Failed to fetch") 대신 우리말 안내로
+    throw new Error("자가진단 조회 실패 (네트워크 오류)");
+  }
   const body = (await res.json().catch(() => null)) as Envelope<DiagnosisReport> | null;
   // 로그인(401)·권한(403) 오류는 본문과 무관하게 우리말 안내로 바꾼다 — 서버나 인증 프록시가 영문 본문을 보내도
   // 사용자에게는 같은 안내가 보여야 한다.

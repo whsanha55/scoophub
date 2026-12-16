@@ -17,7 +17,7 @@ export function useDiagnosis() {
     } catch (err) {
       // 다시 점검하다 실패하면 전 결과를 치운다 — 옛 목록이 지금 상태처럼 보이면 안 된다
       setDiagnosis(null);
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(err instanceof Error ? err.message : "자가진단 조회 실패");
     } finally {
       setLoading(false);
     }

@@ -66,6 +66,21 @@ test("200 이라도 실패 envelope 와 JSON 아닌 오류는 실패로 던진�
   );
 });
 
+test("네트워크 실패(fetch 거절)는 브라우저 영문 대신 우리말 안내로 던진다", async () => {
+  const { value } = await withFetch(
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    async () => {
+      try {
+        await fetchDiagnosis();
+        return null;
+      } catch (err) {
+        return err.message;
+      }
+    },
+  );
+  assert.equal(value, "자가진단 조회 실패 (네트워크 오류)");
+});
+
 test("판단하지 않은 항목은 미판단 배지, 나머지는 정상·실패", () => {
   assert.equal(diagnosisBadge({ passed: true, judged: false }), "미판단");
   assert.equal(diagnosisBadge({ passed: true, judged: true }), "정상");
