@@ -32,6 +32,13 @@ export const DEFAULT_CONDITIONS: Conditions = {
 
 export const SORT_LABELS: Record<SortKey, string> = { max: "최대", avg: "평균", sum: "합계", diff: "차이" };
 
+// 순위 축의 이름. 조건 패널의 단추("핀 순위")·글자("특정 목적지")와 조건 요약 줄이 같은 말을 쓴다.
+// ranked 는 그 축의 순위 이름, other 는 특정 대상이 속한 반대쪽 축의 이름이다.
+export const AXIS_LABELS: Record<RankAxis, { ranked: string; other: string }> = {
+  pins: { ranked: "핀 순위", other: "목적지" },
+  destinations: { ranked: "목적지 순위", other: "핀" },
+};
+
 // 칸 묶음(한 행이나 한 열)의 집계. 연결이 없는 칸(minutes null)은 빼고 계산하고, 그런 칸이 있었는지 따로 남긴다.
 // 이어진 칸이 하나도 없으면 값은 모두 null 이다.
 export interface Aggregate {

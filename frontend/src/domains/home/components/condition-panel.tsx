@@ -7,14 +7,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { formatAggregateMinutes } from "../lib/format";
-import { SORT_LABELS, rankItems } from "../lib/timetable";
+import { AXIS_LABELS, SORT_LABELS, rankItems } from "../lib/timetable";
 import type { Conditions, RankAxis, SortKey } from "../lib/timetable";
 import type { Timetable, TimetableRequest } from "../types";
 
-const AXIS_OPTIONS: { value: RankAxis; label: string }[] = [
-  { value: "pins", label: "핀 순위" },
-  { value: "destinations", label: "목적지 순위" },
-];
+const AXIS_OPTIONS: { value: RankAxis; label: string }[] = (["pins", "destinations"] as const).map((axis) => ({
+  value: axis,
+  label: AXIS_LABELS[axis].ranked,
+}));
 
 const SORT_KEYS: SortKey[] = ["max", "avg", "sum", "diff"];
 
@@ -97,8 +97,9 @@ interface ConditionPanelProps {
 // 조건: 순위 축, 거르기 4가지, 정렬 기준. 바꾸면 받은 시간표로 바로 다시 계산한다(API 를 다시 부르지 않는다).
 export function ConditionPanel({ conditions, onChange, request, timetable }: ConditionPanelProps) {
   const items = conditions.axis === "pins" ? request.pins : request.destinations;
+  // 특정 대상은 반대쪽 축의 항목이다(핀 순위면 목적지들).
   const others = conditions.axis === "pins" ? request.destinations : request.pins;
-  const otherLabel = conditions.axis === "pins" ? "목적지" : "핀";
+  const otherLabel = AXIS_LABELS[conditions.axis === "pins" ? "destinations" : "pins"].other;
   const ranked = rankItems(timetable, conditions);
   const passing = ranked.filter((item) => item.passes).length;
   const set = (patch: Partial<Conditions>) => onChange({ ...conditions, ...patch });

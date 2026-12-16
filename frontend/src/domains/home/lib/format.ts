@@ -1,6 +1,6 @@
 // 사는곳 비교 표시 규칙. 서버 값·집계 값을 화면 글자로 바꾼다.
-import { DEFAULT_CONDITIONS, SORT_LABELS } from "./timetable";
-import type { Conditions, RankAxis } from "./timetable";
+import { AXIS_LABELS, DEFAULT_CONDITIONS, SORT_LABELS } from "./timetable";
+import type { Conditions } from "./timetable";
 import type { Access, AccessMethod, TimetableCell, TimetablePoint } from "../types";
 
 const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
@@ -8,9 +8,6 @@ const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
   TRANSIT: "대중교통",
   ESTIMATE: "추정",
 };
-
-// 순위 축의 이름. 조건 패널의 단추와 같은 말을 쓴다.
-const AXIS_RANKED_LABELS: Record<RankAxis, string> = { pins: "핀 순위", destinations: "목적지 순위" };
 
 // 이력 저장 시각은 KST 로 보인다.
 const KST = "Asia/Seoul";
@@ -60,7 +57,7 @@ export function conditionsSummary(
   others: readonly { name: string }[] = [],
 ): string | null {
   const parts: string[] = [];
-  if (conditions.axis !== DEFAULT_CONDITIONS.axis) parts.push(AXIS_RANKED_LABELS[conditions.axis]);
+  if (conditions.axis !== DEFAULT_CONDITIONS.axis) parts.push(AXIS_LABELS[conditions.axis].ranked);
   if (conditions.allWithin !== null) parts.push(`모두 ${conditions.allWithin}분 이내`);
   const target = conditions.targetIndex === null ? undefined : others[conditions.targetIndex];
   if (target !== undefined && conditions.targetWithin !== null) {
