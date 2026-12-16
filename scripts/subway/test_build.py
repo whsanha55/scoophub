@@ -93,10 +93,10 @@ try:
 except SystemExit as e:
     assert "없는역" in str(e)
 
-# 환승 구간 중 기본값(is_fallback) 비중. 2026-12-16 운영 데이터는 1,330개 중 1,059개(79.6%)였다 (#398).
-# 상한은 그 값보다 여유 있게 두고 실측 환승 시간을 더해 내린 다음 조인다. 장기 목표는 0.5 이하 —
+# 환승 구간 중 기본값(is_fallback) 비중. 2026-12-16 운영 데이터는 1,330개 중 1,059개(79.6%)였고 실측 환승 시간 행을
+# 넣어 936개(70.4%)가 됐다 (#398). 상한은 그 값보다 여유 있게 두고 비중을 더 내린 뒤 조인다. 장기 목표는 0.5 이하 —
 # 나머지 기본값 대부분은 같은 노선 일반↔급행 구간(30초)이라 그것을 어떻게 셀지부터 정해야 한다
-MAX_TRANSFER_FALLBACK_RATIO = 0.85
+MAX_TRANSFER_FALLBACK_RATIO = 0.75
 with open(Path(__file__).with_name("data") / "subway_edges.csv") as f:
     is_fallback = [e["is_fallback"] == "t" for e in csv.DictReader(f) if e["kind"] == "transfer"]
 ratio = sum(is_fallback) / len(is_fallback)
