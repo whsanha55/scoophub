@@ -112,3 +112,12 @@ export function formatKstShort(iso: string): string {
   const parts = Object.fromEntries(KST_DATE_TIME.formatToParts(date).map((part) => [part.type, part.value]));
   return `${parts.month}/${parts.day} ${KST_WEEKDAY.format(date)} ${parts.hour}:${parts.minute}`;
 }
+
+const KST_CLOCK = new Intl.DateTimeFormat("ko-KR", { timeZone: KST, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+// KST 시각 "11:12". 서버가 보내는 ISO-8601 에 오프셋이 붙어 있어 브라우저 시간대와 무관하게 같다. 파싱에 실패하면 빈 문자열.
+export function formatKstClock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return KST_CLOCK.format(date);
+}

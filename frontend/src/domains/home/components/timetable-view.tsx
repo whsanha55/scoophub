@@ -1,5 +1,22 @@
+import { useReducer } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { homeApi } from "../lib/api";
+import {
+  EMPTY_ESTIMATES,
+  ESTIMATE_RETRY_LABEL,
+  IDLE_ESTIMATE,
+  blockedReason,
+  cellKey,
+  estimateBasisLabel,
+  estimateButtonLabel,
+  estimateFailureLabel,
+  estimateReducer,
+  estimateValueLabel,
+  failureMessage,
+} from "../lib/estimate";
+import type { EstimateState, EstimateStates } from "../lib/estimate";
 import { accessMethodLabel, formatAggregateMinutes, formatDistance, kakaoTransitUrl, routeSummary } from "../lib/format";
 import { aggregate, columnCells, hasEstimatedAccess, rowCells } from "../lib/timetable";
 import type { Aggregate } from "../lib/timetable";
@@ -99,20 +116,94 @@ function KakaoMapLink({ from, to }: { from: TimetablePoint; to: TimetablePoint }
   );
 }
 
-// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시, 카카오맵 링크.
-function Cell({ cell, from, to }: { cell: TimetableCell; from?: TimetablePoint; to?: TimetablePoint }) {
-  const route = routeSummary(cell);
+// 칸의 추정 상태와 버튼에 필요한 것들. onEstimate 는 처음 누를 때와 '다시 시도' 둘 다 부른다.
+interface EstimateProps {
+  estimate: EstimateState;
+  blockedTitle: string | null;
+  onEstimate: () => void;
+}
+
+// 지하철로 이어지지 않는 칸: '—' 와 카카오맵 링크에 '대중교통 추정 보기' 버튼을 더한다. 누른 칸만 카카오 대중교통(버스 포함)으로
+// 잰다 — 화면을 열 때마다 부르지 않는다(호출당 쿼터를 쓰고 조회 시각에 따라 달라진다). 상태는 칸마다 두고 시간표를 다시 계산하면 지운다.
+function MissingCell({
+  from,
+  to,
+  estimate,
+  blockedTitle,
+  onEstimate,
+}: {
+  from?: TimetablePoint;
+  to?: TimetablePoint;
+} & EstimateProps) {
   const link = from !== undefined && to !== undefined && <KakaoMapLink from={from} to={to} />;
+  // 표 안이라 버튼만으로는 어느 칸인지 알기 어렵다 — 스크린 리더에는 칸 이름을 함께 읽어 준다
+  const cellName =
+    from !== undefined && to !== undefined ? <span className="sr-only">{` (${from.name} → ${to.name})`}</span> : null;
+  return (
+    <div className="space-y-0.5" aria-busy={estimate.status === "loading"}>
+      <span className="text-muted-foreground" title="지하철로 이어지지 않아요">
+        —<span className="sr-only">지하철로 이어지지 않음</span>
+      </span>
+      {estimate.status === "done" && (
+        <>
+          <p role="status" className="flex flex-wrap items-center gap-1 text-muted-foreground">
+            <span className="text-base font-semibold tabular-nums">{estimateValueLabel(estimate)}</span>
+            <Badge variant="outline" className="border-dashed text-muted-foreground">
+              추정
+            </Badge>
+          </p>
+          <p className="text-xs text-muted-foreground">{estimateBasisLabel(estimate.queriedAt)}</p>
+        </>
+      )}
+      {estimate.status === "failed" && (
+        <>
+          <p role="alert" className="text-xs [overflow-wrap:anywhere] text-destructive">
+            {estimateFailureLabel(estimate)}
+          </p>
+          <Button variant="outline" size="xs" onClick={onEstimate} className="cursor-pointer">
+            {ESTIMATE_RETRY_LABEL}
+            {cellName}
+          </Button>
+        </>
+      )}
+      {(estimate.status === "idle" || estimate.status === "loading") && (
+        <p>
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={onEstimate}
+            disabled={estimate.status === "loading" || blockedTitle !== null}
+            title={blockedTitle ?? undefined}
+            className="cursor-pointer disabled:cursor-not-allowed"
+          >
+            {estimateButtonLabel(estimate)}
+            {cellName}
+          </Button>
+        </p>
+      )}
+      {link && <p>{link}</p>}
+    </div>
+  );
+}
+
+// 칸 하나: 시간, 경로 요약(접근 → 노선·환승역 → 하차 → 접근)과 합계, 추정 표시, 카카오맵 링크.
+function Cell({
+  cell,
+  from,
+  to,
+  estimate,
+  blockedTitle,
+  onEstimate,
+}: {
+  cell: TimetableCell;
+  from?: TimetablePoint;
+  to?: TimetablePoint;
+} & EstimateProps) {
+  const route = routeSummary(cell);
   if (cell.minutes === null) {
-    return (
-      <div className="space-y-0.5">
-        <span className="text-muted-foreground" title="지하철로 이어지지 않아요">
-          —<span className="sr-only">지하철로 이어지지 않음</span>
-        </span>
-        {link && <p>{link}</p>}
-      </div>
-    );
+    return <MissingCell from={from} to={to} estimate={estimate} blockedTitle={blockedTitle} onEstimate={onEstimate} />;
   }
+  const link = from !== undefined && to !== undefined && <KakaoMapLink from={from} to={to} />;
   return (
     <div className={cn("space-y-0.5", cell.estimated && "text-muted-foreground")}>
       <p className="flex flex-wrap items-center gap-1">
@@ -139,7 +230,18 @@ function AggregateCells({ stats }: { stats: Aggregate }) {
 }
 
 // 행은 핀, 열은 목적지. 행 끝과 표 아래에 최대·평균·합계·차이를 붙인다(연결 없는 칸은 빼고 계산한다).
-function TimetableTable({ request, timetable }: { request: TimetableRequest; timetable: Timetable }) {
+// '—' 칸에는 추정 상태와 버튼을 붙인다 — estimates 는 시간표 한 장에 대한 칸 상태다.
+function TimetableTable({
+  request,
+  timetable,
+  estimates,
+  onEstimate,
+}: {
+  request: TimetableRequest;
+  timetable: Timetable;
+  estimates: EstimateStates;
+  onEstimate: (key: string, pinIndex: number, destinationIndex: number) => void;
+}) {
   const columnStats = timetable.destinations.map((_, index) => aggregate(columnCells(timetable, index)));
   return (
     <div className="relative overflow-x-auto rounded-xl border border-border">
@@ -178,15 +280,21 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
                     <span className="block text-xs font-normal text-muted-foreground">{MISSING_NOTE}</span>
                   )}
                 </th>
-                {cells.map((cell, destinationIndex) => (
-                  <td key={destinationIndex} className={cn("max-w-56 px-3 py-2 align-top", ROW_BORDER)}>
-                    <Cell
-                      cell={cell}
-                      from={request.pins[pinIndex]}
-                      to={request.destinations[destinationIndex]}
-                    />
-                  </td>
-                ))}
+                {cells.map((cell, destinationIndex) => {
+                  const key = cellKey(pinIndex, destinationIndex);
+                  return (
+                    <td key={destinationIndex} className={cn("max-w-56 px-3 py-2 align-top", ROW_BORDER)}>
+                      <Cell
+                        cell={cell}
+                        from={request.pins[pinIndex]}
+                        to={request.destinations[destinationIndex]}
+                        estimate={estimates[key] ?? IDLE_ESTIMATE}
+                        blockedTitle={blockedReason(estimates, key)}
+                        onEstimate={() => onEstimate(key, pinIndex, destinationIndex)}
+                      />
+                    </td>
+                  );
+                })}
                 <AggregateCells stats={stats} />
               </tr>
             );
@@ -224,8 +332,26 @@ function TimetableTable({ request, timetable }: { request: TimetableRequest; tim
   );
 }
 
-// 시간표 결과: 추정 안내, 접근 구간, 표.
+// 시간표 결과: 추정 안내, 접근 구간, 표. '—' 칸의 대중교통 추정 상태는 여기 두고, 시간표를 다시 계산하면 이 화면이 새로 마운트돼
+// (key 가 바뀐다) 상태도 새로 시작한다.
 export function TimetableView({ request, timetable }: { request: TimetableRequest; timetable: Timetable }) {
+  const [estimates, dispatch] = useReducer(estimateReducer, EMPTY_ESTIMATES);
+
+  // 누른 칸만 부른다 — 자동 호출은 없다. 버튼이 막힌 칸(상한)은 화면 단에서도 부르지 않는다.
+  const estimateCell = async (key: string, pinIndex: number, destinationIndex: number) => {
+    const pin = request.pins[pinIndex];
+    const destination = request.destinations[destinationIndex];
+    if (pin === undefined || destination === undefined) return;
+    if (blockedReason(estimates, key) !== null) return;
+    dispatch({ type: "start", key });
+    try {
+      const estimate = await homeApi.estimateCell(pin, destination);
+      dispatch({ type: "done", key, minutes: estimate.minutes, queriedAt: estimate.queried_at });
+    } catch (err) {
+      dispatch({ type: "failed", key, message: failureMessage(err) });
+    }
+  };
+
   return (
     <section aria-label="시간표" className="space-y-4">
       {hasEstimatedAccess(timetable) && (
@@ -234,7 +360,7 @@ export function TimetableView({ request, timetable }: { request: TimetableReques
         </p>
       )}
       <AccessSection request={request} timetable={timetable} />
-      <TimetableTable request={request} timetable={timetable} />
+      <TimetableTable request={request} timetable={timetable} estimates={estimates} onEstimate={estimateCell} />
     </section>
   );
 }
