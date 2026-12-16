@@ -78,10 +78,11 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 적용한 해시는 주소에서 지운다 — 남아 있으면 입력을 고친 뒤 새로고침할 때 옛 입력이 다시 채워진다. replaceState 라
-  // 기록에 새 항목을 쌓지 않는다(검색어는 그대로 둔다). 읽지 못한 해시는 건드리지 않는다.
+  // 기록에 새 항목을 쌓지 않는다. 검색어와 프레임워크가 남긴 history.state 는 그대로 둔다(null 이 덮어쓰지 않게).
+  // 읽지 못한 해시는 건드리지 않는다.
   useEffect(() => {
     if (shared === null) return;
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }, [shared]);
 
   useEffect(
