@@ -1,6 +1,9 @@
-// 핀·목적지 입력: 화면 목록의 한 줄(PointItem)과 추가·수정 창의 폼. 화면 컴포넌트는 이 함수만 쓴다.
+// 핀·목적지 입력: 화면 목록의 한 줄(PointItem)과 추가·수정 창의 폼, 이력·입력 링크 한 건에서 입력칸의 값으로. 화면 컴포넌트는 이 함수만 쓴다.
 import type { Place, TimetablePoint } from "../types";
 import type { HistoryPoint } from "./history";
+import type { SharedState } from "./share-link";
+import { DEFAULT_CONDITIONS } from "./timetable";
+import type { Conditions } from "./timetable";
 
 // 시간표 API 의 상한과 같다(핀·목적지 각각 1~10개, 이름 50자 이하).
 export const MAX_POINTS = 10;
@@ -70,6 +73,25 @@ export function pointFrom(form: PointForm, key: string): PointItem {
 // 이력의 점을 목록의 한 줄로 되살린다.
 export function pointFromHistory(point: HistoryPoint, key: string): PointItem {
   return { key, name: point.name, lat: point.lat, lng: point.lng, label: point.label || RESTORED_PLACE_LABEL };
+}
+
+// 화면 입력칸의 값. 핀·목적지는 목록 줄(PointItem)이라 key 가 있다.
+export interface SharedInput {
+  pins: PointItem[];
+  destinations: PointItem[];
+  conditions: Conditions;
+}
+
+// 이력·입력 링크 한 건을 화면 입력칸의 값으로 바꾼다(없으면 빈 입력에 기본 조건). key 는 newKey 로 만든다 — 화면 안에서만
+// 쓰는 값이라 밖에서 받고, 이 함수는 순수하다. 시간표는 부르지 않는다: 여기서는 입력칸의 값만 정하고(#395 와 같은 원칙)
+// 계산은 버튼이 한다. 열 때(최근 이력 또는 링크)와 링크를 다시 적용할 때(hashchange)가 같은 길을 쓴다.
+export function inputFromEntry(entry: SharedState | null, newKey: () => string): SharedInput {
+  if (entry === null) return { pins: [], destinations: [], conditions: DEFAULT_CONDITIONS };
+  return {
+    pins: entry.pins.map((point) => pointFromHistory(point, newKey())),
+    destinations: entry.destinations.map((point) => pointFromHistory(point, newKey())),
+    conditions: entry.conditions,
+  };
 }
 
 // 이력에 넣을 점. 요청 점에 보이던 글자(label)를 더한다. '이력에서 불러온 위치'는 주소가 아니라 자리표시자라

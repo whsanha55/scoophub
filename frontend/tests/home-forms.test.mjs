@@ -6,6 +6,7 @@ import "./helpers/alias-hooks.mjs";
 const {
   RESTORED_PLACE_LABEL,
   emptyPointForm,
+  inputFromEntry,
   pointFormFrom,
   pointFrom,
   pointFromHistory,
@@ -14,6 +15,7 @@ const {
   toTimetablePoint,
   validatePointForm,
 } = await import("../src/domains/home/lib/forms.ts");
+const { DEFAULT_CONDITIONS } = await import("../src/domains/home/lib/timetable.ts");
 
 // 핀·목적지 입력 폼: 검증과 목록 줄·요청 점으로의 변환.
 
@@ -96,4 +98,32 @@ test("'이력에서 불러온 위치'로 보이던 줄을 다시 이력에 넣�
   assert.equal(JSON.stringify(stored).includes(RESTORED_PLACE_LABEL), false);
   // 되살리면 여전히 그 말로 보인다 — 주소를 지어내지 않는다.
   assert.equal(pointFromHistory(stored, "k4").label, RESTORED_PLACE_LABEL);
+});
+
+// 이력·입력 링크 한 건 → 화면 입력칸의 값. 열 때(최근 이력 또는 링크)와 링크를 다시 적용할 때(hashchange)가 같은 길을 쓴다.
+
+test("이력·링크 한 건을 입력칸의 값으로: 핀·목적지는 새 key 의 줄, 조건은 그대로, 없으면 빈 입력", () => {
+  let seed = 0;
+  const newKey = () => `k-${(seed += 1)}`;
+  const entry = {
+    pins: [
+      { name: "집", lat: 37.5, lng: 127.1, label: "경기 성남시 분당구 판교역로 1" },
+      { name: "집 B", lat: 37.6, lng: 127.2 },
+    ],
+    destinations: [{ name: "회사", lat: 37.51, lng: 127.02 }],
+    conditions: { ...DEFAULT_CONDITIONS, axis: "destinations", allWithin: 60 },
+  };
+  const input = inputFromEntry(entry, newKey);
+  assert.deepEqual(input, {
+    pins: [
+      { key: "k-1", name: "집", lat: 37.5, lng: 127.1, label: "경기 성남시 분당구 판교역로 1" },
+      { key: "k-2", name: "집 B", lat: 37.6, lng: 127.2, label: RESTORED_PLACE_LABEL },
+    ],
+    destinations: [{ key: "k-3", name: "회사", lat: 37.51, lng: 127.02, label: RESTORED_PLACE_LABEL }],
+    conditions: entry.conditions,
+  });
+  // 입력칸의 값만 있다 — 시간표 요청·결과는 없다(시간표는 버튼이 부른다, #395 와 같은 원칙)
+  assert.deepEqual(Object.keys(input).sort(), ["conditions", "destinations", "pins"]);
+  // 되살릴 것이 없으면(이력도 링크도 없음) 빈 입력에 기본 조건
+  assert.deepEqual(inputFromEntry(null, newKey), { pins: [], destinations: [], conditions: DEFAULT_CONDITIONS });
 });

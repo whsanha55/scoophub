@@ -7,16 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLocalValue } from "@/hooks/use-local-value";
 import { homeApi } from "../lib/api";
 import { conditionsSummary } from "../lib/format";
-import { pointFromHistory, toHistoryPoint, toTimetablePoint } from "../lib/forms";
+import { inputFromEntry, toHistoryPoint, toTimetablePoint } from "../lib/forms";
 import type { PointItem } from "../lib/forms";
 import { HISTORY_STORAGE_KEY, appendHistory, parseHistory, storedHistory } from "../lib/history";
 import type { KakaoMapProps } from "../lib/kakao-map";
 import { RequestSequence } from "../lib/request-sequence";
 import { decodeShareState, encodeShareState } from "../lib/share-link";
 import type { SharedState } from "../lib/share-link";
-import { DEFAULT_CONDITIONS } from "../lib/timetable";
 import type { Conditions } from "../lib/timetable";
-import type { Timetable, TimetablePoint, TimetableRequest } from "../types";
+import type { Timetable, TimetableRequest } from "../types";
 import { ConditionPanel } from "./condition-panel";
 import { HistoryPanel } from "./history-panel";
 import { PointList } from "./point-list";
@@ -34,8 +33,6 @@ const newKey = () => {
   keySeed += 1;
   return `point-${keySeed}`;
 };
-
-const toItems = (points: TimetablePoint[] = []) => points.map((point) => pointFromHistory(point, newKey()));
 
 // 링크 복사 안내가 사라지기까지의 시간.
 const SHARE_STATUS_MS = 4000;
@@ -70,10 +67,10 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   // 화면을 열면 입력 링크(#s=…)의 입력이 있으면 그것으로, 없으면 가장 최근 이력의 입력·조건으로 시작한다(시간표는
   // 부르지 않는다). 첫 렌더부터 localStorage 값과 주소를 읽으므로 effect 없이 초기값으로 넣는다.
   const [shared] = useState(readSharedState);
-  const [initial] = useState(() => shared ?? history[0] ?? null);
-  const [pins, setPins] = useState<PointItem[]>(() => toItems(initial?.pins));
-  const [destinations, setDestinations] = useState<PointItem[]>(() => toItems(initial?.destinations));
-  const [conditions, setConditions] = useState<Conditions>(() => initial?.conditions ?? DEFAULT_CONDITIONS);
+  const [initial] = useState(() => inputFromEntry(shared ?? history[0] ?? null, newKey));
+  const [pins, setPins] = useState<PointItem[]>(() => initial.pins);
+  const [destinations, setDestinations] = useState<PointItem[]>(() => initial.destinations);
+  const [conditions, setConditions] = useState<Conditions>(() => initial.conditions);
   const [result, setResult] = useState<TimetableResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,13 +79,15 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
   const [shareNotice, setShareNotice] = useState<ShareNotice | null>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 입력·조건을 입력칸에 넣는다. 지난 시간표는 다른 입력의 것이라 치운다 — 이력을 고를 때와 링크를 적용할 때 쓴다.
+  // 링크의 입력을 입력칸에 넣는다(열 때와 같은 길, inputFromEntry). 지난 시간표는 다른 입력의 것이라 치운다 —
+  // 이력을 고를 때와 링크를 다시 적용할 때(hashchange) 쓴다.
   const restore = useCallback(
     (entry: SharedState) => {
       requests.next();
-      setPins(toItems(entry.pins));
-      setDestinations(toItems(entry.destinations));
-      setConditions(entry.conditions);
+      const input = inputFromEntry(entry, newKey);
+      setPins(input.pins);
+      setDestinations(input.destinations);
+      setConditions(input.conditions);
       setResult(null);
       setLoading(false);
       setError(null);
