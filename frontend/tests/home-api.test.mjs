@@ -99,6 +99,17 @@ test("장소 검색은 query 를 붙여 부르고, 래핑은 성공인데 data �
   );
 });
 
+test("장소 검색 결과는 한국 밖 좌표를 뺀다 — 시간표·추정 API 는 한국 밖 점을 400 으로 거절한다", async () => {
+  const korea = { place_name: "판교역", lat: 37.39, lng: 127.11 };
+  const jeju = { place_name: "제주공항", lat: 33.506, lng: 126.494 };
+  const tokyo = { place_name: "도쿄역", lat: 35.681, lng: 139.767 };
+  const sydney = { place_name: "시드니", lat: -33.868, lng: 151.209 };
+  const { value } = await withFetch(respond(200, { success: true, data: [korea, tokyo, jeju, sydney] }), () =>
+    homeApi.searchPlaces("역"),
+  );
+  assert.deepEqual(value, [korea, jeju]);
+});
+
 test("오류 메시지: 401·403 은 본문과 무관하게 우리말로, 그 밖에는 서버의 detail 을 쓴다", async () => {
   await assert.rejects(
     withFetch(respond(400, { detail: "검색어는 2자 이상 입력해주세요" }), () => homeApi.searchPlaces("판")),

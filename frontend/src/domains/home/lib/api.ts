@@ -2,6 +2,7 @@
 // 필드 이름·모양은 types/index.ts 와 여기만 바꾸면 된다. 화면 컴포넌트는 HTTP 상태를 해석하지 않는다.
 import type { ApiResponse } from "@/shared/types";
 import type { CellEstimate, EstimateRequest, Place, Timetable, TimetableRequest, TimetablePoint } from "../types";
+import { isInKorea } from "./kakao-map";
 
 const BASE = "/api/home";
 
@@ -80,9 +81,13 @@ function matchesRequest(timetable: Timetable, request: TimetableRequest): boolea
 }
 
 export const homeApi = {
+  // 시간표·추정 API 는 한국 밖 좌표를 400 으로 거절하므로 검색 결과에서도 먼저 뺀다 —
+  // 카카오 장소 검색은 해외 장소도 돌려주고, 그중 하나를 고르면 시간표 전체가 400 으로 끝난다.
   searchPlaces(query: string): Promise<Place[]> {
     const params = new URLSearchParams({ query });
-    return requireData(`${BASE}/places?${params}`, {}, "장소 검색 실패");
+    return requireData<Place[]>(`${BASE}/places?${params}`, {}, "장소 검색 실패").then((places) =>
+      places.filter((place) => isInKorea(place.lat, place.lng)),
+    );
   },
 
   // 핀 × 목적지 시간표. 부를 때마다 카카오 길찾기를 핀 수 + 목적지 수만큼 부른다(서버는 아무것도 저장하지 않는다).
