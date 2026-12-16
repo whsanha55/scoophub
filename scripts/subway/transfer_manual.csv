@@ -39,17 +39,17 @@ station,line_a,line_b,source_url,note,seconds
 공덕,공항철도,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,333
 김포공항,05호선,09호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,213
 김포공항,05호선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,236
-김포공항,05호선,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,308
+김포공항,05호선,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,308
 김포공항,05호선,서해선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,180
 김포공항,09호선,05호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,213
-김포공항,09호선,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,335
+김포공항,09호선,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,335
 김포공항,09호선,서해선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,335
 김포공항,공항철도,05호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,236
-김포공항,공항철도,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,402
+김포공항,공항철도,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,402
 김포공항,서해선,05호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,187
 김포공항,서해선,09호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,187
-김포공항,서해선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,187
-김포공항,서해선,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,187
+김포공항,서해선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,187
+김포공항,서해선,김포도시철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,187
 노량진,01호선,09호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,215
 노량진,09호선,01호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,215
 대곡,03호선,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,311
@@ -77,9 +77,9 @@ station,line_a,line_b,source_url,note,seconds
 상봉,경춘선,07호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,420
 상봉,경춘선,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,215
 서울역,01호선,04호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,214
-서울역,01호선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,956
+서울역,01호선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,956
 서울역,04호선,01호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,220
-서울역,04호선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,921
+서울역,04호선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,921
 수서,03호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,140
 수서,수인분당선,03호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,140
 시청,01호선,02호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,123
@@ -88,18 +88,18 @@ station,line_a,line_b,source_url,note,seconds
 신도림,02호선,01호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,117
 신림,02호선,신림선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,180
 신림,신림선,02호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,180
-신설동,01호선,02호선 성수지선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,300
-신설동,01호선,우이신설경전철,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,207
-연신내,06호선,03호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,343
+신설동,01호선,02호선 성수지선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,300
+신설동,01호선,우이신설경전철,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,207
+연신내,06호선,03호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 3호선→6호선은 환승 CSV 원본 값 대신 이 값을 쓰고 기본값으로 둔다,343
 왕십리,02호선,05호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,235
 왕십리,02호선,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,133
-왕십리,02호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,229
+왕십리,02호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,229
 왕십리,05호선,02호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,235
 왕십리,05호선,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,443
-왕십리,05호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,438
+왕십리,05호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,438
 왕십리,경의선,02호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,133
 왕십리,경의선,05호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,443
-왕십리,경의선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,158
+왕십리,경의선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,158
 을지로3가,02호선,03호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,159
 을지로3가,03호선,02호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,159
 을지로4가,02호선,05호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,217
@@ -111,16 +111,16 @@ station,line_a,line_b,source_url,note,seconds
 종로3가,05호선,01호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,426
 종로3가,05호선,03호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,203
 청량리,01호선,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,356
-청량리,01호선,경춘선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,356
-청량리,01호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,340
+청량리,01호선,경춘선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,356
+청량리,01호선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,340
 청량리,경의선,01호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,356
-청량리,경의선,경춘선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,145
-청량리,경의선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,145
+청량리,경의선,경춘선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,145
+청량리,경의선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,145
 초지,04호선,서해선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,438
 초지,서해선,04호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,438
 초지,서해선,수인분당선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,440
 초지,수인분당선,서해선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,440
-판교,신분당선,경강선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,58
+판교,신분당선,경강선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값. 한쪽 방향만 있어 반대 방향은 같은 값을 쓰고 기본값으로 둔다,58
 홍대입구,02호선,경의선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,405
 홍대입구,02호선,공항철도,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,508
 홍대입구,경의선,02호선,https://www.data.go.kr/data/15098252/fileData.do,서울교통공사_서울 도시철도 환승정보_20260901 최단값,405
