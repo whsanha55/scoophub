@@ -130,11 +130,14 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
       </div>
 
       <div className="space-y-2">
-        {summary !== null && (
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">조건</span> {summary}
-          </p>
-        )}
+        {/* 자리를 늘 잡아 둔다(한 줄 높이) — 조건을 고칠 때 줄이 생겼다 사라지면 버튼과 그 아래가 움직인다 */}
+        <p className="min-h-5 text-sm text-muted-foreground">
+          {summary !== null && (
+            <>
+              <span className="font-medium text-foreground">조건</span> {summary}
+            </>
+          )}
+        </p>
         <Button onClick={() => void showTimetable()} disabled={!canRun} className="cursor-pointer">
           {loading ? "이동 시간 계산 중…" : "이동 시간 계산"}
         </Button>
