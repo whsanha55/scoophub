@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 시스템: 헬스, LLM 테스트(스텁), 크롤 설정, 스케줄(런타임 반영), 알림 라우트 CRUD·발신 테스트(Telegram 스텁)·발신 이력
+# 시스템: 헬스, 자가진단, LLM 테스트(스텁), 크롤 설정, 스케줄(런타임 반영), 알림 라우트 CRUD·발신 테스트(Telegram 스텁)·발신 이력
 source "$(dirname "$0")/lib.sh"
 stub_reset
 
@@ -7,6 +7,16 @@ SUPER="$(auth "$(login super)")"
 
 step "헬스" 200 GET /api/health
 expect '.data.status' 'ok'
+
+# ---- 자가진단 ----
+# 지하철 표는 scripts/subway/load.sql 로만 채운다. E2E DB 에는 표가 비어 있거나 home-e2e 의 시험 노선도만 남아 있어
+# 기준에 한참 못 미친다 — 비어 있어도 에러 없이 지나가던 거짓 양성이 실패 항목으로 보여야 한다
+step "자가진단 결과" 200 GET /api/diagnosis "" "$SUPER"
+expect '.success' 'true'
+expect '.data.healthy' 'false'
+expect '[.data.items[] | select(.id == "stations" and .passed == false)] | length' '1'
+expect '.data.recovery[1]' 'docker exec -w /tmp/subway-load/data infra-postgres-1 psql -U jjong -d scoophub -f ../load.sql'
+expect_super_only GET /api/diagnosis
 
 # ---- LLM ----
 stub_json POST /llm/chat/completions '{"choices": [{"message": {"content": "pong"}}]}'
