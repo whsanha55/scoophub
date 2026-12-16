@@ -1,10 +1,18 @@
 // 사는곳 비교 표시 규칙. 서버 값·집계 값을 화면 글자로 바꾼다.
+import { DEFAULT_CONDITIONS, SORT_LABELS } from "./timetable";
+import type { Conditions, RankAxis } from "./timetable";
 import type { Access, AccessMethod, TimetableCell, TimetablePoint } from "../types";
 
 const ACCESS_METHOD_LABELS: Record<AccessMethod, string> = {
   WALK: "도보",
   TRANSIT: "대중교통",
   ESTIMATE: "추정",
+};
+
+// 순위 축과 그 반대쪽 축(특정 대상이 속한 축)의 이름. 조건 패널의 단추·글자와 같은 말을 쓴다.
+const AXIS_WORDS: Record<RankAxis, { ranked: string; other: string }> = {
+  pins: { ranked: "핀 순위", other: "목적지" },
+  destinations: { ranked: "목적지 순위", other: "핀" },
 };
 
 // 이력 저장 시각은 KST 로 보인다.
@@ -44,6 +52,24 @@ export function accessMethodLabel(method: AccessMethod): string {
 export function transfersLabel(transfers: number | null): string {
   if (transfers === null) return "";
   return transfers === 0 ? "환승 없음" : `환승 ${transfers}회`;
+}
+
+// 조건 요약 한 줄: 계산 전(조건 패널이 아직 없을 때) 버튼 위에 보인다. 기본값과 다른 조건만 조건 패널의 말로
+// 패널 순서(축 → 거르기 → 정렬)대로 잇고, 모두 기본값이면 null.
+// targetName 은 특정 대상(다른 축의 항목)의 이름으로, 입력 목록에서 읽어 넘긴다. 못 읽으면 축의 이름만 쓴다("특정 목적지").
+export function conditionsSummary(conditions: Conditions, targetName?: string): string | null {
+  const words = AXIS_WORDS[conditions.axis];
+  const parts: string[] = [];
+  if (conditions.axis !== DEFAULT_CONDITIONS.axis) parts.push(words.ranked);
+  if (conditions.allWithin !== null) parts.push(`모두 ${conditions.allWithin}분 이내`);
+  // 특정 대상은 대상과 분이 모두 있어야 걸린다(rankItems 의 passes)
+  if (conditions.targetIndex !== null && conditions.targetWithin !== null) {
+    parts.push(`${targetName ?? `특정 ${words.other}`} ${conditions.targetWithin}분 이내`);
+  }
+  if (conditions.diffWithin !== null) parts.push(`서로 차이 ${conditions.diffWithin}분 이내`);
+  if (conditions.maxTransfers !== null) parts.push(`환승 ${conditions.maxTransfers}회 이하`);
+  if (conditions.sortBy !== DEFAULT_CONDITIONS.sortBy) parts.push(`${SORT_LABELS[conditions.sortBy]} 순`);
+  return parts.length === 0 ? null : parts.join(" · ");
 }
 
 // 경로 한 줄의 접근 구간 이름. 역이 멀어 카카오 대중교통으로 잰 구간은 버스로 본다(추정은 칸의 "추정" 표시가 따로 있다).

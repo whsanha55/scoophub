@@ -5,6 +5,7 @@ import "./helpers/alias-hooks.mjs";
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
 const {
   accessMethodLabel,
+  conditionsSummary,
   formatAggregateMinutes,
   formatDistance,
   formatKstShort,
@@ -13,6 +14,7 @@ const {
   routeSummary,
   transfersLabel,
 } = await import("../src/domains/home/lib/format.ts");
+const { DEFAULT_CONDITIONS } = await import("../src/domains/home/lib/timetable.ts");
 
 // 사는곳 비교 표시 규칙.
 
@@ -82,5 +84,47 @@ test("카카오맵 대중교통 링크는 이름·위도·경도 순이고 이�
   assert.equal(
     kakaoTransitUrl({ name: "집 A,1", lat: 37.5, lng: 127.1 }, { name: "회사", lat: 37.4, lng: 127.2 }),
     "https://map.kakao.com/link/by/traffic/%EC%A7%91%20A%2C1,37.5,127.1/%ED%9A%8C%EC%82%AC,37.4,127.2",
+  );
+});
+
+// 계산 전에 버튼 위에 보이는 조건 요약 한 줄(기본값과 다른 조건만).
+
+test("조건 요약: 기본값이면 보이지 않는다", () => {
+  assert.equal(conditionsSummary(DEFAULT_CONDITIONS), null);
+  // 걸지 않는 조건(대상·분 중 하나만 있음)은 기본값과 같다
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, targetIndex: 1 }), null);
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, targetWithin: 30 }), null);
+});
+
+test("조건 요약: 기본값과 다른 조건만 패널의 말로 한 줄에 잇는다", () => {
+  assert.equal(
+    conditionsSummary({ ...DEFAULT_CONDITIONS, axis: "destinations", allWithin: 60, maxTransfers: 1, sortBy: "avg" }),
+    "목적지 순위 · 모두 60분 이내 · 환승 1회 이하 · 평균 순",
+  );
+  // 축(핀 순위)·정렬(최대)이 기본값이면 쓰지 않는다
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, diffWithin: 10 }), "서로 차이 10분 이내");
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, sortBy: "sum" }), "합계 순");
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, axis: "destinations" }), "목적지 순위");
+  // 0도 걸린 조건이다(비워 둔 것과 다르다)
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, maxTransfers: 0 }), "환승 0회 이하");
+  assert.equal(conditionsSummary({ ...DEFAULT_CONDITIONS, allWithin: 1.5 }), "모두 1.5분 이내");
+});
+
+test("조건 요약: 특정 대상은 대상과 분이 모두 있어야 쓰고, 다른 축의 이름으로 쓴다", () => {
+  const target = { ...DEFAULT_CONDITIONS, targetIndex: 1, targetWithin: 30 };
+  assert.equal(conditionsSummary(target), "특정 목적지 30분 이내");
+  // 대상 이름을 알 수 있으면 이름으로
+  assert.equal(conditionsSummary(target, "회사"), "회사 30분 이내");
+  // 목적지 순위면 특정 대상은 핀이다
+  assert.equal(conditionsSummary({ ...target, axis: "destinations" }, "집 A"), "목적지 순위 · 집 A 30분 이내");
+});
+
+test("조건 요약: 여러 조건은 패널의 순서(축 → 거르기 → 정렬)로 잇는다", () => {
+  assert.equal(
+    conditionsSummary(
+      { ...DEFAULT_CONDITIONS, axis: "destinations", allWithin: 60, targetIndex: 0, targetWithin: 30, diffWithin: 10, maxTransfers: 1, sortBy: "avg" },
+      "회사",
+    ),
+    "목적지 순위 · 모두 60분 이내 · 회사 30분 이내 · 서로 차이 10분 이내 · 환승 1회 이하 · 평균 순",
   );
 });

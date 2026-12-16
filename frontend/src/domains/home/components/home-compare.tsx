@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocalValue } from "@/hooks/use-local-value";
 import { homeApi } from "../lib/api";
+import { conditionsSummary } from "../lib/format";
 import { pointFromHistory, toHistoryPoint, toTimetablePoint } from "../lib/forms";
 import type { PointItem } from "../lib/forms";
 import { HISTORY_STORAGE_KEY, appendHistory, parseHistory, storedHistory } from "../lib/history";
@@ -52,6 +53,12 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
 
   const kakaoCalls = pins.length + destinations.length;
   const canRun = pins.length > 0 && destinations.length > 0 && !loading;
+  // 조건 패널은 결과가 있어야 보여서, 계산 전에는 기본값과 다른 조건을 버튼 위에 한 줄로 보인다.
+  // 특정 대상의 이름은 다른 축의 입력 목록에서 읽는다(대상이 목록 밖이면 축의 이름만 쓴다).
+  const summary = conditionsSummary(
+    conditions,
+    (conditions.axis === "pins" ? destinations : pins)[conditions.targetIndex ?? -1]?.name,
+  );
 
   const showTimetable = async () => {
     if (!canRun) return;
@@ -126,6 +133,11 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
       </div>
 
       <div className="space-y-2">
+        {summary !== null && (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">조건</span> {summary}
+          </p>
+        )}
         <Button onClick={() => void showTimetable()} disabled={!canRun} className="cursor-pointer">
           {loading ? "이동 시간 계산 중…" : "이동 시간 계산"}
         </Button>
