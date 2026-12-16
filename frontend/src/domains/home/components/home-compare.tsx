@@ -275,7 +275,13 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
 
       {result !== null && (
         <div className={loading ? "space-y-6 opacity-60" : "space-y-6"} aria-busy={loading}>
-          <TimetableView key={result.id} request={result.request} timetable={result.timetable} />
+          {/* 다시 계산 중에는 추정 버튼을 막는다 — 그때 누른 값은 새 시간표와 함께 버려지는데 카카오 호출은 그대로 쓰인다 */}
+          <TimetableView
+            key={result.id}
+            request={result.request}
+            timetable={result.timetable}
+            recalculating={loading}
+          />
           <ConditionPanel
             conditions={conditions}
             onChange={setConditions}

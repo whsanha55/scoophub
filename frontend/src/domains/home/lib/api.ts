@@ -15,6 +15,18 @@ export const INVALID_ESTIMATE_INPUT_MESSAGE = `입력값을 확인해 주세요.
 // 대중교통 추정 응답의 모양이 기대와 다를 때(화면이 잘못된 값을 보이지 않게 한다).
 export const ESTIMATE_MALFORMED_MESSAGE = "대중교통 추정 응답이 기대와 다릅니다";
 
+// HTTP 오류 응답. 상태를 함께 들고 있어 화면이 "다시 시도해도 같은 답"(429·400)인지 가린다.
+// 응답 모양이 다르거나 data 가 빈 실패는 상태가 없는 평범한 Error 다.
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 // 에러 응답은 legacy 호환 {"detail": "..."} 라서 ApiResponse 의 error 와 함께 둘 다 본다.
 type Envelope<T> = Partial<ApiResponse<T>> & { detail?: unknown };
 
@@ -48,7 +60,7 @@ async function requireData<T>(
   const res = await fetch(path, init);
   const body = (await res.json().catch(() => null)) as Envelope<T> | null;
   if (!res.ok || body?.success !== true) {
-    throw new Error(errorMessage(res.status, body, fallback, statusMessages));
+    throw new ApiError(errorMessage(res.status, body, fallback, statusMessages), res.status);
   }
   if (body.data === undefined || body.data === null) throw new Error(fallback);
   return body.data;
@@ -86,7 +98,7 @@ export const homeApi = {
   },
 
   // 지하철로 이어지지 않는 칸 하나를 카카오 대중교통(버스 포함)로 잰다. 누른 칸만, 한 번에 한 건 부른다.
-  // 429(일일 상한)·502(카카오 실패) 는 서버의 우리말 detail 을 그대로 보인다.
+  // 429(일일 상한)·502(카카오 실패) 는 서버의 우리말 detail 을 그대로 보인다(ApiError.status 로 상태도 남는다).
   async estimateCell(pin: TimetablePoint, destination: TimetablePoint): Promise<CellEstimate> {
     const estimate = await requireData<CellEstimate>(
       `${BASE}/timetable/estimate`,
