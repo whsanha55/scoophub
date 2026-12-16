@@ -160,7 +160,7 @@ class HomeEstimateTest @Autowired constructor(
     }
 
     @Test
-    fun `POST estimate 는 분·탑승 구간 수·조회 시각(KST)을 돌려준다`() {
+    fun `POST estimate 는 분·탑승 구간 수(transit_sections)·조회 시각(KST)을 돌려준다`() {
         // given — JWT 검증은 실제 시계를 본다
         clock.flow()
         stubRoute(KakaoTransitRoute(1380, 2))
@@ -169,7 +169,7 @@ class HomeEstimateTest @Autowired constructor(
         postEstimate().andExpect {
             status { isOk() }
             jsonPath("$.data.minutes") { value(23) }
-            jsonPath("$.data.transfers") { value(2) }
+            jsonPath("$.data.transit_sections") { value(2) }
             jsonPath("$.data.method") { value("transit") }
             jsonPath("$.data.queried_at") { value(matchesPattern(QUERIED_AT_PATTERN)) }
         }
@@ -185,7 +185,7 @@ class HomeEstimateTest @Autowired constructor(
         postEstimate().andExpect {
             status { isOk() }
             jsonPath("$.data.minutes") { value(nullValue()) }
-            jsonPath("$.data.transfers") { value(nullValue()) }
+            jsonPath("$.data.transit_sections") { value(nullValue()) }
             jsonPath("$.data.method") { value("transit") }
         }
     }

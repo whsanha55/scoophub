@@ -255,7 +255,7 @@ class HomeControllerTest @Autowired constructor(
             status { isOk() }
             jsonPath("$.success") { value(true) }
             jsonPath("$.data.minutes") { value(23) }
-            jsonPath("$.data.transfers") { value(1) }
+            jsonPath("$.data.transit_sections") { value(1) }
             jsonPath("$.data.method") { value("transit") }
         }.andReturn().response
 

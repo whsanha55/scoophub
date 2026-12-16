@@ -90,11 +90,11 @@ export interface EstimateRequest {
 }
 
 // POST /timetable/estimate 응답 data. 카카오 대중교통(버스 포함)의 가장 빠른 경로 — 화면이 요청할 때만 부르고 저장하지 않는다.
-// 경로가 없으면 minutes·transfers 가 null 이다.
+// 경로가 없으면 minutes·transit_sections 가 null 이다.
 export interface CellEstimate {
   minutes: number | null;
-  // 탑승 구간 수 (버스·지하철 구간마다 1)
-  transfers: number | null;
+  // 탑승 구간 수 (버스·지하철 구간마다 1) — 시간표 칸의 transfers(환승 횟수)와 다른 값이다
+  transit_sections: number | null;
   // 카카오를 부른 시각 (KST, ISO-8601)
   queried_at: string;
   method: "transit";

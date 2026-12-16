@@ -122,7 +122,7 @@ test("오류 메시지: 401·403 은 본문과 무관하게 우리말로, 그 �
 
 const pin = { name: "집 A", lat: 37.5, lng: 127.0 };
 const destination = { name: "회사", lat: 37.51, lng: 127.02 };
-const estimate = { minutes: 23, transfers: 1, queried_at: "2026-12-15T07:30:00+09:00", method: "transit" };
+const estimate = { minutes: 23, transit_sections: 1, queried_at: "2026-12-15T07:30:00+09:00", method: "transit" };
 
 test("대중교통 추정은 pin·destination 을 POST 로 보내고 data 를 그대로 돌려준다. 호출은 누른 칸 하나당 한 번", async () => {
   const { value, calls } = await withFetch(respond(200, { success: true, data: estimate }), () =>
@@ -130,8 +130,8 @@ test("대중교통 추정은 pin·destination 을 POST 로 보내고 data 를 �
   );
   assert.deepEqual(calls, [{ path: "/api/home/timetable/estimate", method: "POST", body: { pin, destination } }]);
   assert.deepEqual(value, estimate);
-  // 경로가 없으면 minutes·transfers 가 null 인 채로 성공이다
-  const noRoute = { ...estimate, minutes: null, transfers: null };
+  // 경로가 없으면 minutes·transit_sections 가 null 인 채로 성공이다
+  const noRoute = { ...estimate, minutes: null, transit_sections: null };
   const { value: empty } = await withFetch(respond(200, { success: true, data: noRoute }), () =>
     homeApi.estimateCell(pin, destination),
   );
@@ -164,6 +164,13 @@ test("대중교통 추정 오류: 400 은 우리말 안내, 429(일일 상한)·
   );
   await assert.rejects(
     withFetch(respond(200, { success: true, data: { ...estimate, method: "WALK" } }), () => homeApi.estimateCell(pin, destination)),
+    /기대와 다릅니다/,
+  );
+  // 시간표 셀의 transfers(환승 횟수)와 다른 필드다 — transfers 만 있는 응답은 받지 않는다
+  await assert.rejects(
+    withFetch(respond(200, { success: true, data: { ...estimate, transfers: 1, transit_sections: undefined } }), () =>
+      homeApi.estimateCell(pin, destination),
+    ),
     /기대와 다릅니다/,
   );
 });

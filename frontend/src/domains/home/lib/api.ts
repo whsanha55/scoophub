@@ -104,13 +104,14 @@ export const homeApi = {
 };
 
 // 응답 data 는 외부 입력이다 — 분·탑승 구간은 숫자거나 null(경로 없음), 조회 시각은 문자열, 방법은 transit 이다.
+// transit_sections 는 탑승 구간 수다 — 시간표 칸의 transfers(환승 횟수)와 다른 필드라 transfers 로 오면 받지 않는다.
 function isCellEstimate(value: unknown): value is CellEstimate {
   if (typeof value !== "object" || value === null) return false;
   const data: Record<string, unknown> = { ...value };
-  const { minutes, transfers, queried_at, method } = data;
+  const { minutes, transit_sections, queried_at, method } = data;
   return (
     (minutes === null || typeof minutes === "number") &&
-    (transfers === null || typeof transfers === "number") &&
+    (transit_sections === null || typeof transit_sections === "number") &&
     typeof queried_at === "string" &&
     method === "transit"
   );
