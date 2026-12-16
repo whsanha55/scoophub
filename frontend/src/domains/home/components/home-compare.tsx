@@ -97,7 +97,7 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
       conditions,
     });
     if (encoded === null) {
-      showShareStatus("입력이 많아 링크로 못 실어요");
+      showShareStatus("이 입력은 링크로 못 실어요");
       return;
     }
     try {

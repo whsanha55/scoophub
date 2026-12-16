@@ -47,7 +47,7 @@ function encodeConditions(conditions: Conditions): Record<string, unknown> {
   return wire;
 }
 
-// 인코딩한 해시 본문("s=…"). 최대 길이를 넘으면 null.
+// 인코딩한 해시 본문("s=…"). 최대 길이를 넘거나 디코더가 받지 않는 입력이면 null.
 export function encodeShareState(state: SharedState): string | null {
   const wire: WireState = {
     p: state.pins.map(encodePoint),
@@ -55,7 +55,10 @@ export function encodeShareState(state: SharedState): string | null {
     c: encodeConditions(state.conditions),
   };
   const encoded = SHARE_HASH_PREFIX + encodeURIComponent(JSON.stringify(wire));
-  return encoded.length > SHARE_HASH_MAX_LENGTH ? null : encoded;
+  if (encoded.length > SHARE_HASH_MAX_LENGTH) return null;
+  // 디코더가 거부하는 링크는 만들지 않는다 — 만들면 보내는 쪽은 복사했다 믿고 받는 쪽은 조용히 무시한다.
+  // 옛 이력의 50자 넘는 이름, 검색으로 고른 한국 밖 좌표가 그렇다. 두 규칙을 따로 두면 어긋나므로 돌려 읽어 확인한다.
+  return decodeShareState(`#${encoded}`) === null ? null : encoded;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

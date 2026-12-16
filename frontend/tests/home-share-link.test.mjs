@@ -68,6 +68,18 @@ test("해시는 짧은 키(p·d·c)의 JSON 을 URI 인코딩하고, 좌표는 �
   assert.deepEqual(decoded.conditions, { ...DEFAULT_CONDITIONS, axis: "destinations", allWithin: 60, maxTransfers: 0, sortBy: "avg" });
 });
 
+test("인코딩은 디코더가 받지 않는 입력(이름 50자 초과·한국 밖 좌표)을 링크로 만들지 않는다", () => {
+  // 디코더가 거부하는 링크를 만들면 보내는 쪽만 "복사했어요"를 보고 받는 쪽은 조용히 무시한다.
+  // 옛 이력의 긴 이름·검색으로 고른 한국 밖 좌표가 그렇다.
+  assert.equal(encodeShareState(state({ pins: [point("x".repeat(51), 37.5, 127.1)] })), null);
+  assert.equal(encodeShareState(state({ pins: [point("집", 32.9, 127.1)] })), null);
+  assert.equal(encodeShareState(state({ destinations: [point("회사", 37.5, 133.1)] })), null);
+  // 50자 안·한국 안은 그대로 만든다
+  const ok = encodeShareState(state({ pins: [point("x".repeat(50), 37.5, 127.1)], destinations: [point("회사", 33, 133)] }));
+  assert.notEqual(ok, null);
+  assert.equal(decodeShareState(`#${ok}`).pins[0].name.length, 50);
+});
+
 test("길이 상한: 해시가 2,000자까지는 만들고, 한 글자라도 더하면 null", () => {
   assert.equal(SHARE_HASH_MAX_LENGTH, 2000);
   // 긴 주소(ASCII)로 길이를 맞춘다
