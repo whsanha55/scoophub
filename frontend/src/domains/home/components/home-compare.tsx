@@ -215,11 +215,12 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
           <Button variant="outline" onClick={() => void copyShareLink()} disabled={!canShare} className="cursor-pointer">
             이 입력 링크 복사
           </Button>
-          {/* 복사 안내. 영역을 늘 두어야 보조 기기가 바뀐 글자를 읽는다 */}
-          <p role="status" className="text-sm text-muted-foreground">
-            {shareNotice?.message}
-          </p>
         </div>
+        {/* 안내 줄. 자리를 늘 잡아 둔다(한 줄 높이) — 버튼 옆에 두면 390px 에서 접혀 아래가 움직인다.
+            영역을 늘 두어야 보조 기기가 바뀐 글자를 읽는다 */}
+        <p role="status" className="min-h-5 text-sm text-muted-foreground">
+          {shareNotice?.message}
+        </p>
         {/* 클립보드를 쓸 수 없을 때: 주소를 보여 직접 복사하게 한다. 칸이 생기며 Focus 를 받아 전체가 선택된다 */}
         {shareNotice?.manualUrl != null && (
           <Input
