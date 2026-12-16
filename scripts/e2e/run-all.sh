@@ -13,7 +13,9 @@ RUN_DIR="$DIR/.run"
 mkdir -p "$RUN_DIR"
 
 STARTED=0
-if ! "$DIR/server.sh" status 2>/dev/null | grep -q '^app running'; then
+# -q 를 쓰지 않는다: grep 이 첫 줄에서 바로 끝나면 server.sh status 가 뒤의 compose ps 출력을 닫힌 파이프에 쓰다 실패하고
+# (pipefail) 파이프 전체가 0 이 아니다 — 실행 중인 서버를 "없다"로 보고 새로 띄운 뒤 끝에 내려 버린다.
+if ! "$DIR/server.sh" status 2>/dev/null | grep '^app running' >/dev/null; then
   "$DIR/server.sh" start || exit 1
   STARTED=1
 fi

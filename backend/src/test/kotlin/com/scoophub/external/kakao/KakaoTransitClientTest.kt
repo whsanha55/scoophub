@@ -34,6 +34,43 @@ class KakaoTransitClientTest @Autowired constructor(
     private fun findRoute() = client.minutes(126.9413, 37.4826, 126.9816, 37.4745)
 
     @Test
+    fun `가장 빠른 경로의 시간과 탑승 구간 수를 한 번의 호출로 돌려준다`() {
+        // given
+        server.expectTransit(TRANSIT_RESPONSE)
+
+        // when
+        val route = client.fastestRoute(126.9413, 37.4826, 126.9816, 37.4745)
+
+        // then — 두 번째 경로(1,830초). 걷기 아닌 구간(지하철 1 + 버스 2)이 탑승 구간이다
+        assertThat(route.seconds).isEqualTo(1830)
+        assertThat(route.transitSections).isEqualTo(3)
+        server.verify()
+    }
+
+    @Test
+    fun `경로마다 소요 시간이 같으면 탑승 구간이 적은 쪽을 고른다`() {
+        // given
+        server.expectTransit(
+            """
+            {"routes": [
+              {"properties": {"totalTime": 900}, "steps": [
+                {"properties": {"type": "BUS", "duration": 900}},
+                {"properties": {"type": "WALKING", "duration": 1}},
+                {"properties": {"type": "SUBWAY", "duration": 1}}]},
+              {"properties": {"totalTime": 900}, "steps": [{"properties": {"type": "BUS", "duration": 900}}]}
+            ]}
+            """.trimIndent(),
+        )
+
+        // when
+        val route = client.fastestRoute(126.9413, 37.4826, 126.9816, 37.4745)
+
+        // then
+        assertThat(route.transitSections).isEqualTo(1)
+        server.verify()
+    }
+
+    @Test
     fun `출발 도착 좌표를 보내 시간순이 아닌 경로 중 가장 빠른 것의 시간을 고른다`() {
         // given — routes 는 느린 것, 빠른 것, 가장 느린 것 순서다
         server.expect(requestTo(startsWith("https://dapi.kakao.com/v2/routing/publictraffic?")))

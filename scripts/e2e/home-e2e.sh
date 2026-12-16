@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 사는곳 비교: 장소 검색 → 시간표(지하철 그래프 + 점마다 카카오 도보 1번) → 요청 검증 → 일일 사용량.
+# 사는곳 비교: 장소 검색 → 시간표(지하철 그래프 + 점마다 카카오 도보 1번) → 요청 검증 → 대중교통 추정(요청 시에만 카카오 대중교통 1번) → 일일 사용량.
 # 노트는 없다(#385) — 핀·목적지는 요청 본문으로 보내고 서버는 저장하지 않는다.
 source "$(dirname "$0")/lib.sh"
 stub_reset
@@ -64,10 +64,25 @@ expect '.data.cells[0][0].estimated' 'false'
 [ "$(stub_count GET /kakao/v2/routing/walk)" = "2" ] || fail "도보는 핀 1 + 목적지 1 = 2 번 불러야 한다"
 
 step "핀이 없으면 400" 400 POST /api/home/timetable '{"pins": [], "destinations": [{"name": "회사", "lat": 37.511, "lng": 127.020}]}' "$SUPER"
+step "한국 밖 좌표면 400" 400 POST /api/home/timetable '{"pins": [{"name": "집", "lat": 40.0, "lng": 127.000}], "destinations": [{"name": "회사", "lat": 37.511, "lng": 127.020}]}' "$SUPER"
 
-# ---- 일일 사용량 — 장소 검색은 세지 않고 도보만 센다 ----
+# ---- 대중교통 추정 — 지하철로 이어지지 않는 칸을 요청 시에만 카카오 대중교통(버스 포함) 1건으로 잰다 ----
+# 본문은 칸 하나(pin → destination)다 — 시간표 본문(pins·destinations)과 모양이 다르다. expect_super_only 도 이 본문을 써야 한다:
+# 인증은 메서드 보안이라 본문을 먼저 읽어, 틀린 본문이면 401 대신 400 이 온다. 1,380초 → 23분, steps 중 걷기 아닌 구간(BUS 1개)이 탑승 구간 수다
+CELL_BODY='{"pin": {"name": "집", "lat": 37.499, "lng": 127.000}, "destination": {"name": "회사", "lat": 37.511, "lng": 127.020}}'
+stub_json GET /kakao/v2/routing/publictraffic \
+  '{"status": "OK", "routes": [{"properties": {"type": "BUS", "totalTime": 1380, "totalDistance": 8100, "fare": {"currency": "KRW", "value": 1500}}, "steps": [{"properties": {"type": "WALKING", "duration": 300, "distance": 400}}, {"properties": {"type": "BUS", "duration": 780, "distance": 7300, "vehicles": [{"id": "1001", "name": "관악01", "type": "마을버스"}]}}, {"properties": {"type": "WALKING", "duration": 300, "distance": 400}}]}]}'
+
+expect_super_only POST /api/home/timetable/estimate "$CELL_BODY"
+step "대중교통 추정" 200 POST /api/home/timetable/estimate "$CELL_BODY" "$SUPER"
+expect '.data.minutes' '23'
+expect '.data.transit_sections' '1'
+expect '.data.method' 'transit'
+[ "$(stub_count GET /kakao/v2/routing/publictraffic)" = "1" ] || fail "대중교통 추정은 누른 칸 수(1)만큼만 불러야 한다"
+
+# ---- 일일 사용량 — 장소 검색은 세지 않고 도보 2건 + 대중교통 1건을 센다 ----
 
 USAGE="$(sql "SELECT string_agg(api_kind || ':' || call_count, ',' ORDER BY api_kind) FROM home_api_usage WHERE usage_date = (now() AT TIME ZONE 'Asia/Seoul')::date")"
-[ "$USAGE" = "WALK:2" ] || fail "일일 사용량이 다르다: '$USAGE'"
+[ "$USAGE" = "TRANSIT:1,WALK:2" ] || fail "일일 사용량이 다르다: '$USAGE'"
 
 ok "home"

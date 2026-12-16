@@ -35,15 +35,23 @@ data class HomePointRequest(
     @field:Size(max = 50)
     val name: String,
 
-    @field:Schema(description = "위도 (WGS84)", example = "37.5446")
-    @field:DecimalMin("-90")
-    @field:DecimalMax("90")
+    @field:Schema(description = "위도 (WGS84), 대한민국 범위 33~39", example = "37.5446")
+    @field:DecimalMin(MIN_LAT)
+    @field:DecimalMax(MAX_LAT)
     val lat: Double,
 
-    @field:Schema(description = "경도 (WGS84)", example = "127.0559")
-    @field:DecimalMin("-180")
-    @field:DecimalMax("180")
+    @field:Schema(description = "경도 (WGS84), 대한민국 범위 124~133", example = "127.0559")
+    @field:DecimalMin(MIN_LNG)
+    @field:DecimalMax(MAX_LNG)
     val lng: Double,
 ) {
     fun toPoint() = HomePoint(name.trim(), lat, lng)
+
+    companion object {
+        /** 대한민국 범위(끝값 포함). 지하철 시간표에 쓸 점이라 이 밖은 받지 않는다 — 어차피 '—' 칸이고 카카오 쿼터만 쓴다 */
+        const val MIN_LAT = "33.0"
+        const val MAX_LAT = "39.0"
+        const val MIN_LNG = "124.0"
+        const val MAX_LNG = "133.0"
+    }
 }

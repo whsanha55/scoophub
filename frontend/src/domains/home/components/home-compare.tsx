@@ -22,7 +22,9 @@ import { PointList } from "./point-list";
 import { TimetableView } from "./timetable-view";
 
 // 받은 시간표와 그때의 요청. 이름은 요청에서 읽는다 — 입력을 고쳐도 표는 부른 때의 이름 그대로 남는다.
+// id 는 요청 번호 — 시간표마다 바뀌어 화면의 React key 로 쓰이고, 그래서 '—' 칸의 추정 상태는 다시 계산하면 지워진다.
 interface TimetableResult {
+  id: number;
   request: TimetableRequest;
   timetable: Timetable;
 }
@@ -175,7 +177,7 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
     setError(null);
     try {
       const timetable = await homeApi.timetable(request);
-      if (requests.isCurrent(id)) setResult({ request, timetable });
+      if (requests.isCurrent(id)) setResult({ id, request, timetable });
     } catch (err) {
       if (requests.isCurrent(id)) setError(err instanceof Error ? err.message : "시간표 조회 실패");
     } finally {
@@ -251,6 +253,7 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           <li>카카오 길찾기를 핀 수 + 목적지 수(= {kakaoCalls}건)만큼 부릅니다.</li>
           <li>역까지 1.2km가 넘는 점의 대중교통 접근 시간은 조회 시각 기준이에요.</li>
+          <li>지하철로 이어지지 않은 칸은 &quot;대중교통 추정 보기&quot;를 누른 칸만 카카오 대중교통(버스 포함)을 1건 부릅니다.</li>
           {(pins.length === 0 || destinations.length === 0) && <li>핀과 목적지를 하나 이상씩 넣어 주세요.</li>}
         </ul>
       </div>
@@ -272,7 +275,13 @@ export function HomeCompare({ kakaoJsKey, kakaoJsSdkUrl }: KakaoMapProps) {
 
       {result !== null && (
         <div className={loading ? "space-y-6 opacity-60" : "space-y-6"} aria-busy={loading}>
-          <TimetableView request={result.request} timetable={result.timetable} />
+          {/* 다시 계산 중에는 추정 버튼을 막는다 — 그때 누른 값은 새 시간표와 함께 버려지는데 카카오 호출은 그대로 쓰인다 */}
+          <TimetableView
+            key={result.id}
+            request={result.request}
+            timetable={result.timetable}
+            recalculating={loading}
+          />
           <ConditionPanel
             conditions={conditions}
             onChange={setConditions}

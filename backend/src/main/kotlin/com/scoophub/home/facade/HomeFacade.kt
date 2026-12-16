@@ -16,15 +16,19 @@ import com.scoophub.home.vo.HomeNearStation
 import com.scoophub.home.vo.HomePoint
 import com.scoophub.home.vo.HomePointAccess
 import com.scoophub.home.vo.HomeTimetable
+import com.scoophub.home.vo.HomeTransitEstimate
+import com.scoophub.home.vo.minutesOf
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.server.ResponseStatusException
+import java.time.Clock
 
 private val log = KotlinLogging.logger {}
 
 /**
- * 사는곳 비교에서 카카오를 부르는 작업 — 장소 검색과 시간표의 접근 구간 측정 (spring.md 2절: 외부 API 호출은 Facade).
+ * 사는곳 비교에서 카카오를 부르는 작업 — 장소 검색, 시간표의 접근 구간 측정, 지하철로 이어지지 않는 칸의 대중교통 추정
+ * (spring.md 2절: 외부 API 호출은 Facade).
  *
  * 접근 구간은 점마다 가장 가까운 역(직선거리)까지 카카오를 한 번만 부른다 — 역이 [WALK_LIMIT_M] 안이면 도보, 더 멀면 대중교통.
  * 그래서 호출은 핀 수 + 목적지 수 이하다. 실패·쿼터 소진이면 직선 공식으로 추정한다.
@@ -37,6 +41,7 @@ class HomeFacade(
     private val walkClient: KakaoWalkClient,
     private val transitClient: KakaoTransitClient,
     private val timetableService: HomeTimetableService,
+    private val clock: Clock,
 ) {
     /** 장소 검색 — 2자 미만은 400, 카카오 실패는 502. 검색어는 앞뒤 공백을 덜고 카카오에 넘긴다 */
     fun searchPlaces(query: String): List<HomePlaceResponse> {
@@ -68,6 +73,33 @@ class HomeFacade(
         val pinAccesses = pins.map { access(it, toStation = true) }
         val destinationAccesses = destinations.map { access(it, toStation = false) }
         return timetableService.timetable(graph, pinAccesses, destinationAccesses)
+    }
+
+    /**
+     * 지하철로 이어지지 않는 칸의 대중교통 추정 — 핀 → 목적지를 카카오 대중교통(버스 포함)으로 딱 한 번 잰다. 화면이 요청할 때만 부른다.
+     * 시간표와 달리 실패를 추정값으로 바꾸지 않는다 — 이 값 하나만 보려고 누른 것이므로 그대로 알린다.
+     * 일일 상한이면 429 (카카오를 부르지 않는다), 카카오 실패는 502, 경로 없음은 빈 값이다.
+     * 카카오가 429 로 답한 것(카카오 쪽 무료 쿼터 소진)도 429 다 — 오늘은 더 못 잰다는 같은 사정이고, 장애(502)로 보이면
+     * 사용자는 다시 시도만 하게 된다
+     */
+    fun estimate(pin: HomePoint, destination: HomePoint): HomeTransitEstimate {
+        val queriedAt = clock.instant()
+        if (!timetableService.reserve(HomeApiKindEnum.TRANSIT)) {
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, TRANSIT_QUOTA_MESSAGE)
+        }
+        return try {
+            val route = transitClient.fastestRoute(pin.lng, pin.lat, destination.lng, destination.lat)
+            HomeTransitEstimate(minutesOf(route.seconds), route.transitSections, queriedAt)
+        } catch (e: KakaoRouteNotFoundException) {
+            HomeTransitEstimate(null, null, queriedAt)
+        } catch (e: KakaoApiException) {
+            // 로그에는 상태 코드만 — 예외 메시지·좌표는 남기지 않는다
+            log.warn { "home transit estimate failed. status=${e.statusCode}" }
+            if (e.statusCode == HTTP_TOO_MANY_REQUESTS) {
+                throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, TRANSIT_QUOTA_MESSAGE)
+            }
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, TRANSIT_FAILED_MESSAGE)
+        }
     }
 
     /** 요청 하나의 카카오 상태 — 카카오가 막히면(429·5xx·timeout) 남은 점은 부르지 않는다. 점마다 순서대로 부르므로 timeout 이 쌓이지 않게 한다 */
@@ -130,5 +162,9 @@ class HomeFacade(
         private const val SECONDS_PER_MINUTE = 60
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val HTTP_SERVER_ERROR = 500
+
+        private const val TRANSIT_FAILED_MESSAGE = "대중교통 경로 조회에 실패했습니다"
+        private val TRANSIT_QUOTA_MESSAGE =
+            "오늘 대중교통 경로 조회 한도(${HomeApiKindEnum.TRANSIT.dailyCap}건)를 다 썼습니다. 내일 다시 시도해주세요."
     }
 }
