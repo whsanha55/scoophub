@@ -6,7 +6,7 @@ data class HomeSubwayStationRow(val id: Long, val name: String, val lat: Double,
 /** V55 subway_station_nodes + subway_lines — 노선별 역과 그 노선의 이름·배차 간격 */
 data class HomeSubwayNodeRow(val id: Long, val stationId: Long, val lineName: String, val headwaySeconds: Int)
 
-/** V55 subway_edges — 열차 이동(ride) 또는 환승 도보(transfer) 한 방향. [isFallback]: 환승 CSV 에 없는 방향이라 채운 환승 구간 */
+/** V55 subway_edges — 열차 이동(ride) 또는 환승 도보(transfer) 한 방향. [isFallback]: 기본값으로 채운 환승 구간 */
 data class HomeSubwayEdgeRow(
     val fromNodeId: Long,
     val toNodeId: Long,

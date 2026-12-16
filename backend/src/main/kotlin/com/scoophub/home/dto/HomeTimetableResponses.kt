@@ -83,7 +83,7 @@ data class HomeCellTimeResponse(
     val legs: List<HomeRideLegResponse>,
     @field:Schema(
         description = "추정 여부 — 고른 양 끝 접근 중 하나라도 공식 추정이거나, 같은 역이라 점 ↔ 점 직선 추정을 썼거나, " +
-            "경로가 기본값 환승 구간(환승 CSV 에 없는 방향)을 지나면 true",
+            "경로가 기본값으로 채운 환승 구간을 지나면 true",
         example = "false",
     )
     val estimated: Boolean,

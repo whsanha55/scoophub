@@ -20,7 +20,8 @@ import kotlin.math.sqrt
  * 노드는 노선별 역이다. 출발역의 노드에 탈 때 그 노선 배차 간격의 절반을, 환승 구간을 지날 때 갈아탈 노선 배차의 절반을 기다린다고 본다.
  * 같은 노선 안에서 갈래가 나뉘는 역([BRANCH_TURNS])은 노드를 갈래별로 나눠, 직통이 없는 갈래 사이를 환승으로 잇는다.
  * 같은 노선의 일반 ↔ 급행·직통 갈아타기(9호선 등)는 열차를 기다리지만 환승 횟수에는 넣지 않는다.
- * 기본값 환승 구간(is_fallback)을 지난 경로는 [HomeSubwayRide.fallbackTransfer] 로 알린다
+ * 기본값 환승 구간(is_fallback)을 지난 경로는 [HomeSubwayRide.fallbackTransfer] 로 알린다. 일반 ↔ 급행·직통 구간(30초 고정값)도
+ * 데이터상 기본값이라 의도적으로 포함된다 — 환승 횟수에서는 빼지만 추정 표시에는 넣는다
  */
 class HomeSubwayGraph(
     val stations: List<HomeSubwayStationRow>,

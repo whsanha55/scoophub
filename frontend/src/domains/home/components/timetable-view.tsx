@@ -429,7 +429,7 @@ export function TimetableView({
     <section aria-label="시간표" className="space-y-4">
       {hasEstimatedAccess(timetable) && (
         <p role="status" className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-          일부 칸은 걷는 시간을 카카오 길찾기 대신 직선거리로 추정했어요.
+          일부 칸은 걷는 시간을 직선거리로 추정했거나 환승 시간 기본값을 썼어요.
         </p>
       )}
       <AccessSection request={request} timetable={timetable} />
