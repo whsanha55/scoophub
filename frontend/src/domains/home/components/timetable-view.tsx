@@ -211,6 +211,9 @@ export function TimetableView({ request, timetable }: { request: TimetableReques
       )}
       <AccessSection request={request} timetable={timetable} />
       <TimetableTable request={request} timetable={timetable} />
+      <p className="text-xs text-muted-foreground">
+        시간에는 역 안 이동(승강장 2분씩)과 열차 대기(배차 간격의 절반)를 넣어서 카카오맵보다 몇 분 길게 나와요.
+      </p>
     </section>
   );
 }
