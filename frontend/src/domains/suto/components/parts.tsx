@@ -1,0 +1,195 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import type { StubInfo } from "../lib/board";
+
+// 보드 화면이 같이 쓰는 얇은 표시 부품. 필터 상태·조건식·정렬은 보드별 파일에 둔다.
+
+export interface ChipOption {
+  value: string;
+  label?: string;
+  count?: number;
+}
+
+// 건수 달린 칩 묶음. 한 개 고르기·여러 개 켜고 끄기 모두 isOn/onToggle 로 보드가 정한다.
+export function Chips({
+  label,
+  options,
+  isOn,
+  onToggle,
+}: {
+  label: string;
+  options: ChipOption[];
+  isOn: (value: string) => boolean;
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-xs text-muted-foreground">{label}</span>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={isOn(o.value)}
+          onClick={() => onToggle(o.value)}
+          className={cn(
+            "min-h-8 cursor-pointer rounded-full border px-3 text-sm transition-colors duration-200",
+            isOn(o.value) ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted",
+          )}
+        >
+          {o.label ?? o.value}
+          {o.count !== undefined && <span className="ml-1 font-mono text-xs opacity-70">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export interface StatTile {
+  label: string;
+  value: ReactNode;
+  pressed?: boolean;
+  onClick?: () => void;
+}
+
+// 요약 숫자 타일. onClick 이 있으면 누를 수 있다(장부 프리셋).
+export function Stats({ tiles }: { tiles: StatTile[] }) {
+  return (
+    <div className="flex flex-wrap gap-x-6 gap-y-3">
+      {tiles.map((t) => {
+        const body = (
+          <>
+            <b className="font-mono text-2xl font-semibold tabular-nums">{t.value}</b>
+            <span className="text-xs text-muted-foreground">{t.label}</span>
+          </>
+        );
+        return t.onClick ? (
+          <button
+            key={t.label}
+            type="button"
+            aria-pressed={t.pressed}
+            onClick={t.onClick}
+            className={cn(
+              "grid cursor-pointer justify-items-start rounded-md border px-3 py-1.5 text-left transition-colors duration-200",
+              t.pressed ? "border-foreground bg-muted" : "hover:bg-muted",
+            )}
+          >
+            {body}
+          </button>
+        ) : (
+          <div key={t.label} className="grid">{body}</div>
+        );
+      })}
+    </div>
+  );
+}
+
+// 라벨·값 목록. 값이 비면 그 줄을 뺀다.
+export function Fields({ rows }: { rows: [string, ReactNode][] }) {
+  const shown = rows.filter(([, v]) => v !== "" && v !== null && v !== undefined && v !== false);
+  if (!shown.length) return null;
+  return (
+    <dl className="grid grid-cols-1 gap-x-3 gap-y-0.5 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+      {shown.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-muted-foreground max-sm:mt-1">{k}</dt>
+          <dd className="break-words">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// 왼쪽 날짜 칸이 있는 카드(청약·데이트). stub 이 없으면 본문만.
+export function RowCard({ stub, dim, children }: { stub?: StubInfo; dim?: boolean; children: ReactNode }) {
+  return (
+    <Card size="sm" className={cn("grid gap-0 py-0", stub && "grid-cols-[78px_minmax(0,1fr)] sm:grid-cols-[100px_minmax(0,1fr)]", dim && "opacity-60")}>
+      {stub && (
+        <div
+          className={cn(
+            "flex flex-col items-center justify-center gap-0.5 border-r px-1.5 py-3 text-center",
+            stub.hot ? "bg-primary text-primary-foreground" : "bg-muted",
+          )}
+        >
+          <b className="font-mono text-base font-semibold whitespace-nowrap sm:text-lg">{stub.big}</b>
+          {stub.small && <span className={cn("text-xs", !stub.hot && "text-muted-foreground")}>{stub.small}</span>}
+          {stub.sub && <small className={cn("text-xs", !stub.hot && "text-muted-foreground")}>{stub.sub}</small>}
+        </div>
+      )}
+      <div className="grid min-w-0 content-start gap-1.5 px-4 py-3">{children}</div>
+    </Card>
+  );
+}
+
+export function Tags({ tags }: { tags: (string | false | null | undefined)[] }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {tags.filter(Boolean).map((t, i) => (
+        <span key={`${i}-${t}`} className="rounded-full bg-muted px-2 py-0.5 text-xs whitespace-nowrap">{t}</span>
+      ))}
+    </div>
+  );
+}
+
+export function ExtLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={cn("cursor-pointer font-medium text-primary hover:underline", className)}>
+      {children} ↗
+    </a>
+  );
+}
+
+export function SelectBox({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: [string, string][];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-8 cursor-pointer rounded-md border bg-background px-2 text-sm"
+      >
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>{l}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="flex min-h-8 cursor-pointer items-center gap-1.5 text-sm">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 cursor-pointer" />
+      {label}
+    </label>
+  );
+}
+
+export function Search({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+  return (
+    <input
+      type="search"
+      value={value}
+      placeholder={placeholder}
+      aria-label="검색"
+      onChange={(e) => onChange(e.target.value)}
+      className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm sm:max-w-64"
+    />
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{children}</p>;
+}

@@ -59,7 +59,7 @@ class SutoBoardService(
     /** 공개 조회에서 비공개·숨긴 보드는 없는 보드와 같게 404 */
     fun getBoard(board: String, owner: Boolean): SutoBoardRow = repository.findBoard(board)
         ?.takeIf { owner || (it.isPublic && !it.hidden) }
-        ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "board not found")
+        ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "보드를 찾을 수 없습니다")
 
     /**
      * 상품(ext_key 의 마지막 '|' 앞)마다 5번째로 싼 가격 이하 출발 전부(동점 포함).

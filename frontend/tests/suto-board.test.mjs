@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDay, formatPeriod, groupTravel, nextMonths, statusesOf } from "../src/domains/suto/lib/board.ts";
+import "./helpers/alias-hooks.mjs";
 
-const dep = (id, ext_key, price1) => ({ id, ext_key, title: ext_key.split("|")[0], url: null, data: { price1 }, start_date: ext_key.split("|")[1] });
+// 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
+const { formatDay, formatPeriod, nextMonths, statusesOf } = await import("../src/domains/suto/lib/board.ts");
+const housing = await import("../src/domains/suto/lib/housing.ts");
+const line2 = await import("../src/domains/suto/lib/line2.ts");
+const date = await import("../src/domains/suto/lib/date.ts");
+const travel = await import("../src/domains/suto/lib/travel.ts");
+const ledger = await import("../src/domains/suto/lib/ledger.ts");
 
-test("여행 항목은 ext_key 의 마지막 | 앞 상품키로 묶고 가장 싼 상품부터", () => {
-  const products = groupTravel([dep(1, "a|2027-01-02", 300000), dep(2, "b|2027-01-03", 250000), dep(3, "a|2027-01-09", 280000)]);
-  assert.deepEqual(products.map((p) => [p.key, p.min, p.deps.map((d) => d.id)]), [
-    ["b", 250000, [2]],
-    ["a", 280000, [1, 3]],
-  ]);
+const TODAY = "2026-12-18"; // 금요일
+const item = (over) => ({
+  id: 1, ext_key: "k", is_manual: false, title: "t", url: null, category: null, area: null,
+  start_date: null, end_date: null, first_seen_at: "", data: {}, mark: null, ...over,
 });
+const mark = (status, extra = {}) => ({ status, memo: "", req_state: null, req_result: null, marked_at: "", processed_at: null, data: {}, ...extra });
 
 test("날짜는 요일과 함께, 기간은 시작~끝으로 표시하고 빈 값은 빈 문자열", () => {
   assert.equal(formatDay("2027-01-09"), "1/9(토)");
@@ -19,12 +24,135 @@ test("날짜는 요일과 함께, 기간은 시작~끝으로 표시하고 빈 �
   assert.equal(formatDay(null), "");
 });
 
-test("월 필터는 이번 달부터 다섯 달, 해를 넘긴다", () => {
+test("여행 월 칩은 이번 달부터 다섯 달, 해를 넘긴다", () => {
   assert.deepEqual(nextMonths(new Date(2026, 11, 18)), ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04"]);
 });
 
 test("상태값은 보드마다 다르고 모르는 보드는 없음", () => {
-  assert.deepEqual(statusesOf("suto"), ["did", "skip", "bot"]);
+  assert.deepEqual(statusesOf("line2"), ["가볼래", "다녀옴", "패스"]);
   assert.deepEqual(statusesOf("housing"), []);
   assert.deepEqual(statusesOf("nope"), []);
+});
+
+test("청약: 무순위 기본은 수도권, 접수 날짜 칸은 D-n·접수 중·오늘 마감·공고", () => {
+  const rows = [
+    item({ id: 1, category: "apt", area: "서울", start_date: "2026-12-20", end_date: "2026-12-20" }),
+    item({ id: 2, category: "apt", area: "부산", start_date: "2026-12-18", end_date: "2026-12-18" }),
+    item({ id: 3, category: "pub", area: "서울", end_date: "2026-12-30", data: { notice: "2026-12-10", type: "행복주택(신혼희망)" } }),
+  ].map(housing.toHousingRow);
+  const f = housing.housingDefault("apt");
+  assert.deepEqual(rows.filter((r) => r.sec === "apt" && housing.housingPass(r, "apt", f, TODAY)).map((r) => r.item.id), [1]);
+  assert.deepEqual(housing.housingStub(rows[0], TODAY), { big: "D-2", small: "12/20(일)", hot: false });
+  assert.deepEqual(housing.housingStub(rows[1], TODAY), { big: "접수 중", small: "오늘 마감", hot: true });
+  assert.deepEqual(housing.housingStub(rows[2], TODAY), { big: "공고", small: "12/10(목)" });
+  assert.equal(housing.pubKind(rows[2]), "신혼희망");
+  assert.equal(housing.eok("44,831"), "4.48억");
+});
+
+test("청약: 알림 기준만은 ok 로 거른다(공개 조회에는 ok 가 없어 오너만 쓴다)", () => {
+  const [a, b] = [item({ id: 1, category: "sale", data: { ok: true } }), item({ id: 2, category: "sale" })].map(housing.toHousingRow);
+  const f = { ...housing.housingDefault("sale"), ok: true };
+  assert.equal(housing.housingPass(a, "sale", f, TODAY), true);
+  assert.equal(housing.housingPass(b, "sale", f, TODAY), false);
+});
+
+test("2호선: 기본은 등급 상·중, 상 먼저(같으면 끝나는 순), 패스 숨김", () => {
+  const rows = [
+    item({ id: 1, end_date: "2027-01-10", data: { lv: "중" } }),
+    item({ id: 2, end_date: "2027-01-20", data: { lv: "상" } }),
+    item({ id: 3, end_date: "2027-01-05", data: { lv: "하" } }),
+    item({ id: 4, end_date: "2027-01-01", data: { lv: "상" }, mark: mark("패스") }),
+    item({ id: 5, end_date: "2027-01-02", data: { lv: "상" } }),
+  ].map(line2.toLine2Row);
+  assert.deepEqual(line2.line2View(rows, line2.LINE2_DEFAULT, TODAY).map((r) => r.item.id), [5, 2, 1]);
+  assert.deepEqual(line2.line2View(rows, { ...line2.LINE2_DEFAULT, status: "패스" }, TODAY).map((r) => r.item.id), [4]);
+  assert.deepEqual(line2.line2View(rows, { ...line2.LINE2_DEFAULT, sort: "e", level: "전체" }, TODAY).map((r) => r.item.id), [5, 3, 1, 2]);
+});
+
+test("2호선: 오늘(금) 저녁은 평일 저녁 여는 곳, 이번 주말은 토·일에 하는 주말 행사", () => {
+  const tabs = line2.line2Tabs(TODAY);
+  const [eve, wkend, past] = [
+    item({ data: { wkEve: true } }),
+    item({ start_date: "2026-12-20", data: { wkend: true } }),
+    item({ end_date: "2026-12-18", data: { wkend: true } }),
+  ].map(line2.toLine2Row);
+  assert.equal(tabs.tonight(eve), true);
+  assert.equal(tabs.tonight(wkend), false);
+  assert.equal(tabs.weekend(wkend), true);
+  assert.equal(tabs.weekend(past), false);
+});
+
+test("2호선: 일요일의 이번 주말은 어제(토)와 오늘", () => {
+  const tabs = line2.line2Tabs("2026-12-20");
+  const [today, nextSat] = [
+    item({ end_date: "2026-12-20", data: { wkend: true } }),
+    item({ start_date: "2026-12-26", data: { wkend: true } }),
+  ].map(line2.toLine2Row);
+  assert.equal(tabs.weekend(today), true);
+  assert.equal(tabs.weekend(nextSat), false);
+});
+
+test("데이트: 마감순은 신청 마감 → 방문 시작 → 방문 끝, 신청 마감 지난 것과 패스는 숨김", () => {
+  const rows = [
+    item({ id: 1, data: { visitEnd: "2026-12-31" } }),
+    item({ id: 2, data: { applyEnd: "2026-12-25", visitEnd: "2027-01-10" } }),
+    item({ id: 3, start_date: "2026-12-22", data: { visitEnd: "2027-02-01" } }),
+    item({ id: 4, data: { applyEnd: "2026-12-10", visitEnd: "2027-01-10" } }),
+    item({ id: 5, data: { applyEnd: "2026-12-10", visitEnd: "2027-01-10" }, mark: mark("신청함") }),
+    item({ id: 6, data: { applyEnd: "2026-12-20" }, mark: mark("패스") }),
+  ].map(date.toDateRow);
+  assert.deepEqual(date.dateView(rows, date.DATE_DEFAULT, TODAY).map((r) => r.item.id), [3, 2, 1, 5]);
+  assert.deepEqual(date.dateStub(rows[1], TODAY), { big: "D-7", small: "신청 마감", sub: "12/25(금)", hot: false });
+  assert.deepEqual(date.dateStub(rows[0], TODAY), { big: "진행 중", small: "끝", sub: "12/31(목)" });
+  assert.deepEqual(date.dateStub(date.toDateRow(item({})), TODAY), { big: "상시" });
+});
+
+test("여행: 상품을 묶어 최저가 출발을 대표로, 가격순 기본, 패스 출발은 숨기고 연차로 거른다", () => {
+  const dep = (id, key, dep, price1, leave, m = null) =>
+    item({ id, ext_key: `${key}|${dep}`, start_date: dep, category: "에어텔", area: "오사카", data: { price1, leave, days: 3, nation: "일본" }, mark: m });
+  const products = travel.groupTravel([
+    dep(1, "a", "2027-01-02", 300000, 1), dep(2, "b", "2027-01-03", 250000, 2, mark("패스")),
+    dep(3, "a", "2027-01-09", 280000, 2), dep(4, "b", "2027-01-10", 260000, 1),
+    item({ id: 9, ext_key: "mn-1", title: "가격 없음" }),
+  ]);
+  assert.equal(products.length, 2);
+  const view = travel.travelView(products, travel.TRAVEL_DEFAULT, { flight: 300000, room: 100000 });
+  assert.deepEqual(view.map((p) => [p.key, p.best.item.id]), [["b", 4], ["a", 3]]);
+  const leave1 = travel.travelView(products, { ...travel.TRAVEL_DEFAULT, leave: "1" }, null);
+  assert.deepEqual(leave1.map((p) => [p.key, p.best.item.id]), [["b", 4], ["a", 1]]);
+  assert.equal(travel.discountOf({ flight: 300000, room: 100000 }, products[0], products[0].deps[0]), 25); // 3일 기준 40만(항공 30만 + 1박 5만 × 2박) 대비 30만
+});
+
+test("장부: 기본은 응모완료·넘김·당첨, 응모일 최신순, 빈 응모일은 뒤로, 마감 지난 후보는 숨김", () => {
+  const row = (id, status, at, extra = {}) => item({ id, ext_key: String(id), data: { status, at, ...extra } });
+  const rows = ledger.ledgerVisible([
+    row(1, "응모완료", "2026-12-17 10:00"), row(2, "넘김", "2026-12-18 09:00"), row(3, "낙첨", "2026-12-18 11:00"),
+    row(4, "당첨", ""), row(5, "후보", "", { end: "2026-12-01" }),
+  ].map(ledger.toLedgerRow), TODAY);
+  assert.deepEqual(rows.map((r) => r.item.id), [1, 2, 3, 4]);
+  assert.deepEqual(ledger.ledgerView(rows, ledger.LEDGER_DEFAULT, TODAY).map((r) => r.item.id), [2, 1, 4]);
+  assert.equal(ledger.sutoUrl(rows[0]), "https://www.suto.co.kr/cpevent/1");
+});
+
+test("장부: 결정 버튼은 넘김·보류·후보·다시 볼 버림에만, 후보는 제외 하나", () => {
+  const row = (status, extra = {}, m = null) => ledger.toLedgerRow(item({ data: { status, ...extra }, mark: m }));
+  const keys = (r) => ledger.decisionsFor(r, TODAY)?.map(([k, label]) => `${k}:${label}`) ?? null;
+  assert.deepEqual(keys(row("넘김")), ["did:내가 했어요", "skip:안 할래요", "bot:봇이 해 줘"]);
+  assert.deepEqual(keys(row("후보")), ["skip:제외"]);
+  assert.deepEqual(keys(row("버림", { end: "2026-12-30", what: "봇 규칙" })), ["did:내가 했어요", "bot:봇이 해 줘", "skip:안 볼래요"]);
+  assert.equal(keys(row("버림", { end: "2026-12-30", what: "오너가 버림" })), null);
+  assert.equal(keys(row("응모완료")), null);
+  assert.equal(keys(row("당첨")), null);
+});
+
+test("장부 요약 타일: 오너 할 일은 마감 안 지난 넘김, 다시 볼 버림은 마감 전 봇 규칙 버림", () => {
+  const rows = [
+    { status: "넘김", end: "2026-12-30" }, { status: "넘김", end: "2026-12-01" }, { status: "버림", end: "" },
+    { status: "응모완료", at: "2026-12-18 08:00", result: "2026-12-20" },
+  ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
+  const count = (key) => ledger.LEDGER_PRESETS.find((p) => p.key === key).count(rows, TODAY);
+  assert.equal(count("todo"), 1);
+  assert.equal(count("redo"), 1);
+  assert.equal(count("today"), 1);
+  assert.equal(count("rweek"), 1);
 });

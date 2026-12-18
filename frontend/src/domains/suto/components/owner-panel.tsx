@@ -12,8 +12,20 @@ interface OwnerPanelProps {
   onChangeSetting: (key: string, value: unknown) => Promise<string | null>;
 }
 
+// 설정 키의 화면 이름. fields(자동화가 쓰는 필드 규칙)는 편집 목록에서 뺀다.
+const SETTING_LABELS: Record<string, string> = {
+  base: "기준가 (항공 1인·숙소 1박, 원)",
+  avg: "최근 14일 평균 1인가 (나라|종류|일수)",
+  seen_upto: "여기까지 봤어요 시점",
+  avail: "내 가능 일정",
+  state: "자동화 상태",
+};
+const HIDDEN_SETTINGS = new Set(["fields"]);
+const settingLabel = (key: string) => SETTING_LABELS[key] ?? SETTING_LABELS[key.split(".")[0] ?? ""] ?? key;
+
 // 오너 전용: 마지막 자동화 반영 이후 오류, 보드 설정(JSON), 항목 직접 추가.
 export function OwnerPanel({ settings, errors, onCreate, onChangeSetting }: OwnerPanelProps) {
+  const editable = Object.entries(settings).filter(([key]) => !HIDDEN_SETTINGS.has(key));
   return (
     <div className="space-y-3 rounded-lg border p-3 text-sm">
       {errors.length > 0 && (
@@ -30,9 +42,9 @@ export function OwnerPanel({ settings, errors, onCreate, onChangeSetting }: Owne
         </section>
       )}
       <details>
-        <summary className="cursor-pointer font-semibold">설정 ({Object.keys(settings).length})</summary>
+        <summary className="cursor-pointer font-semibold">설정 ({editable.length})</summary>
         <div className="mt-2 space-y-3">
-          {Object.entries(settings).map(([key, value]) => (
+          {editable.map(([key, value]) => (
             <SettingEditor key={key} name={key} value={value} onSave={onChangeSetting} />
           ))}
           <SettingEditor name="" value={{}} onSave={onChangeSetting} />
@@ -72,7 +84,12 @@ function SettingEditor({
 
   return (
     <div className="space-y-1">
-      {name ? <p className="font-mono text-xs">{name}</p> : (
+      {name ? (
+        <p className="text-xs">
+          {settingLabel(name)}
+          {settingLabel(name) !== name && <span className="ml-1 font-mono text-muted-foreground">{name}</span>}
+        </p>
+      ) : (
         <Input value={key} placeholder="새 설정 키" aria-label="새 설정 키" onChange={(e) => setKey(e.target.value)} className="h-8" />
       )}
       <textarea
