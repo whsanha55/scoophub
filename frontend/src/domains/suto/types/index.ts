@@ -54,4 +54,5 @@ export interface SutoBoardError {
 export interface SutoMarkInput {
   status: string | null;
   memo?: string;
+  data?: Record<string, unknown>; // 기존 data 에 합친다(데이트 calReq 등)
 }

@@ -98,21 +98,22 @@ export interface Line2Filter {
   status: string;
   free: boolean;
   hidePass: boolean;
+  unseen: boolean; // 안 본 것만(오너)
   q: string;
 }
 
 export const LINE2_DEFAULT: Line2Filter = {
-  level: "상·중", area: "", tab: "all", kind: "전체", sort: "g", status: "전체", free: false, hidePass: true, q: "",
+  level: "상·중", area: "", tab: "all", kind: "전체", sort: "g", status: "전체", free: false, hidePass: true, unseen: false, q: "",
 };
 
-// line2-board.html:177-183. 내가 표시한 것을 볼 때는 등급으로 숨기지 않는다.
-export function line2View(rows: Line2Row[], f: Line2Filter, today: string): Line2Row[] {
+// line2-board.html:177-183. 내가 표시한 것을 볼 때는 등급·안 본 것만으로 숨기지 않는다. upto 는 오너의 seen_upto
+export function line2View(rows: Line2Row[], f: Line2Filter, today: string, upto = ""): Line2Row[] {
   const tabs = line2Tabs(today);
   const mine = LINE2_STATUSES.includes(f.status);
   const q = f.q.trim().toLowerCase();
   const v = rows.filter((r) => {
     const st = markOf(r.item);
-    return (mine || inLevel(r, f.level))
+    return (mine || (inLevel(r, f.level) && (!f.unseen || line2New(r, upto))))
       && (!f.area || r.area === f.area)
       && tabs[f.tab](r)
       && (f.kind === "전체" || r.kind === f.kind)
@@ -141,3 +142,14 @@ export function line2Period(r: Line2Row, today: string): string {
 }
 
 export const line2DaysLeft = (r: Line2Row, today: string): number | null => (r.end ? daysBetween(today, r.end) : null);
+
+// 봤음·신규(line2-board.html:141-144). upto = line2/seen_upto(오너 설정, data.first 와 문자열 비교).
+// 봤음 = "여기까지 봤어요"를 누를 때까지 들어온 것. 신규(안 본 것) = 그 뒤에 들어왔고 아직 표시 안 한 것
+export const line2Seen = (r: Line2Row, upto: string): boolean => !!upto && r.first <= upto;
+export const line2New = (r: Line2Row, upto: string): boolean => !markOf(r.item) && r.first > upto;
+
+// line2-board.html:211 지금 시각이 아니라 이 화면에 실린 가장 늦은 first 까지 — 열어 둔 사이 들어온 것은 안 본 것으로 남음
+export const seenUptoAfter = (rows: Line2Row[], upto: string): string =>
+  rows.reduce((m, r) => (r.first > m ? r.first : m), upto);
+
+export const seenUptoOf = (v: unknown): string => (typeof v === "string" ? v : "");

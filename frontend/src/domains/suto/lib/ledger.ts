@@ -171,3 +171,59 @@ export function decisionsFor(r: LedgerRow, today: string): [Decision, string][] 
   if (r.status === "넘김" || r.status === "보류") return DECISIONS;
   return null;
 }
+
+// 설정 스위치(ledger.html:395-454). 페이지는 suto/req({키: {v, at}})만 쓰고, 자동화가 반영한 뒤
+// suto/now(현재값 + applied{키: 반영한 요청 at} + ig_next epoch초 + ig_open)를 쓴다. 스위치 켜짐 = 값이 false
+export type LedgerReq = Record<string, { v: unknown; at: string }>;
+export type LedgerNow = Record<string, unknown> & { applied?: Record<string, string> };
+export const LEDGER_SWITCHES: [key: string, label: string, tip: string][] = [
+  ["tag_off", "친구 태그", "끄면: 친구 태그가 필수인 이벤트는 봇이 응모하지 않고 '오너 할 일'(디스코드 카드 + 슈투 임시저장)로 넘겨요. 주최 계정 태그나 태그가 필요 없는 이벤트는 그대로 응모해요. 켜면 다시 지인 1명을 태그해 응모해요. 디스코드에 '태그 꺼'/'태그 켜'라고 써도 돼요."],
+  ["ig_paused", "인스타 응모", ""],
+];
+export const IG_STEP = 1800; // 30분
+
+const objOf = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+export const ledgerNowOf = (v: unknown): LedgerNow | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as LedgerNow) : null);
+export const ledgerReqOf = (v: unknown): LedgerReq => objOf(v) as LedgerReq;
+
+// 아직 반영 안 된 요청이면 그 값, 아니면 현재값
+export function switchState(key: string, now: LedgerNow, req: LedgerReq): { on: boolean; pending: boolean } {
+  const r = req[key];
+  const pending = !!r && r.at !== now.applied?.[key] && r.v !== now[key];
+  return { on: !(pending ? r.v : now[key]), pending };
+}
+
+// 아직 반영 안 된 다음 묶음 요청(epoch초) 또는 null
+export function igPending(now: LedgerNow, req: LedgerReq): number | null {
+  const r = req.ig_next;
+  return r && r.at !== now.applied?.ig_next && typeof r.v === "number" ? r.v : null;
+}
+
+// 누를 때마다 쌓이고, 이미 지난 시각이면 지금부터(ledger.html:443-445)
+export function igShifted(now: LedgerNow, req: LedgerReq, nowSec: number, delta: number): number {
+  const base = igPending(now, req) ?? num(now.ig_next) ?? 0;
+  return Math.max(base, nowSec) + delta;
+}
+
+const hhmm = (t: Date) => `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+
+// ledger.html:403-422 " · 마지막 어제 21:10 · 다음 묶음 22:30". 회차·묶음 끝에만 갱신되니 지났으면 "곧"
+export function igNextText(now: LedgerNow, at: Date): string {
+  if (now.ig_open) return " · 마지막 지금 진행 중";
+  let out = "";
+  const last = str(now.ig_last);
+  if (last) {
+    const [d = "", hm = ""] = last.split(" ");
+    const day = (ms: number) => new Date(ms).toLocaleDateString("sv-SE");
+    out += ` · 마지막 ${d === day(at.getTime()) ? "" : d === day(at.getTime() - 864e5) ? "어제 " : `${d.slice(5)} `}${hm}`;
+  }
+  const next = num(now.ig_next);
+  if (next === null) return out;
+  const t = new Date(next * 1000);
+  if (t <= at) return `${out} · 다음 묶음 곧`;
+  const day = t.toDateString() === at.toDateString() ? "" : "내일 ";
+  const h = t.getHours();
+  return `${out} · 다음 묶음 ${day}${h >= 2 && h < 6 ? "06:00 이후" : hhmm(t)}`; // 02~05시는 인스타 자동화 쉼
+}
+
+export const igPendingText = (p: number, at: Date): string => (p * 1000 <= at.getTime() ? "바로" : `${hhmm(new Date(p * 1000))}로`);
