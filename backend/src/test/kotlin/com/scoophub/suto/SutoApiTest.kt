@@ -44,7 +44,7 @@ class SutoApiTest @Autowired constructor(
         mockMvc.get("/api/suto/boards").andExpect {
             status { isOk() }
             jsonPath("$.data.length()") { value(4) }
-            jsonPath("$.data[*].board") { value(contains("housing", "line2", "date", "travel")) }
+            jsonPath("$.data[*].board") { value(contains("date", "travel", "line2", "housing")) }
         }
         mockMvc.get("/api/suto/boards/suto/items").andExpect {
             status { isNotFound() }
@@ -186,7 +186,7 @@ class SutoApiTest @Autowired constructor(
         }
         mockMvc.get("/api/suto/owner/boards") { header("Authorization", superBearer) }.andExpect {
             jsonPath("$.data.length()") { value(5) }
-            jsonPath("$.data[4].error_count") { value(1) }
+            jsonPath("$.data[0].error_count") { value(1) }
         }
     }
 
