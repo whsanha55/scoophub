@@ -1,0 +1,80 @@
+package com.scoophub.suto.vo
+
+import java.time.Instant
+import java.time.LocalDate
+
+data class SutoBoardRow(
+    val board: String,
+    val title: String,
+    val isPublic: Boolean,
+    val sort: Int,
+    val hidden: Boolean,
+    val historySkipKeys: List<String>,
+    val updatedAt: Instant?,
+    /** 마지막 반영 이후 오류 수. 공개 조회에서는 0 */
+    val errorCount: Int,
+)
+
+/** suto_item(오너) 또는 suto_item_public(공개) 한 행. data·mark 는 JSON 문자열 */
+data class SutoItemRow(
+    val id: Long,
+    val board: String,
+    val extKey: String,
+    val isManual: Boolean,
+    val title: String,
+    val url: String?,
+    val category: String?,
+    val area: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val firstSeenAt: Instant,
+    val data: String,
+    /** 오너 조회에서만 채운다. 표시 행이 없으면 null */
+    val mark: SutoMarkRow?,
+)
+
+data class SutoMarkRow(
+    val status: String?,
+    val memo: String,
+    val reqState: String?,
+    val reqResult: String?,
+    val markedAt: Instant,
+    val processedAt: Instant?,
+    val data: String,
+)
+
+data class SutoSettingRow(
+    val key: String,
+    val value: String,
+    val isPublic: Boolean,
+    val keepHistory: Boolean,
+    val updatedAt: Instant,
+)
+
+data class SutoErrorRow(val id: Long, val source: String, val message: String, val occurredAt: Instant)
+
+/** 여행 기준가(1인): 항공 + 숙소 1박 방값 ÷ 2 × 박수. 설정 travel/base */
+data class TravelBase(val flight: Long, val room: Long)
+
+/** 항목 생성. 웹에서 넣은 항목이라 is_manual = TRUE */
+data class SutoItemCreate(
+    val extKey: String,
+    val title: String,
+    val url: String?,
+    val category: String?,
+    val area: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val data: String,
+)
+
+/** 항목 수정. null 인 컬럼은 그대로 두고, dataPatch 는 data || patch 로 합친다 */
+data class SutoItemPatch(
+    val title: String?,
+    val url: String?,
+    val category: String?,
+    val area: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val dataPatch: String?,
+)

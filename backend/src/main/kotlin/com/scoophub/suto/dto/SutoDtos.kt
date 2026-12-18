@@ -1,0 +1,174 @@
+package com.scoophub.suto.dto
+
+import com.scoophub.suto.vo.SutoBoardRow
+import com.scoophub.suto.vo.SutoErrorRow
+import com.scoophub.suto.vo.SutoItemRow
+import com.scoophub.suto.vo.SutoMarkRow
+import com.scoophub.suto.vo.SutoSettingRow
+import io.swagger.v3.oas.annotations.media.Schema
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
+import java.time.LocalDate
+
+/** 공개 보드 목록(바로가기). 공개·켜진 보드만 */
+data class SutoBoardResponse(val board: String, val title: String, val updatedAt: Instant?) {
+    companion object {
+        fun from(row: SutoBoardRow) = SutoBoardResponse(row.board, row.title, row.updatedAt)
+    }
+}
+
+/** 오너 보드 목록. 숨김·비공개 보드와 마지막 반영 이후 오류 수까지 */
+data class SutoOwnerBoardResponse(
+    val board: String,
+    val title: String,
+    val isPublic: Boolean,
+    val sort: Int,
+    val hidden: Boolean,
+    val historySkipKeys: List<String>,
+    val updatedAt: Instant?,
+    val errorCount: Int,
+) {
+    companion object {
+        fun from(row: SutoBoardRow) = SutoOwnerBoardResponse(
+            board = row.board,
+            title = row.title,
+            isPublic = row.isPublic,
+            sort = row.sort,
+            hidden = row.hidden,
+            historySkipKeys = row.historySkipKeys,
+            updatedAt = row.updatedAt,
+            errorCount = row.errorCount,
+        )
+    }
+}
+
+/** 보드 한 개 화면: 보드 정보, 설정(공개 조회면 공개 설정만), 항목 */
+data class SutoBoardItemsResponse(
+    val board: String,
+    val title: String,
+    val updatedAt: Instant?,
+    val settings: Map<String, JsonNode>,
+    val items: List<SutoItemResponse>,
+)
+
+data class SutoItemResponse(
+    val id: Long,
+    val extKey: String,
+    @field:Schema(description = "웹·손으로 넣은 항목. 공개 조회에서는 항상 false")
+    val isManual: Boolean,
+    val title: String,
+    val url: String?,
+    val category: String?,
+    val area: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val firstSeenAt: Instant,
+    @field:Schema(description = "보드별 필드. 수집한 JSON 그대로")
+    val data: JsonNode,
+    @field:Schema(description = "오너 표시. 공개 조회에서는 항상 null")
+    val mark: SutoMarkResponse?,
+) {
+    companion object {
+        fun from(row: SutoItemRow, json: JsonMapper) = SutoItemResponse(
+            id = row.id,
+            extKey = row.extKey,
+            isManual = row.isManual,
+            title = row.title,
+            url = row.url,
+            category = row.category,
+            area = row.area,
+            startDate = row.startDate,
+            endDate = row.endDate,
+            firstSeenAt = row.firstSeenAt,
+            data = json.readTree(row.data),
+            mark = row.mark?.let { SutoMarkResponse.from(it, json) },
+        )
+    }
+}
+
+data class SutoMarkResponse(
+    val status: String?,
+    val memo: String,
+    val reqState: String?,
+    val reqResult: String?,
+    val markedAt: Instant,
+    val processedAt: Instant?,
+    val data: JsonNode,
+) {
+    companion object {
+        fun from(row: SutoMarkRow, json: JsonMapper) = SutoMarkResponse(
+            status = row.status,
+            memo = row.memo,
+            reqState = row.reqState,
+            reqResult = row.reqResult,
+            markedAt = row.markedAt,
+            processedAt = row.processedAt,
+            data = json.readTree(row.data),
+        )
+    }
+}
+
+data class SutoSettingResponse(
+    val key: String,
+    val value: JsonNode,
+    val isPublic: Boolean,
+    val keepHistory: Boolean,
+    val updatedAt: Instant,
+) {
+    companion object {
+        fun from(row: SutoSettingRow, json: JsonMapper) = SutoSettingResponse(
+            key = row.key,
+            value = json.readTree(row.value),
+            isPublic = row.isPublic,
+            keepHistory = row.keepHistory,
+            updatedAt = row.updatedAt,
+        )
+    }
+}
+
+data class SutoErrorResponse(val id: Long, val source: String, val message: String, val occurredAt: Instant) {
+    companion object {
+        fun from(row: SutoErrorRow) = SutoErrorResponse(row.id, row.source, row.message, row.occurredAt)
+    }
+}
+
+data class SutoItemCreateRequest(
+    @field:Schema(description = "보드 안 고유 키", example = "mn-20261218-1")
+    val extKey: String,
+    val title: String = "",
+    val url: String? = null,
+    val category: String? = null,
+    val area: String? = null,
+    val startDate: LocalDate? = null,
+    val endDate: LocalDate? = null,
+    @field:Schema(description = "보드별 필드(JSON 객체)")
+    val data: JsonNode? = null,
+)
+
+/** null 인 필드는 바꾸지 않는다. data 는 기존 data 에 합친다(data || patch) */
+data class SutoItemPatchRequest(
+    val title: String? = null,
+    val url: String? = null,
+    val category: String? = null,
+    val area: String? = null,
+    val startDate: LocalDate? = null,
+    val endDate: LocalDate? = null,
+    @field:Schema(description = "data 에 합칠 키(JSON 객체)")
+    val data: JsonNode? = null,
+)
+
+/** status 는 보낸 값으로 바꾼다(null = 표시 해제). memo 는 null 이면 그대로, data 는 합친다 */
+data class SutoMarkRequest(
+    @field:Schema(description = "보드별 상태값. 응모 장부 did | skip | bot 은 처리 요청이 된다", example = "관심")
+    val status: String? = null,
+    val memo: String? = null,
+    val data: JsonNode? = null,
+)
+
+data class SutoSettingRequest(
+    @field:Schema(description = "설정 값(JSON). 통째로 바뀐다")
+    val value: JsonNode,
+    val isPublic: Boolean? = null,
+    val keepHistory: Boolean? = null,
+)
