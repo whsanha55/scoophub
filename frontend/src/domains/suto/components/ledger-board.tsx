@@ -75,10 +75,11 @@ export function LedgerBoard({ items, today, actions }: BoardProps) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">{view.length}건 표시 · 전체 {rows.length}건</p>
-      <div className="md:overflow-x-auto md:rounded-lg md:border">
+      {/* 표의 최소 폭이 바깥(사이드바 옆 본문)을 밀어 페이지가 넘치지 않게, 폭 계산에서 빼고 이 안에서만 가로 스크롤한다 */}
+      <div className="md:overflow-x-auto md:rounded-lg md:border md:[contain:inline-size]">
         <table className="w-full text-sm max-md:block">
           <thead className="bg-muted text-left max-md:hidden">
-            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:whitespace-nowrap">
+            <tr className="[&>th]:px-2 [&>th]:py-2 [&>th]:whitespace-nowrap">
               <th>{sortHead("title", "이벤트")}</th>
               <th>플랫폼</th>
               <th>{sortHead("value", "경품 · 당첨자 · 추정 가치")}</th>
@@ -120,8 +121,8 @@ function LedgerRowView({ row: r, today, actions }: { row: LedgerRow; today: stri
   const endD = dday(r.end, today);
   const resultD = dday(r.result, today);
   return (
-    <tr className="border-t align-top [&>td]:px-3 [&>td]:py-2 max-md:mb-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:rounded-lg max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0">
-      <td className="max-md:block md:min-w-52">
+    <tr className="border-t align-top [&>td]:px-2 [&>td]:py-2 max-md:mb-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:rounded-lg max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0">
+      <td className="max-md:block md:min-w-44">
         <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
         <div className="text-xs text-muted-foreground">
           {r.host}
@@ -136,7 +137,7 @@ function LedgerRowView({ row: r, today, actions }: { row: LedgerRow; today: stri
           ? <span className="block text-xs tabular-nums">1인당 약 {r.value.toLocaleString("ko-KR")}원</span>
           : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
       </td>
-      <td className="max-md:col-span-2 max-md:block md:max-w-80">
+      <td className="max-md:col-span-2 max-md:block md:max-w-64">
         {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
         {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
         {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
