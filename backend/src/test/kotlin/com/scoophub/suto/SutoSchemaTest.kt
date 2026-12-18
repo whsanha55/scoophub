@@ -32,7 +32,7 @@ class SutoSchemaTest @Autowired constructor(private val jdbcClient: JdbcClient, 
     fun `보드 5개가 시드되고 응모 장부만 비공개다`() {
         val boards = jdbcClient.sql("SELECT board, is_public FROM suto_board ORDER BY sort").query().listOfRows()
 
-        assertThat(boards.map { it["board"] }).containsExactly("housing", "line2", "date", "travel", "suto")
+        assertThat(boards.map { it["board"] }).containsExactly("suto", "date", "travel", "line2", "housing")
         assertThat(boards.filter { it["is_public"] == false }.map { it["board"] }).containsExactly("suto")
     }
 
