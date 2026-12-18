@@ -28,7 +28,7 @@ class SutoOwnerService(
     @Transactional
     fun createItem(board: String, request: SutoItemCreateRequest): SutoItemResponse {
         boardService.getBoard(board, owner = true)
-        if (request.extKey.isBlank()) throw badRequest("ext_key is required")
+        if (request.extKey.isBlank()) throw badRequest("키(ext_key)를 입력하세요")
         val item = SutoItemCreate(
             extKey = request.extKey,
             title = request.title,
@@ -40,7 +40,7 @@ class SutoOwnerService(
             data = objectJson(request.data) ?: "{}",
         )
         val id = repository.insertItem(board, item)
-            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "ext_key already exists")
+            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "이미 있는 키(ext_key)입니다")
         return getItem(id)
     }
 
@@ -70,7 +70,7 @@ class SutoOwnerService(
         val item = repository.findItem(id) ?: throw itemNotFound()
         val allowed = STATUSES[item.board].orEmpty()
         if (request.status != null && request.status !in allowed) {
-            throw badRequest("status must be one of $allowed")
+            throw badRequest("상태는 ${allowed.joinToString(", ")} 중 하나여야 합니다")
         }
         val reqState = if (item.board == LEDGER && request.status != null) REQ_PENDING else null
         repository.upsertMark(id, request.status, request.memo, reqState, objectJson(request.data))
@@ -97,11 +97,11 @@ class SutoOwnerService(
     /** suto_item.data·suto_item_mark.data 는 JSON 객체만(CHECK). null 은 바꾸지 않음 */
     private fun objectJson(node: JsonNode?): String? {
         if (node == null || node.isNull) return null
-        if (!node.isObject) throw badRequest("data must be a JSON object")
+        if (!node.isObject) throw badRequest("data 는 JSON 객체여야 합니다")
         return json.writeValueAsString(node)
     }
 
-    private fun itemNotFound() = ResponseStatusException(HttpStatus.NOT_FOUND, "item not found")
+    private fun itemNotFound() = ResponseStatusException(HttpStatus.NOT_FOUND, "항목을 찾을 수 없습니다")
 
     private fun badRequest(detail: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, detail)
 

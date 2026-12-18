@@ -46,7 +46,10 @@ class SutoApiTest @Autowired constructor(
             jsonPath("$.data.length()") { value(4) }
             jsonPath("$.data[*].board") { value(contains("housing", "line2", "date", "travel")) }
         }
-        mockMvc.get("/api/suto/boards/suto/items").andExpect { status { isNotFound() } }
+        mockMvc.get("/api/suto/boards/suto/items").andExpect {
+            status { isNotFound() }
+            jsonPath("$.detail") { value("보드를 찾을 수 없습니다") }
+        }
     }
 
     @Test
@@ -68,6 +71,29 @@ class SutoApiTest @Autowired constructor(
         mockMvc.get("/api/suto/owner/boards/line2/items") { header("Authorization", superBearer) }.andExpect {
             jsonPath("$.data.items[0].mark.status") { value("가볼래") }
             jsonPath("$.data.settings.seen_upto") { value("2026-12-01") }
+        }
+    }
+
+    @Test
+    fun `공개 조회에서는 오너 성격 data 키(데이트 cal, 청약 ok)를 빼고 오너 조회에는 남긴다`() {
+        // given
+        fixtures.saveItem("date", "d", data = """{"benefit": "무료", "cal": "12/20 캘린더 등록"}""")
+        fixtures.saveItem("housing", "apt:1", data = """{"addr": "서울", "ok": true}""")
+
+        // when / then
+        mockMvc.get("/api/suto/boards/date/items").andExpect {
+            jsonPath("$.data.items[0].data.benefit") { value("무료") }
+            jsonPath("$.data.items[0].data.cal") { doesNotExist() }
+        }
+        mockMvc.get("/api/suto/boards/housing/items").andExpect {
+            jsonPath("$.data.items[0].data.addr") { value("서울") }
+            jsonPath("$.data.items[0].data.ok") { doesNotExist() }
+        }
+        mockMvc.get("/api/suto/owner/boards/date/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.items[0].data.cal") { value("12/20 캘린더 등록") }
+        }
+        mockMvc.get("/api/suto/owner/boards/housing/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.items[0].data.ok") { value(true) }
         }
     }
 
@@ -206,7 +232,10 @@ class SutoApiTest @Autowired constructor(
             header("Authorization", superBearer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"status": "did"}"""
-        }.andExpect { status { isBadRequest() } }
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.detail") { value("상태는 관심, 예약함, 패스 중 하나여야 합니다") }
+        }
     }
 
     @Test
@@ -223,7 +252,10 @@ class SutoApiTest @Autowired constructor(
             status { isOk() }
             jsonPath("$.data.is_manual") { value(true) }
         }.andReturn().response.contentAsString.let { Regex("\"id\":(\\d+)").find(it)!!.groupValues[1] }
-        create().andExpect { status { isConflict() } }
+        create().andExpect {
+            status { isConflict() }
+            jsonPath("$.detail") { value("이미 있는 키(ext_key)입니다") }
+        }
 
         // when
         mockMvc.delete("/api/suto/owner/items/$id") { header("Authorization", superBearer) }

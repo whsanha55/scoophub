@@ -11,8 +11,12 @@ import type {
   SutoMarkInput,
 } from "../types";
 
+// 오너 API 가 401(로그인 만료)·403 이면 서버 문구 대신 이 안내를 보인다.
+export const LOGIN_REQUIRED = "오너 로그인 후 볼 수 있습니다";
+
 async function request<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
   const res = await fetch(url, init);
+  if (res.status === 401 || res.status === 403) throw new Error(LOGIN_REQUIRED);
   const body = (await res.json().catch(() => null)) as
     | (Partial<ApiResponse<T>> & { detail?: unknown })
     | null;
@@ -81,7 +85,7 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     let active = true;
     loadBoard(board, month, owner)
       .then(({ data, errors }) => active && setState({ key, data, errors, error: null }))
-      .catch((err: Error) => active && setState({ key, data: null, errors: [], error: err.message }));
+      .catch((err: Error) => active && setState((prev) => ({ key, data: prev.data, errors: [], error: err.message })));
     return () => {
       active = false;
     };
@@ -136,9 +140,10 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     reload();
   });
 
+  // 이 화면 안에서 바뀌는 조건은 여행 월뿐이라, 새 응답이 올 때까지 직전 목록을 그대로 보인다(보드 필터가 풀리지 않게).
   const current = state.key === key;
   return {
-    data: current ? state.data : null,
+    data: state.data,
     errors: current ? state.errors : [],
     error: current ? state.error : null,
     loading: !current,

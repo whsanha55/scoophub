@@ -7,30 +7,44 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/shared/hooks/use-auth";
-import { useSutoBoard, useSutoBoards } from "../hooks/use-suto";
-import { groupTravel, nextMonths, priceOf } from "../lib/board";
-import { ItemCard } from "./item-card";
+import { LOGIN_REQUIRED, useSutoBoard, useSutoBoards } from "../hooks/use-suto";
+import { dateKey } from "../lib/board";
+import { DateBoard } from "./date-board";
+import { HousingBoard } from "./housing-board";
+import { LedgerBoard } from "./ledger-board";
+import { Line2Board } from "./line2-board";
 import { OwnerPanel } from "./owner-panel";
-import { TravelProductCard } from "./travel-product-card";
+import { TravelBoard } from "./travel-board";
 
-// 월 필터는 출발·방문일이 있는 보드에만 둔다.
-const MONTH_BOARDS = new Set(["travel", "date"]);
+const LEDGER = "suto";
 
 export function SutoBoardView({ board }: { board: string }) {
   const { user, loading: authLoading } = useAuth();
   const owner = Boolean(user?.is_super);
-  const ready = !authLoading;
+  // 응모 장부는 오너 전용: 오너가 아니면(로그인 만료 포함) 부르지 않고 로그인 안내만 보인다.
+  const needsLogin = board === LEDGER && !authLoading && !owner;
+  const ready = !authLoading && !needsLogin;
+  // 월은 여행만 서버에서 거른다(출발일 기준). 데이트 월 칩은 방문 시작일 기준이라 뺐다.
   const [month, setMonth] = useState("");
-  const { boards } = useSutoBoards(owner, ready);
-  const view = useSutoBoard(board, month, owner, ready);
-  const months = useMemo(() => nextMonths(new Date()), []);
-  // 여행은 1인가가 있는 출발만 상품으로 묶고, 가격 없는 항목(직접 넣은 항목 등)은 일반 카드로 보인다.
-  const travel = board === "travel";
-  const items = useMemo(() => view.data?.items ?? [], [view.data]);
-  const products = useMemo(() => (travel ? groupTravel(items.filter((i) => priceOf(i) !== null)) : []), [travel, items]);
-  const cards = travel ? items.filter((i) => priceOf(i) === null) : items;
+  const { boards } = useSutoBoards(owner, !authLoading);
+  const view = useSutoBoard(board, board === "travel" ? month : "", owner, ready);
+  const today = useMemo(() => dateKey(new Date()), []);
+  const items = view.data?.items ?? [];
+  const actions = { onMark: view.changeMark, onRemove: view.removeItem };
 
   if (authLoading) return <Skeleton className="h-40 rounded-xl" />;
+
+  const boardBody = () => {
+    if (!view.data) return null;
+    switch (board) {
+      case "housing": return <HousingBoard items={items} owner={owner} today={today} actions={actions} />;
+      case "line2": return <Line2Board items={items} owner={owner} today={today} actions={actions} />;
+      case "date": return <DateBoard items={items} owner={owner} today={today} actions={actions} />;
+      case "travel": return <TravelBoard items={items} settings={view.data.settings} owner={owner} month={month} onMonth={setMonth} actions={actions} />;
+      case LEDGER: return <LedgerBoard items={items} today={today} actions={actions} />;
+      default: return null;
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -53,7 +67,7 @@ export function SutoBoardView({ board }: { board: string }) {
       </nav>
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-bold">{view.data?.title ?? "보드"}</h1>
+        <h1 className="text-2xl font-bold">{view.data?.title ?? (board === LEDGER ? "응모 장부" : "보드")}</h1>
         {view.data?.updated_at && (
           <span className="text-sm text-muted-foreground">
             반영 {new Date(view.data.updated_at).toLocaleString("ko-KR")}
@@ -61,53 +75,26 @@ export function SutoBoardView({ board }: { board: string }) {
         )}
       </div>
 
-      {MONTH_BOARDS.has(board) && (
-        <div className="flex flex-wrap gap-1">
-          {["", ...months].map((m) => (
-            <Button
-              key={m || "all"}
-              size="sm"
-              variant={month === m ? "default" : "outline"}
-              aria-pressed={month === m}
-              onClick={() => setMonth(m)}
-              className="cursor-pointer"
-            >
-              {m ? `${Number(m.slice(5))}월` : "전체"}
-            </Button>
-          ))}
+      {needsLogin || view.error === LOGIN_REQUIRED ? (
+        <div className="space-y-3 rounded-lg border border-dashed p-8 text-center">
+          <p className="text-muted-foreground">{LOGIN_REQUIRED}</p>
+          <Button nativeButton={false} render={<a href="/login" />} className="cursor-pointer">로그인</Button>
         </div>
+      ) : (
+        <>
+          {owner && view.data && (
+            <OwnerPanel
+              settings={view.data.settings}
+              errors={view.errors}
+              onCreate={view.createItem}
+              onChangeSetting={view.changeSetting}
+            />
+          )}
+          {view.error && <p className="py-12 text-center text-muted-foreground">{view.error}</p>}
+          {view.loading && !view.data && <Skeleton className="h-40 rounded-xl" />}
+          {boardBody()}
+        </>
       )}
-
-      {owner && view.data && (
-        <OwnerPanel
-          settings={view.data.settings}
-          errors={view.errors}
-          onCreate={view.createItem}
-          onChangeSetting={view.changeSetting}
-        />
-      )}
-
-      {view.error && <p className="py-12 text-center text-muted-foreground">{view.error}</p>}
-      {view.loading && !view.data && <Skeleton className="h-40 rounded-xl" />}
-      {view.data && view.data.items.length === 0 && (
-        <p className="py-12 text-center text-muted-foreground">보일 항목이 없습니다</p>
-      )}
-
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {products.map((p) => (
-          <TravelProductCard key={p.key} product={p} owner={owner} onMark={view.changeMark} />
-        ))}
-        {cards.map((item) => (
-          <ItemCard
-            key={item.id}
-            board={board}
-            item={item}
-            owner={owner}
-            onMark={view.changeMark}
-            onRemove={view.removeItem}
-          />
-        ))}
-      </div>
     </div>
   );
 }
