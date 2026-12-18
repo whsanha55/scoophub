@@ -1,0 +1,124 @@
+package com.scoophub.suto
+
+import com.scoophub.global.api.ApiResponse
+import com.scoophub.global.api.ResponseMeta
+import com.scoophub.global.auth.SuperOnly
+import com.scoophub.suto.dto.SutoBoardItemsResponse
+import com.scoophub.suto.dto.SutoBoardResponse
+import com.scoophub.suto.dto.SutoErrorResponse
+import com.scoophub.suto.dto.SutoItemCreateRequest
+import com.scoophub.suto.dto.SutoItemPatchRequest
+import com.scoophub.suto.dto.SutoItemResponse
+import com.scoophub.suto.dto.SutoMarkRequest
+import com.scoophub.suto.dto.SutoMarkResponse
+import com.scoophub.suto.dto.SutoOwnerBoardResponse
+import com.scoophub.suto.dto.SutoSettingRequest
+import com.scoophub.suto.dto.SutoSettingResponse
+import com.scoophub.suto.service.SutoBoardService
+import com.scoophub.suto.service.SutoOwnerService
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
+import java.time.YearMonth
+
+/**
+ * suto-event 보드. 공개 API 는 로그인 없이 공개 보드만(suto_item_public),
+ * 오너 API(/api/suto/owner/…) 는 응모 장부·표시·설정·오류까지.
+ */
+@Tag(name = "Suto")
+@RestController
+class SutoController(
+    private val boardService: SutoBoardService,
+    private val ownerService: SutoOwnerService,
+    private val clock: Clock,
+) {
+
+    @Operation(summary = "공개 보드 목록(바로가기)")
+    @GetMapping("/api/suto/boards")
+    fun getBoards(): ApiResponse<List<SutoBoardResponse>> {
+        val boards = boardService.findPublicBoards()
+        return ApiResponse.ok(boards, ResponseMeta(clock.instant(), total = boards.size))
+    }
+
+    @Operation(summary = "공개 보드 항목 (month=YYYY-MM 은 시작일의 달, 여행은 기준가 안에서 상품당 5번째로 싼 가격 이하 출발 전부)")
+    @GetMapping("/api/suto/boards/{board}/items")
+    fun getBoardItems(
+        @PathVariable board: String,
+        @RequestParam(required = false) month: YearMonth?,
+    ): ApiResponse<SutoBoardItemsResponse> = itemsResponse(boardService.getBoardItems(board, month, owner = false))
+
+    @Operation(summary = "오너 보드 목록 (숨김·비공개 보드, 마지막 반영 이후 오류 수 포함)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/boards")
+    fun getOwnerBoards(): ApiResponse<List<SutoOwnerBoardResponse>> {
+        val boards = boardService.findAllBoards()
+        return ApiResponse.ok(boards, ResponseMeta(clock.instant(), total = boards.size))
+    }
+
+    @Operation(summary = "오너 보드 항목 (표시·비공개 설정 포함, 응모 장부도)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/boards/{board}/items")
+    fun getOwnerBoardItems(
+        @PathVariable board: String,
+        @RequestParam(required = false) month: YearMonth?,
+    ): ApiResponse<SutoBoardItemsResponse> = itemsResponse(boardService.getBoardItems(board, month, owner = true))
+
+    @Operation(summary = "항목 추가 (웹에서 넣은 항목은 자동 목록 교체에서 숨기지 않음)")
+    @SuperOnly
+    @PostMapping("/api/suto/owner/boards/{board}/items")
+    fun createItem(
+        @PathVariable board: String,
+        @RequestBody body: SutoItemCreateRequest,
+    ): ApiResponse<SutoItemResponse> =
+        ApiResponse.ok(ownerService.createItem(board, body), ResponseMeta(clock.instant()))
+
+    @Operation(summary = "항목 수정 (보낸 컬럼만 바꾸고 data 는 합침)")
+    @SuperOnly
+    @PatchMapping("/api/suto/owner/items/{id}")
+    fun updateItem(@PathVariable id: Long, @RequestBody body: SutoItemPatchRequest): ApiResponse<SutoItemResponse> =
+        ApiResponse.ok(ownerService.updateItem(id, body), ResponseMeta(clock.instant()))
+
+    @Operation(summary = "항목 삭제 (숨김: removed_at)")
+    @SuperOnly
+    @DeleteMapping("/api/suto/owner/items/{id}")
+    fun removeItem(@PathVariable id: Long): ApiResponse<Map<String, Long>> {
+        ownerService.removeItem(id)
+        return ApiResponse.ok(mapOf("deleted" to id), ResponseMeta(clock.instant()))
+    }
+
+    @Operation(summary = "표시 저장 (상태·메모·data 합침)")
+    @SuperOnly
+    @PutMapping("/api/suto/owner/items/{id}/mark")
+    fun changeMark(@PathVariable id: Long, @RequestBody body: SutoMarkRequest): ApiResponse<SutoMarkResponse> =
+        ApiResponse.ok(ownerService.changeMark(id, body), ResponseMeta(clock.instant()))
+
+    @Operation(summary = "보드 설정 저장 (값 통째로)")
+    @SuperOnly
+    @PutMapping("/api/suto/owner/boards/{board}/settings/{key}")
+    fun changeSetting(
+        @PathVariable board: String,
+        @PathVariable key: String,
+        @RequestBody body: SutoSettingRequest,
+    ): ApiResponse<SutoSettingResponse> =
+        ApiResponse.ok(ownerService.changeSetting(board, key, body), ResponseMeta(clock.instant()))
+
+    @Operation(summary = "마지막 자동화 반영 이후 오류 (최신 100건)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/boards/{board}/errors")
+    fun getErrors(@PathVariable board: String): ApiResponse<List<SutoErrorResponse>> {
+        val errors = boardService.findErrors(board)
+        return ApiResponse.ok(errors, ResponseMeta(clock.instant(), total = errors.size))
+    }
+
+    private fun itemsResponse(body: SutoBoardItemsResponse) =
+        ApiResponse.ok(body, ResponseMeta(clock.instant(), total = body.items.size, returned = body.items.size))
+}

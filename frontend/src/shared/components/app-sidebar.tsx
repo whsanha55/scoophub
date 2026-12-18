@@ -11,6 +11,7 @@ import {
   Gamepad2,
   Calculator,
   Activity,
+  CalendarDays,
 } from "lucide-react";
 import {
   Sidebar,
@@ -37,6 +38,7 @@ const navItems = [
   { title: "핫딜", href: "/hotdeal", icon: Tag },
   { title: "사는곳", href: "/where-to-live", icon: Home },
   { title: "날씨", href: "/weather", icon: Cloud },
+  { title: "이벤트 보드", href: "/suto", icon: CalendarDays },
   { title: "게임", href: "/game", icon: Gamepad2 },
   { title: "계산기", href: "/calculators", icon: Calculator },
   { title: "시스템 관리", href: "/system", icon: Wrench },

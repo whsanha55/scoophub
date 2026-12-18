@@ -1,0 +1,346 @@
+package com.scoophub.suto
+
+import com.scoophub.TestcontainersConfiguration
+import com.scoophub.global.auth.JwtService
+import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.contains
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration::class)
+class SutoApiTest @Autowired constructor(
+    private val mockMvc: MockMvc,
+    private val jwtService: JwtService,
+    private val jdbcClient: JdbcClient,
+    private val clock: Clock,
+) {
+    private val fixtures = SutoTestFixtures(jdbcClient)
+    private val superBearer by lazy { "Bearer ${jwtService.create("admin@test.com", true)}" }
+    private val userBearer by lazy { "Bearer ${jwtService.create("user@test.com", false)}" }
+    private val today by lazy { LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul"))) }
+
+    @BeforeEach
+    fun setUp() = fixtures.clean()
+
+    @Test
+    fun `비로그인 사용자에게는 공개 보드 4개만 보이고 응모 장부는 404 다`() {
+        mockMvc.get("/api/suto/boards").andExpect {
+            status { isOk() }
+            jsonPath("$.data.length()") { value(4) }
+            jsonPath("$.data[*].board") { value(contains("housing", "line2", "date", "travel")) }
+        }
+        mockMvc.get("/api/suto/boards/suto/items").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `비로그인 항목 조회에는 상태값과 비공개 설정이 없다`() {
+        // given
+        val id = fixtures.saveItem("line2", "a", data = """{"place": "잠실"}""")
+        fixtures.saveMark(id, "가볼래")
+        fixtures.saveSetting("line2", "seen_upto", "\"2026-12-01\"", isPublic = false)
+        fixtures.saveSetting("line2", "fields", "{}", isPublic = true)
+
+        // when / then
+        mockMvc.get("/api/suto/boards/line2/items").andExpect {
+            status { isOk() }
+            jsonPath("$.data.items[0].data.place") { value("잠실") }
+            jsonPath("$.data.items[0].mark") { doesNotExist() }
+            jsonPath("$.data.settings.fields") { exists() }
+            jsonPath("$.data.settings.seen_upto") { doesNotExist() }
+        }
+        mockMvc.get("/api/suto/owner/boards/line2/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.items[0].mark.status") { value("가볼래") }
+            jsonPath("$.data.settings.seen_upto") { value("2026-12-01") }
+        }
+    }
+
+    @Test
+    fun `숨긴 보드와 만료·삭제된 항목은 공개 조회에서 빠진다`() {
+        // given
+        fixtures.saveItem("line2", "expired", endDate = today.minusDays(1))
+        fixtures.saveItem("line2", "today", endDate = today)
+        jdbcClient.sql("UPDATE suto_board SET hidden = TRUE WHERE board = 'date'").update()
+
+        // when / then
+        mockMvc.get("/api/suto/boards/line2/items").andExpect {
+            jsonPath("$.data.items[*].ext_key") { value(contains("today")) }
+        }
+        mockMvc.get("/api/suto/boards/date/items").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `오너 API 는 비로그인 401, 일반 사용자 403`() {
+        mockMvc.get("/api/suto/owner/boards").andExpect { status { isUnauthorized() } }
+        mockMvc.get("/api/suto/owner/boards/suto/items") {
+            header("Authorization", userBearer)
+        }.andExpect { status { isForbidden() } }
+        mockMvc.patch("/api/suto/owner/items/1") {
+            contentType = MediaType.APPLICATION_JSON
+            content = "{}"
+        }.andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `오너는 응모 장부 전체와 마지막 반영 이후 오류를 본다`() {
+        // given
+        fixtures.saveItem("suto", "100")
+        jdbcClient.sql(
+            "INSERT INTO suto_board_error (board, message, occurred_at) VALUES ('suto', 'old', NOW() - INTERVAL '2 hours')",
+        ).update()
+        jdbcClient.sql("UPDATE suto_board SET updated_at = NOW() - INTERVAL '1 hour' WHERE board = 'suto'").update()
+        jdbcClient.sql("INSERT INTO suto_board_error (board, source, message) VALUES ('suto', 'ego', 'new')").update()
+
+        // when / then
+        mockMvc.get("/api/suto/owner/boards/suto/items") { header("Authorization", superBearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.items[0].ext_key") { value("100") }
+        }
+        mockMvc.get("/api/suto/owner/boards/suto/errors") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data[*].message") { value(contains("new")) }
+        }
+        mockMvc.get("/api/suto/owner/boards") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.length()") { value(5) }
+            jsonPath("$.data[4].error_count") { value(1) }
+        }
+    }
+
+    @Test
+    fun `오너가 웹에서 바꾼 항목은 바뀐 키만 suto_item_history 에 남는다`() {
+        // given
+        val id = fixtures.saveItem("date", "d", title = "전시", data = """{"place": "성수", "comp": 1.5}""")
+
+        // when
+        mockMvc.patch("/api/suto/owner/items/$id") {
+            header("Authorization", superBearer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"title": "전시 2", "data": {"place": "한남"}}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.title") { value("전시 2") }
+            jsonPath("$.data.data.place") { value("한남") }
+            jsonPath("$.data.data.comp") { value(1.5) }
+        }
+
+        // then
+        val history = fixtures.historyOf(id).single()
+        assertThat(history["before"]).isEqualTo("""{"place": "성수", "_title": "전시"}""")
+        assertThat(history["after"]).isEqualTo("""{"place": "한남", "_title": "전시 2"}""")
+    }
+
+    @Test
+    fun `오너가 웹에서 바꾼 설정은 suto_setting_history 에 before after 로 남는다`() {
+        // given
+        fixtures.saveSetting("travel", "base", """{"flight": 300000, "room": 100000}""", isPublic = true)
+
+        // when
+        mockMvc.put("/api/suto/owner/boards/travel/settings/base") {
+            header("Authorization", superBearer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"value": {"flight": 350000, "room": 100000}}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.value.flight") { value(350000) }
+            jsonPath("$.data.is_public") { value(true) }
+        }
+
+        // then
+        val history = fixtures.settingHistoryOf("travel", "base").last()
+        assertThat(history["before"]).isEqualTo("""{"room": 100000, "flight": 300000}""")
+        assertThat(history["after"]).isEqualTo("""{"room": 100000, "flight": 350000}""")
+    }
+
+    @Test
+    fun `응모 장부 표시는 처리 요청이 되고 같은 상태로 메모만 바꾸면 요청 시각이 그대로다`() {
+        // given
+        val id = fixtures.saveItem("suto", "100")
+        val putMark = { body: String ->
+            mockMvc.put("/api/suto/owner/items/$id/mark") {
+                header("Authorization", superBearer)
+                contentType = MediaType.APPLICATION_JSON
+                content = body
+            }
+        }
+        putMark("""{"status": "did"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.data.req_state") { value("대기") }
+        }
+        val markedAt = jdbcClient.sql("SELECT marked_at::text FROM suto_item_mark WHERE item_id = :id").param("id", id)
+            .query(String::class.java).single()
+
+        // when
+        putMark("""{"status": "did", "memo": "확인", "data": {"calReq": true}}""").andExpect {
+            jsonPath("$.data.memo") { value("확인") }
+            jsonPath("$.data.data.calReq") { value(true) }
+        }
+
+        // then
+        assertThat(
+            jdbcClient.sql(
+                "SELECT marked_at::text FROM suto_item_mark WHERE item_id = :id",
+            ).param("id", id).query(String::class.java).single(),
+        ).isEqualTo(markedAt)
+    }
+
+    @Test
+    fun `보드에 없는 상태값은 400`() {
+        val id = fixtures.saveItem("travel", "p|2027-01-01")
+
+        mockMvc.put("/api/suto/owner/items/$id/mark") {
+            header("Authorization", superBearer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"status": "did"}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `웹에서 넣은 항목은 수동 항목이고 같은 키는 409, 삭제하면 공개 조회에서 빠진다`() {
+        // given
+        val create = {
+            mockMvc.post("/api/suto/owner/boards/line2/items") {
+                header("Authorization", superBearer)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"ext_key": "mn-1", "title": "직접", "data": {"place": "홍대"}}"""
+            }
+        }
+        val id = create().andExpect {
+            status { isOk() }
+            jsonPath("$.data.is_manual") { value(true) }
+        }.andReturn().response.contentAsString.let { Regex("\"id\":(\\d+)").find(it)!!.groupValues[1] }
+        create().andExpect { status { isConflict() } }
+
+        // when
+        mockMvc.delete("/api/suto/owner/items/$id") { header("Authorization", superBearer) }
+            .andExpect { status { isOk() } }
+
+        // then
+        mockMvc.get("/api/suto/boards/line2/items").andExpect { jsonPath("$.data.items.length()") { value(0) } }
+        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM suto_item").query(Long::class.java).single()).isEqualTo(1)
+    }
+
+    @Test
+    fun `여행은 기준가 안의 출발만 상품당 5번째로 싼 가격 이하 전부를 돌려준다`() {
+        // given — suto-event boards/travel.json 규칙대로 kind 는 category 컬럼, price1·days 는 data.
+        // 299000 3개·319000 6개·349000 3개 → 5번째 가격 319000 이하 9개(동점 모두). 1월만 거르면 319000 6개
+        fixtures.saveSetting("travel", "base", """{"flight": 300000, "room": 100000}""", isPublic = true)
+        val deps = listOf(
+            "2026-12-20" to 299000, "2027-01-03" to 319000, "2027-01-14" to 319000, "2027-01-23" to 319000,
+            "2027-01-10" to 319000, "2027-01-27" to 319000, "2027-01-17" to 349000, "2026-12-28" to 299000,
+            "2027-01-15" to 349000, "2027-01-09" to 319000, "2026-12-31" to 349000, "2026-12-26" to 299000,
+        )
+        deps.forEach { (dep, price) ->
+            fixtures.saveItem(
+                "travel",
+                "p1|$dep",
+                startDate = LocalDate.parse(dep),
+                data = """{"price1": $price, "days": 3}""",
+                category = "에어텔",
+            )
+        }
+        // 2박3일 상한 = 30만 + 10만 ÷ 2 × 2박 = 40만 → 41만은 빠진다(가장 싸지 않아도 빠지는지 보려고 같은 주에 둠)
+        fixtures.saveItem(
+            "travel",
+            "p2|2027-01-05",
+            startDate = LocalDate.parse("2027-01-05"),
+            data = """{"price1": 410000, "days": 3}""",
+            category = "에어텔",
+        )
+        fixtures.saveItem(
+            "travel",
+            "p3|2027-01-05",
+            startDate = LocalDate.parse("2027-01-05"),
+            data = """{"price1": 310000, "days": 3}""",
+            category = "항공권",
+        )
+
+        // when / then
+        mockMvc.get("/api/suto/boards/travel/items").andExpect {
+            status { isOk() }
+            jsonPath("$.data.items[?(@.ext_key =~ /p1.*/)].start_date") {
+                value(
+                    contains(
+                        "2026-12-20", "2026-12-26", "2026-12-28", "2027-01-03", "2027-01-09",
+                        "2027-01-10", "2027-01-14", "2027-01-23", "2027-01-27",
+                    ),
+                )
+            }
+            jsonPath("$.data.items[?(@.ext_key =~ /p2.*/)]") { isEmpty() }
+            jsonPath("$.data.items[?(@.ext_key =~ /p3.*/)]") { isEmpty() }
+        }
+        mockMvc.get("/api/suto/boards/travel/items?month=2027-01").andExpect {
+            jsonPath("$.data.items[*].start_date") {
+                value(contains("2027-01-03", "2027-01-09", "2027-01-10", "2027-01-14", "2027-01-23", "2027-01-27"))
+            }
+        }
+    }
+
+    @Test
+    fun `웹에서 지운 키를 다시 추가하면 그 항목이 되살아난다`() {
+        // given
+        val id = fixtures.saveItem("line2", "mn-1", data = """{"memo": "옛"}""")
+        jdbcClient.sql("UPDATE suto_item SET removed_at = NOW() WHERE id = :id").param("id", id).update()
+
+        // when
+        mockMvc.post("/api/suto/owner/boards/line2/items") {
+            header("Authorization", superBearer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"ext_key": "mn-1", "title": "다시", "data": {"place": "홍대"}}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.id") { value(id) }
+            jsonPath("$.data.title") { value("다시") }
+            jsonPath("$.data.is_manual") { value(true) }
+            jsonPath("$.data.data.memo") { value("옛") }
+            jsonPath("$.data.data.place") { value("홍대") }
+        }
+
+        // then
+        mockMvc.get("/api/suto/boards/line2/items").andExpect { jsonPath("$.data.items.length()") { value(1) } }
+    }
+
+    @Test
+    fun `여행 보드에 직접 넣은 가격 없는 항목은 기준가·5개 선택에서 빠지지 않는다`() {
+        // given
+        fixtures.saveSetting("travel", "base", """{"flight": 300000, "room": 100000}""", isPublic = true)
+        fixtures.saveItem("travel", "mn-1", title = "직접 넣은 특가")
+
+        // when / then
+        mockMvc.get("/api/suto/owner/boards/travel/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.items[*].ext_key") { value(contains("mn-1")) }
+        }
+    }
+
+    @Test
+    fun `비공개로 저장한 여행 기준가도 공개 조회의 상한으로 쓰고 설정 값은 내리지 않는다`() {
+        // given
+        fixtures.saveSetting("travel", "base", """{"flight": 300000, "room": 100000}""", isPublic = false)
+        fixtures.saveItem(
+            "travel",
+            "p|2027-01-05",
+            startDate = LocalDate.parse("2027-01-05"),
+            data = """{"price1": 410000, "days": 3}""",
+        )
+
+        // when / then
+        mockMvc.get("/api/suto/boards/travel/items").andExpect {
+            jsonPath("$.data.items.length()") { value(0) }
+            jsonPath("$.data.settings.base") { doesNotExist() }
+        }
+    }
+}
