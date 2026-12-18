@@ -15,3 +15,6 @@ __pycache__/
 .env.*
 !.env.example
 .jplan/
+
+# deploy.sh 가 남기는 마지막 배포 커밋
+.deployed-*
