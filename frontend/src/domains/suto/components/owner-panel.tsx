@@ -12,15 +12,14 @@ interface OwnerPanelProps {
   onChangeSetting: (key: string, value: unknown) => Promise<string | null>;
 }
 
-// 설정 키의 화면 이름. fields(자동화가 쓰는 필드 규칙)는 편집 목록에서 뺀다.
+// 설정 키의 화면 이름. fields(자동화가 쓰는 필드 규칙)와 보드 화면에 전용 입력이 있는 키
+// (데이트 avail, 장부 req·now, 2호선 seen_upto)는 JSON 편집 목록에서 뺀다.
 const SETTING_LABELS: Record<string, string> = {
   base: "기준가 (항공 1인·숙소 1박, 원)",
   avg: "최근 14일 평균 1인가 (나라|종류|일수)",
-  seen_upto: "여기까지 봤어요 시점",
-  avail: "내 가능 일정",
   state: "자동화 상태",
 };
-const HIDDEN_SETTINGS = new Set(["fields"]);
+const HIDDEN_SETTINGS = new Set(["fields", "avail", "req", "now", "seen_upto"]);
 const settingLabel = (key: string) => SETTING_LABELS[key] ?? SETTING_LABELS[key.split(".")[0] ?? ""] ?? key;
 
 // 오너 전용: 마지막 자동화 반영 이후 오류, 보드 설정(JSON), 항목 직접 추가.

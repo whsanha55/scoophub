@@ -171,3 +171,40 @@ export const applyEndsWithinWeek = (r: DateRow, today: string): boolean =>
   !!r.applyEnd && r.applyEnd >= today && r.applyEnd <= addDays(today, 6) && markOf(r.item) !== "패스";
 
 export const wonText = (n: number): string => (n === 0 ? "무료" : `약 ${n.toLocaleString("ko-KR")}원`);
+
+// 내 가능 일정(date/avail, 오너 설정). week 는 월~일, "" = 안 됨, "00:00" = 종일. exc 는 그날만 다른 값.
+// 없으면 평일 19시 이후·주말 종일 — 봇 신청 기본값과 같아야 한다(date-board.html:145-146,161)
+export interface Avail {
+  week: string[];
+  exc: Record<string, string>;
+}
+export const AVAIL_DEFAULT: Avail = { week: ["19:00", "19:00", "19:00", "19:00", "19:00", "00:00", "00:00"], exc: {} };
+export const AVAIL_OPTIONS: [string, string][] = [
+  ["", "안 됨"], ["00:00", "종일"], ["10:00", "10시 이후"], ["12:00", "12시 이후"], ["14:00", "14시 이후"],
+  ["16:00", "16시 이후"], ["18:00", "18시 이후"], ["19:00", "19시 이후"], ["20:00", "20시 이후"],
+];
+export const WEEKDAYS = "월화수목금토일";
+const DAY_KEY = /^\d{4}-\d\d-\d\d$/;
+
+// date-board.html:260 모양이 다르면 기본값
+export function availOf(v: unknown): Avail {
+  const x = v && typeof v === "object" ? (v as { week?: unknown; exc?: unknown }) : {};
+  if (!Array.isArray(x.week) || x.week.length !== 7) return AVAIL_DEFAULT;
+  const exc = x.exc && typeof x.exc === "object" && !Array.isArray(x.exc) ? x.exc : {};
+  return { week: x.week.map(String), exc: Object.fromEntries(Object.entries(exc).map(([k, t]) => [k, String(t)])) };
+}
+
+// 저장 값: 지난(또는 날짜가 아닌) 예외는 지운다(date-board.html:229)
+export const availToSave = (a: Avail, today: string): Avail => ({
+  week: a.week,
+  exc: Object.fromEntries(Object.entries(a.exc).filter(([k]) => DAY_KEY.test(k) && k >= today)),
+});
+
+export const availLabel = (t: string): string => AVAIL_OPTIONS.find(([v]) => v === t)?.[1] ?? `${t} 이후`;
+
+// date-board.html:225 "월 19시~ · … · 토 종일 · 예외 2일"
+export function availSummary(a: Avail, today: string): string {
+  const exc = Object.keys(availToSave(a, today).exc).length;
+  return a.week.map((t, i) => `${WEEKDAYS[i]} ${t === "" ? "✕" : t === "00:00" ? "종일" : `${t.slice(0, 2)}시~`}`).join(" · ")
+    + (exc ? ` · 예외 ${exc}일` : "");
+}

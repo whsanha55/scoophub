@@ -38,10 +38,10 @@ export function SutoBoardView({ board }: { board: string }) {
     if (!view.data) return null;
     switch (board) {
       case "housing": return <HousingBoard items={items} owner={owner} today={today} actions={actions} />;
-      case "line2": return <Line2Board items={items} owner={owner} today={today} actions={actions} />;
-      case "date": return <DateBoard items={items} owner={owner} today={today} actions={actions} />;
+      case "line2": return <Line2Board items={items} settings={view.data.settings} owner={owner} today={today} actions={actions} onSetting={view.saveSetting} />;
+      case "date": return <DateBoard items={items} settings={view.data.settings} owner={owner} today={today} actions={actions} onSetting={view.saveSetting} />;
       case "travel": return <TravelBoard items={items} settings={view.data.settings} owner={owner} month={month} onMonth={setMonth} actions={actions} />;
-      case LEDGER: return <LedgerBoard items={items} today={today} actions={actions} />;
+      case LEDGER: return <LedgerBoard items={items} settings={view.data.settings} today={today} actions={actions} onSetting={view.saveSetting} />;
       default: return null;
     }
   };

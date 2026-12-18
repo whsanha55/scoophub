@@ -156,3 +156,48 @@ test("장부 요약 타일: 오너 할 일은 마감 안 지난 넘김, 다시 �
   assert.equal(count("today"), 1);
   assert.equal(count("rweek"), 1);
 });
+
+test("데이트 가능 일정: 없거나 모양이 다르면 기본값(평일 19시·주말 종일), 저장할 때 지난 예외는 지운다", () => {
+  assert.deepEqual(date.availOf(undefined), date.AVAIL_DEFAULT);
+  assert.deepEqual(date.availOf({ week: ["19:00"] }), date.AVAIL_DEFAULT);
+  const a = date.availOf({ week: ["", "19:00", "19:00", "19:00", "19:00", "00:00", "10:00"], exc: { "2026-12-17": "", "2026-12-24": "", bad: "" } });
+  assert.deepEqual(date.availToSave(a, TODAY), { week: a.week, exc: { "2026-12-24": "" } });
+  assert.equal(date.availSummary(a, TODAY), "월 ✕ · 화 19시~ · 수 19시~ · 목 19시~ · 금 19시~ · 토 종일 · 일 10시~ · 예외 1일");
+  assert.equal(date.availLabel(""), "안 됨");
+});
+
+test("2호선 봤음·신규: seen_upto 까지 들어온 것은 봤음, 그 뒤에 들어온 표시 안 한 것은 신규, 안 본 것만 필터", () => {
+  const rows = [
+    item({ id: 1, data: { first: "2026-12-16", lv: "상" } }),
+    item({ id: 2, data: { first: "2026-12-18", lv: "상" } }),
+    item({ id: 3, data: { first: "2026-12-18", lv: "상" }, mark: mark("가볼래") }),
+    item({ id: 4, data: { first: "2026-12-19", lv: "하" } }),
+  ].map(line2.toLine2Row);
+  const upto = "2026-12-17";
+  assert.deepEqual(rows.map((r) => line2.line2Seen(r, upto)), [true, false, false, false]);
+  assert.deepEqual(rows.map((r) => line2.line2New(r, upto)), [false, true, false, true]);
+  assert.equal(line2.line2Seen(rows[0], ""), false); // 기록이 없으면 봤음 없음
+  assert.equal(line2.seenUptoAfter(rows, upto), "2026-12-19");
+  assert.equal(line2.seenUptoAfter([], upto), upto);
+  const unseen = line2.line2View(rows, { ...line2.LINE2_DEFAULT, unseen: true }, TODAY, upto);
+  assert.deepEqual(unseen.map((r) => r.item.id), [2]); // 4 는 등급 하라 빠진다
+  assert.equal(line2.seenUptoOf(null), "");
+});
+
+test("장부 스위치: 반영 안 된 요청이면 요청값으로 '다음 회차', 반영됐거나 현재값과 같으면 현재값", () => {
+  const now = { tag_off: false, ig_paused: false, applied: { tag_off: "t1" }, ig_next: 1000 };
+  assert.deepEqual(ledger.switchState("tag_off", now, {}), { on: true, pending: false });
+  assert.deepEqual(ledger.switchState("tag_off", now, { tag_off: { v: true, at: "t2" } }), { on: false, pending: true });
+  assert.deepEqual(ledger.switchState("tag_off", now, { tag_off: { v: true, at: "t1" } }), { on: true, pending: false });
+  assert.deepEqual(ledger.switchState("ig_paused", now, { ig_paused: { v: false, at: "t3" } }), { on: true, pending: false });
+});
+
+test("장부 다음 인스타 묶음: 30분씩 쌓이고, 지난 시각이면 지금부터, 지났으면 '곧'", () => {
+  const now = { ig_next: 10_000, applied: {} };
+  assert.equal(ledger.igShifted(now, {}, 5_000, 1800), 11_800);
+  assert.equal(ledger.igShifted(now, { ig_next: { v: 11_800, at: "a" } }, 5_000, 1800), 13_600);
+  assert.equal(ledger.igShifted(now, {}, 20_000, -1800), 18_200);
+  assert.equal(ledger.igPending({ ...now, applied: { ig_next: "a" } }, { ig_next: { v: 11_800, at: "a" } }), null);
+  assert.equal(ledger.igNextText(now, new Date(20_000 * 1000)), " · 다음 묶음 곧");
+  assert.equal(ledger.igNextText({ ig_open: true }, new Date()), " · 마지막 지금 진행 중");
+});

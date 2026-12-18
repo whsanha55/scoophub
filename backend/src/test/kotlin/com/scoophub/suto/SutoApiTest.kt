@@ -75,6 +75,49 @@ class SutoApiTest @Autowired constructor(
     }
 
     @Test
+    fun `오너 입력(가능 일정·장부 요청·봤음 시점·캘린더 요청)은 비공개로 저장돼 공개 조회에 안 보인다`() {
+        // given: 화면이 보내는 그대로(isPublic 없이) 저장
+        val id = fixtures.saveItem("date", "d", data = """{"rush": "2026-12-20 10:00"}""")
+        val avail = """{"week": ["19:00","19:00","19:00","19:00","19:00","00:00",""], "exc": {"2026-12-24": ""}}"""
+        val at = "2026-12-18T01:00:00Z"
+        val req = """{"tag_off": {"v": true, "at": "$at"}, "ig_next": {"v": 1797562800, "at": "$at"}}"""
+        val settings = listOf(
+            Triple("date", "avail", avail),
+            Triple("suto", "req", req),
+            Triple("line2", "seen_upto", "\"2026-12-18\""),
+        )
+        settings.forEach { (board, key, value) ->
+            mockMvc.put("/api/suto/owner/boards/$board/settings/$key") {
+                header("Authorization", superBearer)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"value": $value}"""
+            }.andExpect { jsonPath("$.data.is_public") { value(false) } }
+        }
+        mockMvc.put("/api/suto/owner/items/$id/mark") {
+            header("Authorization", superBearer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"status": null, "data": {"calReq": true}}"""
+        }.andExpect { jsonPath("$.data.data.calReq") { value(true) } }
+
+        // when / then
+        mockMvc.get("/api/suto/boards/date/items").andExpect {
+            jsonPath("$.data.settings.avail") { doesNotExist() }
+            jsonPath("$.data.items[0].mark") { doesNotExist() }
+        }
+        mockMvc.get("/api/suto/boards/line2/items").andExpect {
+            jsonPath("$.data.settings.seen_upto") { doesNotExist() }
+        }
+        mockMvc.get("/api/suto/boards/suto/items").andExpect { status { isNotFound() } }
+        mockMvc.get("/api/suto/owner/boards/date/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.settings.avail.exc['2026-12-24']") { value("") }
+            jsonPath("$.data.items[0].mark.data.calReq") { value(true) }
+        }
+        mockMvc.get("/api/suto/owner/boards/suto/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.settings.req.ig_next.v") { value(1797562800) }
+        }
+    }
+
+    @Test
     fun `공개 조회에서는 오너 성격 data 키(데이트 cal, 청약 ok)를 빼고 오너 조회에는 남긴다`() {
         // given
         fixtures.saveItem("date", "d", data = """{"benefit": "무료", "cal": "12/20 캘린더 등록"}""")

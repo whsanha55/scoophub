@@ -12,6 +12,9 @@ export interface OwnerActions {
   onRemove: (id: number) => Promise<string | null>;
 }
 
+// 오너 설정 저장(값 통째로). 실패하면 에러 메시지
+export type OnSetting = (key: string, value: unknown) => Promise<string | null>;
+
 // 오너 전용: 상태·메모와 삭제(두 번 눌러야 지움). 보드 카드 아래에 붙인다.
 export function OwnerTools({ board, item, onMark, onRemove }: OwnerActions & { board: string; item: SutoItem }) {
   const [confirming, setConfirming] = useState(false);

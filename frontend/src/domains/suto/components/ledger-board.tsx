@@ -5,24 +5,27 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { countBy, isHttps } from "../lib/board";
 import {
-  DECISION_LABELS, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_PRESETS, LEDGER_STATUSES, LEDGER_WHEN, dday, decisionsFor, isRedo,
-  ledgerView, ledgerVisible, sutoUrl, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
+  DECISION_LABELS, IG_STEP, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_PRESETS, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_WHEN, dday,
+  decisionsFor, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView, ledgerVisible,
+  switchState, sutoUrl, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoItem } from "../types";
-import { PlainCard, type OwnerActions } from "./item-card";
+import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
 import { Chips, Search, SelectBox, Stats } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
+  settings: Record<string, unknown>;
   today: string;
   actions: OwnerActions;
+  onSetting: OnSetting;
 }
 
 const mmdd = (s: string) => (s ? s.slice(5, 10).replace("-", ".") : "–");
 const atText = (s: string) => (s ? s.slice(5, 16).replace("-", ".") : "–");
 
 // 응모 장부(오너 전용): 응모완료·넘김·당첨, 응모일 최신순이 기본(ledger.html:217). 60건씩 더 보기.
-export function LedgerBoard({ items, today, actions }: BoardProps) {
+export function LedgerBoard({ items, settings, today, actions, onSetting }: BoardProps) {
   const rows = useMemo(() => ledgerVisible(items.map(toLedgerRow), today), [items, today]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [preset, setPreset] = useState("");
@@ -60,6 +63,7 @@ export function LedgerBoard({ items, today, actions }: BoardProps) {
 
   return (
     <div className="space-y-4">
+      <LedgerSettings now={settings.now} req={settings.req} onSetting={onSetting} />
       <Stats tiles={LEDGER_PRESETS.map((p) => ({ label: p.label, value: p.count(rows, today), pressed: preset === p.key, onClick: () => pick(p.key) }))} />
       <div className="space-y-2">
         <Chips
@@ -217,5 +221,61 @@ function LedgerDecision({ row: r, today, onMark }: { row: LedgerRow; today: stri
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
+  );
+}
+
+// ledger.html:395-454 설정 스위치·다음 인스타 묶음. suto/req 만 쓰고 suto/now(자동화가 씀)는 읽기만 한다.
+// 반영 전 요청은 "다음 회차에 …"로 보인다.
+function LedgerSettings({ now: nowValue, req: reqValue, onSetting }: { now: unknown; req: unknown; onSetting: OnSetting }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const now = ledgerNowOf(nowValue);
+  if (!now) return <p className="text-sm text-muted-foreground">설정은 다음 회차부터 보여요</p>;
+  const req = ledgerReqOf(reqValue);
+  const at = new Date();
+  const write = async (key: string, v: unknown) => {
+    setBusy(true);
+    setError(await onSetting("req", { ...req, [key]: { v, at: new Date().toISOString() } }));
+    setBusy(false);
+  };
+  const pendingIg = igPending(now, req);
+  const shiftIg = (delta: number) => write("ig_next", igShifted(now, req, Math.floor(new Date().getTime() / 1000), delta));
+
+  return (
+    <section aria-label="설정 — 바꾸면 다음 회차에 반영" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-3 text-sm">
+      {LEDGER_SWITCHES.map(([key, label, tip]) => {
+        const { on, pending } = switchState(key, now, req);
+        const why = typeof now.ig_why === "string" && now.ig_why ? ` · ${now.ig_why}` : "";
+        const state = pending
+          ? `다음 회차에 ${on ? "켜져요" : "꺼져요"}`
+          : on ? `켜짐${key === "ig_paused" ? igNextText(now, at) : ""}` : `꺼짐${key === "ig_paused" ? why : ""}`;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="switch"
+            aria-checked={on}
+            title={tip || undefined}
+            disabled={busy}
+            onClick={() => write(key, on)} // 켜짐(값 false) → true 로
+            className="flex min-h-8 cursor-pointer items-center gap-2 rounded-full border px-3 hover:bg-muted"
+          >
+            <span className={cn("relative h-4 w-7 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/40")}>
+              <span className={cn("absolute top-0.5 size-3 rounded-full bg-background transition-all", on ? "left-3.5" : "left-0.5")} />
+            </span>
+            {label}
+            <span className={cn("text-xs", pending ? "font-medium text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>{state}</span>
+          </button>
+        );
+      })}
+      <span className="flex flex-wrap items-center gap-1">
+        <Button size="xs" variant="outline" disabled={busy} onClick={() => shiftIg(-IG_STEP)} className="cursor-pointer">30분 당기기</Button>
+        <Button size="xs" variant="outline" disabled={busy} onClick={() => shiftIg(IG_STEP)} className="cursor-pointer">30분 미루기</Button>
+        {pendingIg !== null && (
+          <span className="text-xs font-medium text-amber-600 dark:text-amber-400">다음 회차(정각)에 {igPendingText(pendingIg, at)}</span>
+        )}
+      </span>
+      {error && <span className="text-xs text-destructive">{error}</span>}
+    </section>
   );
 }
