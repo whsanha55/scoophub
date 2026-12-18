@@ -80,6 +80,26 @@ export const sutoUrl = (r: LedgerRow): string => `https://www.suto.co.kr/cpevent
 export const isRedo = (r: LedgerRow, today: string): boolean =>
   r.status === "버림" && (!r.end || r.end >= today) && !/오너/.test(r.what);
 
+// ledger.html:262-272 오너 할 일: 마감 전 넘김·보류. 종류는 봇이 남긴 사유(what)로, 위에서부터 먼저 맞는 것
+export const TODO_CATS: [string, RegExp][] = [
+  ["앱 설치", /앱/],
+  ["보안문자·문자 인증", /캡차|보안문자|인증번호|OTP/],
+  ["사이트 로그인", /로그인/],
+  ["인스타 응모 실패", /apply/],
+  ["AI 응모 금지", /AI 에이전트|매크로|자동응모|AI 댓글/],
+  ["기타", /(?:)/],
+];
+export const catOf = (r: LedgerRow): string => (r.status === "보류" ? "보류" : TODO_CATS.find(([, re]) => re.test(r.what))![0]);
+export const isTodo = (r: LedgerRow, today: string): boolean => (r.status === "넘김" || r.status === "보류") && (!r.end || r.end >= today);
+
+// 종류별 묶음(종류 순서 → 보류 마지막), 안에서는 마감 가까운 순
+export function todoGroups(rows: LedgerRow[], today: string): [string, LedgerRow[]][] {
+  const g = new Map<string, LedgerRow[]>();
+  for (const r of rows.filter((x) => isTodo(x, today))) g.set(catOf(r), [...(g.get(catOf(r)) ?? []), r]);
+  return [...TODO_CATS.map(([k]) => k), "보류"].filter((k) => g.has(k))
+    .map((k) => [k, g.get(k)!.sort((a, b) => ((a.end || "9") > (b.end || "9") ? 1 : -1))]);
+}
+
 export function dday(date: string, today: string): string {
   const n = date ? daysBetween(today, date) : null;
   return n === null || n < 0 ? "" : n === 0 ? "오늘" : `D-${n}`;
@@ -120,6 +140,7 @@ export type LedgerSortKey = "title" | "value" | "status" | "at" | "end" | "resul
 
 export interface LedgerFilter {
   statuses: string[];
+  cat: string; // 오너 할 일 종류를 누르면 상태 칩 대신 그 종류만(ledger.html:314)
   platform: string;
   when: string;
   q: string;
@@ -128,12 +149,12 @@ export interface LedgerFilter {
 }
 
 export const LEDGER_DEFAULT: LedgerFilter = {
-  statuses: LEDGER_DEFAULT_STATUSES, platform: "", when: "", q: "", sortKey: "at", sortDir: -1,
+  statuses: LEDGER_DEFAULT_STATUSES, cat: "", platform: "", when: "", q: "", sortKey: "at", sortDir: -1,
 };
 
 // ledger.html:313-331
 function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
-  if (!f.statuses.includes(r.status)) return false;
+  if (f.cat ? !(isTodo(r, t) && catOf(r) === f.cat) : !f.statuses.includes(r.status)) return false;
   if (f.platform && r.platform !== f.platform) return false;
   const a = atDay(r);
   const w = f.when;

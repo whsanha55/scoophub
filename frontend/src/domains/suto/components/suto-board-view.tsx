@@ -13,7 +13,6 @@ import { DateBoard } from "./date-board";
 import { HousingBoard } from "./housing-board";
 import { LedgerBoard } from "./ledger-board";
 import { Line2Board } from "./line2-board";
-import { OwnerPanel } from "./owner-panel";
 import { TravelBoard } from "./travel-board";
 
 const LEDGER = "suto";
@@ -82,13 +81,17 @@ export function SutoBoardView({ board }: { board: string }) {
         </div>
       ) : (
         <>
-          {owner && view.data && (
-            <OwnerPanel
-              settings={view.data.settings}
-              errors={view.errors}
-              onCreate={view.createItem}
-              onChangeSetting={view.changeSetting}
-            />
+          {owner && view.errors.length > 0 && (
+            <section className="space-y-1 rounded-lg border p-3 text-sm">
+              <h2 className="font-semibold text-destructive">마지막 반영 이후 오류 {view.errors.length}건</h2>
+              <ul className="space-y-0.5">
+                {view.errors.map((e) => (
+                  <li key={e.id} className="break-all">
+                    <span className="text-muted-foreground">{new Date(e.occurred_at).toLocaleString("ko-KR")} {e.source}</span> {e.message}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           {view.error && <p className="py-12 text-center text-muted-foreground">{view.error}</p>}
           {view.loading && !view.data && <Skeleton className="h-40 rounded-xl" />}

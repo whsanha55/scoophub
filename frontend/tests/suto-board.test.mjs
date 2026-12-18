@@ -201,3 +201,18 @@ test("장부 다음 인스타 묶음: 30분씩 쌓이고, 지난 시각이면 �
   assert.equal(ledger.igNextText(now, new Date(20_000 * 1000)), " · 다음 묶음 곧");
   assert.equal(ledger.igNextText({ ig_open: true }, new Date()), " · 마지막 지금 진행 중");
 });
+
+test("ledger owner todo groups by reason, 보류 last, and filters the table by kind", () => {
+  const rows = [
+    { status: "넘김", what: "앱 설치 필요", end: "2099-01-02" },
+    { status: "넘김", what: "로그인 필요", end: "2099-01-01" },
+    { status: "넘김", what: "앱 다운로드", end: "2099-01-01" },
+    { status: "보류", what: "" },
+    { status: "넘김", what: "앱", end: "2000-01-01" }, // 마감 지남
+    { status: "응모완료", what: "앱" },
+  ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
+  const g = ledger.todoGroups(rows, TODAY);
+  assert.deepEqual(g.map(([k, rs]) => [k, rs.map((r) => r.item.id)]), [["앱 설치", [2, 0]], ["사이트 로그인", [1]], ["보류", [3]]]);
+  const f = { ...ledger.LEDGER_DEFAULT, cat: "앱 설치", statuses: [] };
+  assert.deepEqual(ledger.ledgerView(rows, f, TODAY).map((r) => r.item.id).sort(), [0, 2]);
+});
