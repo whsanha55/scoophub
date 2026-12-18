@@ -77,7 +77,6 @@ async function loadBoard(board: string, month: string, owner: boolean) {
 export function useSutoBoard(board: string, month: string, owner: boolean, ready: boolean) {
   const key = `${owner}|${board}|${month}`;
   const [state, setState] = useState<BoardState>({ key: "", data: null, errors: [], error: null });
-  const [version, setVersion] = useState(0);
 
   // 상태는 응답 콜백에서만 바꾼다. 조건(key)이 바뀌었는데 아직 응답이 없으면 loading.
   useEffect(() => {
@@ -89,9 +88,7 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     return () => {
       active = false;
     };
-  }, [ready, key, board, month, owner, version]);
-
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  }, [ready, key, board, month, owner]);
 
   // 쓰기는 실패하면 에러 메시지를 돌려주고, 성공하면 화면 값을 바로 바꾼다.
   const run = useCallback(async (action: () => Promise<void>): Promise<string | null> => {
@@ -126,11 +123,6 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     replaceItem(id, () => null);
   });
 
-  const createItem = (input: { ext_key: string; title: string; url?: string }) => run(async () => {
-    await request<SutoItem>(`/api/suto/owner/boards/${board}/items`, jsonInit("POST", input), "추가 실패");
-    reload();
-  });
-
   const putSetting = async (settingKey: string, value: unknown) => {
     const saved = await request<{ value: unknown }>(
       `/api/suto/owner/boards/${board}/settings/${encodeURIComponent(settingKey)}`,
@@ -141,12 +133,6 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
       ? { ...prev, data: { ...prev.data, settings: { ...prev.data.settings, [settingKey]: saved.value } } }
       : prev);
   };
-
-  // 오너 패널(JSON): 여행 기준가처럼 서버가 목록을 거르는 데 쓰는 키가 있어 저장 뒤 목록을 다시 읽는다.
-  const changeSetting = (settingKey: string, value: unknown) => run(async () => {
-    await putSetting(settingKey, value);
-    reload();
-  });
 
   // 보드 화면 전용 입력(avail·req·seen_upto): 목록에 영향이 없어 그 설정만 바꾼다(장부처럼 큰 보드를 다시 읽지 않게).
   const saveSetting = (settingKey: string, value: unknown) => run(() => putSetting(settingKey, value));
@@ -160,8 +146,6 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     loading: !current,
     changeMark,
     removeItem,
-    createItem,
-    changeSetting,
     saveSetting,
   };
 }
