@@ -6,6 +6,8 @@ import { addDays, daysBetween, num, str } from "./board";
 
 export const LEDGER_STATUSES = ["후보", "응모완료", "넘김", "보류", "확인 필요", "당첨", "낙첨", "확인 불가", "버림"];
 const DONE = ["응모완료", "확인 필요", "당첨", "낙첨", "확인 불가"]; // 응모한 건(발표 결과와 상관없이)
+// 상태 칩에 보이는 상태. 버림은 수집기가 DB 에 안 올린다(suto-event run.py "버림은 DB 장부에 안 올림")
+export const LEDGER_CHIP_STATUSES = LEDGER_STATUSES.filter((s) => s !== "버림");
 export const LEDGER_DEFAULT_STATUSES = ["응모완료", "넘김", "당첨"];
 export const LEDGER_PAGE = 60;
 
@@ -13,7 +15,7 @@ export const LEDGER_PAGE = 60;
 export const LEDGER_WHEN: [string, string][] = [
   ["", "기간 전체"], ["a1", "응모: 오늘"], ["a7", "응모: 최근 7일"], ["a30", "응모: 최근 30일"],
   ["r0", "발표: 오늘"], ["r7", "발표: 7일 안"], ["rp", "발표: 지남(미확인)"],
-  ["e7", "마감: 7일 안"], ["open", "마감: 안 지남"], ["redo", "다시 볼 버림(마감 전·오너 결정 전)"],
+  ["e7", "마감: 7일 안"], ["open", "마감: 안 지남"],
 ];
 
 // 마크 status 값(API) → 버튼 글. ledger.html:364-367
@@ -44,6 +46,7 @@ export interface LedgerRow {
   winState: string;
   winWhy: string;
   winLook: string;
+  winDue: string;
 }
 
 export function toLedgerRow(item: SutoItem): LedgerRow {
@@ -70,6 +73,7 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
     winState: str(win.state),
     winWhy: str(win.why),
     winLook: str(win.look),
+    winDue: str(win.due),
   };
 }
 
@@ -109,8 +113,8 @@ export function dday(date: string, today: string): string {
 export const ledgerVisible = (rows: LedgerRow[], today: string): LedgerRow[] =>
   rows.filter((r) => !(r.status === "후보" && r.end && r.end < today));
 
-// ledger.html:154-165, 227-241 요약 타일과 누르면 걸리는 필터(ledger.html:459-461)
-export interface LedgerPreset {
+// 보기 칩: 누르면 그 조건으로(기본은 LEDGER_DEFAULT). 매일 보는 것만 — 응모 수는 doneSummary 글로
+export interface LedgerView {
   key: string;
   label: string;
   statuses: string[];
@@ -120,21 +124,20 @@ export interface LedgerPreset {
 
 const atDay = (r: LedgerRow) => r.at.slice(0, 10);
 const done = (rows: LedgerRow[]) => rows.filter((r) => DONE.includes(r.status));
-export const LEDGER_PRESETS: LedgerPreset[] = [
-  { key: "today", label: "오늘 응모", statuses: DONE, when: "a1", count: (rs, t) => done(rs).filter((r) => atDay(r) === t).length },
-  { key: "week", label: "최근 7일 응모", statuses: DONE, when: "a7", count: (rs, t) => done(rs).filter((r) => atDay(r) >= addDays(t, -6)).length },
-  { key: "total", label: "응모 전체", statuses: DONE, when: "", count: (rs) => done(rs).length },
+const statusIs = (s: string) => (rs: LedgerRow[]) => rs.filter((r) => r.status === s).length;
+export const LEDGER_VIEWS: LedgerView[] = [
   { key: "rtoday", label: "오늘 발표", statuses: DONE, when: "r0", count: (rs, t) => done(rs).filter((r) => r.result === t).length },
-  {
-    key: "rweek", label: "7일 안에 발표", statuses: DONE, when: "r7",
-    count: (rs, t) => done(rs).filter((r) => r.result && r.result >= t && r.result <= addDays(t, 7)).length,
-  },
-  { key: "cand", label: "응모 후보", statuses: ["후보"], when: "", count: (rs) => rs.filter((r) => r.status === "후보").length },
-  { key: "todo", label: "오너 할 일", statuses: ["넘김"], when: "open", count: (rs, t) => rs.filter((r) => r.status === "넘김" && (!r.end || r.end >= t)).length },
-  { key: "redo", label: "다시 볼 버림", statuses: ["버림"], when: "redo", count: (rs, t) => rs.filter((r) => isRedo(r, t)).length },
-  { key: "ask", label: "당첨 확인 필요", statuses: ["확인 필요"], when: "", count: (rs) => rs.filter((r) => r.status === "확인 필요").length },
-  { key: "win", label: "당첨", statuses: ["당첨"], when: "", count: (rs) => rs.filter((r) => r.status === "당첨").length },
+  { key: "ask", label: "확인 필요", statuses: ["확인 필요"], when: "", count: statusIs("확인 필요") },
+  { key: "win", label: "당첨", statuses: ["당첨"], when: "", count: statusIs("당첨") },
+  { key: "cand", label: "후보", statuses: ["후보"], when: "", count: statusIs("후보") },
+  { key: "all", label: "전체", statuses: LEDGER_CHIP_STATUSES, when: "", count: (rs) => rs.filter((r) => LEDGER_CHIP_STATUSES.includes(r.status)).length },
 ];
+
+// 봇이 잘 돌고 있는지 보는 응모 수(오늘·최근 7일·전체)
+export const doneSummary = (rows: LedgerRow[], t: string) => {
+  const d = done(rows);
+  return { today: d.filter((r) => atDay(r) === t).length, week: d.filter((r) => atDay(r) >= addDays(t, -6)).length, total: d.length };
+};
 
 export type LedgerSortKey = "title" | "value" | "status" | "at" | "end" | "result";
 
@@ -152,8 +155,11 @@ export const LEDGER_DEFAULT: LedgerFilter = {
   statuses: LEDGER_DEFAULT_STATUSES, cat: "", platform: "", when: "", q: "", sortKey: "at", sortDir: -1,
 };
 
-// ledger.html:313-331
+// ledger.html:313-331. 검색어가 있으면 다른 조건은 보지 않고 전체에서 찾는다(상태·기간에 가려 "없음"이 되지 않게)
 function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
+  const q = f.q.trim().toLowerCase();
+  // 상태 없는 행(웹에서 넣은 것)은 표 아래 카드로 따로 보이니 검색에서도 표에 넣지 않는다
+  if (q) return LEDGER_STATUSES.includes(r.status) && [r.title, r.host, r.prize, r.what].join(" ").toLowerCase().includes(q);
   if (f.cat ? !(isTodo(r, t) && catOf(r) === f.cat) : !f.statuses.includes(r.status)) return false;
   if (f.platform && r.platform !== f.platform) return false;
   const a = atDay(r);
@@ -166,9 +172,7 @@ function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
   if (w === "rp" && !(r.result && r.result < t && r.rstate === "미발표")) return false;
   if (w === "e7" && !(r.end && r.end >= t && r.end <= addDays(t, 7))) return false;
   if (w === "open" && !(!r.end || r.end >= t)) return false;
-  if (w === "redo" && !isRedo(r, t)) return false;
-  const q = f.q.trim().toLowerCase();
-  return !q || [r.title, r.host, r.prize, r.what].join(" ").toLowerCase().includes(q);
+  return true;
 }
 
 // ledger.html:338-341 정렬: 빈 값은 방향과 상관없이 뒤로, 같으면 나중에 들어온 것 먼저

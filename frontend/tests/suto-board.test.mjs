@@ -146,16 +146,27 @@ test("장부: 결정 버튼은 넘김·보류·후보·다시 볼 버림에만, 
   assert.equal(keys(row("당첨")), null);
 });
 
-test("장부 요약 타일: 오너 할 일은 마감 안 지난 넘김, 다시 볼 버림은 마감 전 봇 규칙 버림", () => {
+test("장부 보기 칩·응모 수: 오늘 발표는 응모한 건 중 발표일이 오늘, 응모 수는 오늘·최근 7일·전체", () => {
   const rows = [
-    { status: "넘김", end: "2026-12-30" }, { status: "넘김", end: "2026-12-01" }, { status: "버림", end: "" },
-    { status: "응모완료", at: "2026-12-18 08:00", result: "2026-12-20" },
+    { status: "넘김", end: "2026-12-30" }, { status: "당첨", at: "2026-12-10 08:00" },
+    { status: "응모완료", at: "2026-12-18 08:00", result: "2026-12-18" }, { status: "후보", result: "2026-12-18" },
+    { status: "" }, // 상태 없는 행은 표에 안 나오니 전체에도 안 센다
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
-  const count = (key) => ledger.LEDGER_PRESETS.find((p) => p.key === key).count(rows, TODAY);
-  assert.equal(count("todo"), 1);
-  assert.equal(count("redo"), 1);
-  assert.equal(count("today"), 1);
-  assert.equal(count("rweek"), 1);
+  const count = (key) => ledger.LEDGER_VIEWS.find((v) => v.key === key).count(rows, TODAY);
+  assert.equal(count("rtoday"), 1);
+  assert.equal(count("win"), 1);
+  assert.equal(count("all"), 4);
+  assert.deepEqual(ledger.doneSummary(rows, TODAY), { today: 1, week: 1, total: 2 });
+  assert.equal(ledger.LEDGER_CHIP_STATUSES.includes("버림"), false);
+});
+
+test("장부 검색: 검색어가 있으면 상태·할 일 종류·기간·플랫폼과 상관없이 전체에서 찾는다", () => {
+  const rows = [
+    { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" }, { status: "당첨", prize: "커피" },
+    { status: "", prize: "치킨" }, // 상태 없는 행은 표 아래 카드로만
+  ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
+  const f = { ...ledger.LEDGER_DEFAULT, q: "치킨", cat: "앱 설치", when: "a1", platform: "인스타그램" };
+  assert.deepEqual(ledger.ledgerView(rows, f, TODAY).map((r) => r.item.id).sort(), [0, 1]);
 });
 
 test("데이트 가능 일정: 없거나 모양이 다르면 기본값(평일 19시·주말 종일), 저장할 때 지난 예외는 지운다", () => {
