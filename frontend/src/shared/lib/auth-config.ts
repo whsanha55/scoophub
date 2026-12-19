@@ -27,14 +27,15 @@ const firstHeader = (req: Request, name: string) => req.headers.get(name)?.split
 export const isSecure = (req: Request): boolean =>
   new URL(req.url).protocol === "https:" || firstHeader(req, "x-forwarded-proto") === "https";
 
-// 요청을 보낸 페이지가 이 사이트인가 — Origin(없으면 Referer)의 host 가 요청 host 와 같을 때만.
+// 요청을 보낸 페이지가 이 사이트인가 — Origin(없으면 Referer)의 hostname 이 요청 hostname 과 같을 때만
+// (포트·대소문자는 비교하지 않음 — 프록시가 ":443" 을 붙여 넘겨도 같게).
 // 운영 reverse proxy 뒤에서는 req.url host 가 내부 bind 라 x-forwarded-host(없으면 Host)와 비교한다
 export function isSameOrigin(req: Request): boolean {
   const from = req.headers.get("origin") || req.headers.get("referer");
   const host = firstHeader(req, "x-forwarded-host") || req.headers.get("host");
   if (!from || !host) return false;
   try {
-    return new URL(from).host === host;
+    return new URL(from).hostname === new URL(`http://${host}`).hostname;
   } catch {
     return false; // "null" 등
   }

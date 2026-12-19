@@ -91,8 +91,9 @@ export function UserMenu() {
         <SidebarMenuButton
           onClick={async () => {
             if (window.confirm("로그아웃하시겠어요?")) {
-              await fetch("/api/auth/logout", { method: "POST" });
-              window.location.href = "/";
+              const ok = await fetch("/api/auth/logout", { method: "POST" }).then((r) => r.ok, () => false);
+              if (ok) window.location.href = "/";
+              else window.alert("로그아웃하지 못했어요. 다시 시도해 주세요.");
             }
           }}
           className="cursor-pointer"

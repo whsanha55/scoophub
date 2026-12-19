@@ -34,7 +34,7 @@ test("로그아웃은 같은 사이트의 POST 만 쿠키를 지움(#433)", asyn
     assert.equal(res.status, 403);
     assert.equal(res.headers.get("set-cookie"), null);
   }
-  for (const h of [{ origin: "https://scoophub.gonamu.com" }, { referer: "https://scoophub.gonamu.com/forbidden" }]) {
+  for (const h of [{ origin: "https://scoophub.gonamu.com" }, { referer: "https://scoophub.gonamu.com/forbidden" }, { origin: "https://ScoopHub.gonamu.com", "x-forwarded-host": "scoophub.gonamu.com:443" }]) {
     const res = await post(h);
     assert.equal(res.status, 303);
     assert.equal(res.headers.get("location"), "/");
