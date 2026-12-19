@@ -146,6 +146,19 @@ test("장부: 결정 버튼은 넘김·보류·후보·다시 볼 버림에만, 
   assert.equal(keys(row("당첨")), null);
 });
 
+test("장부: 오너 판정은 응모한 행에만, 반영 여부는 data.led.sync 와 비교", () => {
+  const row = (data) => ledger.toLedgerRow(item({ data }));
+  const o = { win: "당첨", why: "DM", due: "", at: "2026-12-19 10:00:00" };
+  assert.equal(ledger.canJudge(row({ status: "응모완료" })), true);
+  assert.equal(ledger.canJudge(row({ status: "확인 필요" })), true);
+  assert.equal(ledger.canJudge(row({ status: "넘김" })), false);
+  assert.equal(row({ status: "당첨", owner: o }).synced, false);
+  assert.equal(row({ status: "당첨", owner: o, led: { sync: o.at } }).synced, true);
+  assert.equal(row({ status: "응모완료" }).synced, true);
+  assert.deepEqual(row({ status: "당첨", owner: o, win: { state: "당첨", due: "12/20" } }).owner, o);
+  assert.equal(row({ status: "당첨", win: { state: "당첨", due: "12/20" } }).winDue, "12/20");
+});
+
 test("장부 보기 칩·응모 수: 오늘 발표는 응모한 건 중 발표일이 오늘, 응모 수는 오늘·최근 7일·전체", () => {
   const rows = [
     { status: "넘김", end: "2026-12-30" }, { status: "당첨", at: "2026-12-10 08:00" },
@@ -259,6 +272,11 @@ test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판�
     after: { _removed_at: "2026-12-18T07:04:37+00:00", _mark: { memo: "2026-12-20 방문 예정" } },
   });
   assert.deepEqual(misc.map((c) => [c.label, c.after]), [["목록에서 빠짐", "12.18 16:04"], ["메모", "2026-12-20 방문 예정"]]);
+  const verdict = history.historyChanges({
+    changed_at: "", by: "owner",
+    before: { owner: null }, after: { owner: { win: "당첨", why: "인스타 DM", due: "12/21", at: "2026-12-19 12:38:58" } },
+  });
+  assert.deepEqual(verdict.map((c) => [c.label, c.before, c.after, c.long]), [["오너 판정", "없음", "당첨", "인스타 DM · 기한 12/21"]]);
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-18T04:04:27Z" })), "DB로 옮김 — 이 전의 변경은 기록이 없어요");
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-19T01:00:00Z" })), "처음 수집");
 });

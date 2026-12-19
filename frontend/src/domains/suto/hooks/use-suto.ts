@@ -10,6 +10,7 @@ import type {
   SutoItem,
   SutoMark,
   SutoMarkInput,
+  SutoVerdictInput,
 } from "../types";
 
 // 오너 API 가 401(로그인 만료)·403 이면 서버 문구 대신 이 안내를 보인다.
@@ -136,6 +137,12 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     replaceItem(id, (item) => ({ ...item, mark }));
   });
 
+  // 응모 장부 오너 판정: 응답 항목(data.owner·status)으로 바로 바꾼다
+  const changeVerdict = (id: number, input: SutoVerdictInput) => run(async () => {
+    const saved = await request<SutoItem>(`/api/suto/owner/items/${id}/verdict`, jsonInit("PUT", input), "판정 저장 실패");
+    replaceItem(id, (item) => ({ ...saved, mark: item.mark }));
+  });
+
   const removeItem = (id: number) => run(async () => {
     await request(`/api/suto/owner/items/${id}`, jsonInit("DELETE"), "삭제 실패");
     replaceItem(id, () => null);
@@ -163,6 +170,7 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
     error: current ? state.error : null,
     loading: !current,
     changeMark,
+    changeVerdict,
     removeItem,
     saveSetting,
   };

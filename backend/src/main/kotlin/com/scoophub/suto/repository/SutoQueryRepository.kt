@@ -193,6 +193,17 @@ class SutoQueryRepository(private val jdbcClient: JdbcClient) {
         .param("dataPatch", patch.dataPatch)
         .update()
 
+    /** 응모 장부 오너 판정: data || patch, dropWin 이면 봇 판정(data.win)을 먼저 뺀다 */
+    fun setVerdict(id: Long, patch: String, dropWin: Boolean): Int = jdbcClient.sql(
+        """
+        UPDATE suto_item
+        SET data       = (CASE WHEN :dropWin THEN data - 'win' ELSE data END) || CAST(:patch AS jsonb),
+            updated_at = NOW()
+        WHERE id = :id
+            AND removed_at IS NULL
+        """,
+    ).param("id", id).param("patch", patch).param("dropWin", dropWin).update()
+
     /** 웹 삭제는 숨김(removed_at). 표시·이력이 항목을 참조해서 행은 지우지 않는다 */
     fun removeItem(id: Long): Int = jdbcClient.sql(
         "UPDATE suto_item SET removed_at = NOW(), updated_at = NOW() WHERE id = :id AND removed_at IS NULL",
