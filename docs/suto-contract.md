@@ -38,6 +38,6 @@
 | 설정 `travel/base`(공개) | 이관 때 들어간 값. 지금 쓰는 코드 없음 | 웹 |
 | `suto_item_history`·`suto_setting_history` | 트리거만(V58·V61). `history_skip_keys` 키는 안 남김(suto: `win.look`·`win.seen`·`led`) | 웹(항목 이력) |
 
-## 경계와 다른 지금 동작
+## 참고
 
 - 웹 API 는 오너 항목 추가(`POST …/boards/{board}/items`, `is_manual`)·수정(`PATCH …/items/{id}`, `data || patch`)도 받습니다. 지금 화면은 이 두 API 를 쓰지 않습니다.
