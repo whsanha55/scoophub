@@ -11,6 +11,7 @@ export interface ChipOption {
   value: string;
   label?: string;
   count?: number;
+  strong?: boolean; // 꺼져 있어도 눈에 띄게(급한 것)
 }
 
 // 건수 달린 칩 묶음. 한 개 고르기·여러 개 켜고 끄기 모두 isOn/onToggle 로 보드가 정한다.
@@ -37,6 +38,7 @@ export function Chips({
           className={cn(
             "min-h-8 cursor-pointer rounded-full border px-3 text-sm transition-colors duration-200",
             isOn(o.value) ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted",
+            o.strong && !isOn(o.value) && "border-destructive font-semibold text-destructive",
           )}
         >
           {o.label ?? o.value}

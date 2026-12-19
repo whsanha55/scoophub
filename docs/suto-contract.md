@@ -39,6 +39,8 @@
 | 설정 `travel/base`(공개) | 이관 때 들어간 값. 지금 쓰는 코드 없음 | 웹 |
 | `suto_item_history`·`suto_setting_history` | 트리거만(V58·V61). `history_skip_keys` 키는 안 남김(suto: `win.look`·`win.seen`·`led`) | 웹(항목 이력) |
 
+장부 상태 "확인 필요"는 화면이 `data.win.state` 로만 나눠 보여 줍니다(상태 값은 그대로): `당첨 확인 요청` → 보기 "당첨 확인", `의심` → "의심", 그 밖(`확인 필요` — 발표를 못 찾음) → "미발표".
+
 ## 참고
 
 - 웹 API 는 오너 항목 추가(`POST …/boards/{board}/items`, `is_manual`)·수정(`PATCH …/items/{id}`, `data || patch`)도 받습니다. 지금 화면은 이 두 API 를 쓰지 않습니다.

@@ -173,6 +173,26 @@ test("장부 보기 칩·응모 수: 오늘 발표는 응모한 건 중 발표�
   assert.equal(ledger.LEDGER_CHIP_STATUSES.includes("버림"), false);
 });
 
+test("장부 확인 필요를 봇 판정으로 나눔: 당첨 확인 요청 → 당첨 확인, 의심 → 의심, 그 밖 → 미발표(화면만, 상태는 그대로)", () => {
+  const rows = [
+    { status: "확인 필요", win: { state: "당첨 확인 요청", why: "DM" } }, { status: "확인 필요", win: { state: "의심" } },
+    { status: "확인 필요", win: { state: "확인 필요" } }, { status: "확인 필요" }, { status: "낙첨", win: { state: "낙첨" } },
+    { status: "당첨", win: { state: "당첨 확인 요청" } }, // 오너가 당첨으로 정한 건 — 당첨 확인에 안 셈
+  ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
+  assert.deepEqual(ledger.LEDGER_VIEWS.map((v) => v.label), ["오늘 발표", "오너 할 일", "당첨 확인", "의심", "미발표", "당첨", "낙첨", "후보", "전체"]);
+  const shown = (key) => {
+    const v = ledger.LEDGER_VIEWS.find((x) => x.key === key);
+    const ids = ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, statuses: v.statuses, when: v.when, ask: v.ask ?? "" }, TODAY).map((r) => r.item.id).sort();
+    assert.equal(v.count(rows, TODAY), ids.length, key);
+    return ids;
+  };
+  assert.deepEqual(shown("wonask"), [0]);
+  assert.deepEqual(shown("suspect"), [1]);
+  assert.deepEqual(shown("unseen"), [2, 3]);
+  assert.deepEqual(shown("lost"), [4]);
+  assert.deepEqual(rows.map((r) => r.status), ["확인 필요", "확인 필요", "확인 필요", "확인 필요", "낙첨", "당첨"]);
+});
+
 test("장부 검색: 검색어가 있으면 상태·할 일 종류·기간·플랫폼과 상관없이 전체에서 찾는다", () => {
   const rows = [
     { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" }, { status: "당첨", prize: "커피" },

@@ -129,18 +129,27 @@ export interface LedgerView {
   statuses: string[];
   when: string;
   sort?: [LedgerSortKey, 1 | -1];
+  ask?: string; // 확인 필요를 봇 판정으로 나눈 것(askKind)
   count: (rows: LedgerRow[], today: string) => number;
 }
 
 const atDay = (r: LedgerRow) => r.at.slice(0, 10);
 const done = (rows: LedgerRow[]) => rows.filter((r) => DONE.includes(r.status));
 const statusIs = (s: string) => (rs: LedgerRow[]) => rs.filter((r) => r.status === s).length;
+// 장부 상태 "확인 필요"는 봇 판정(data.win.state)으로 화면에서만 나눈다(오너 2026-12-19, docs/suto-contract.md):
+// 당첨 확인 요청 = 봇이 당첨 안내를 찾음(확정은 오너) · 의심 · 그 밖(확인 필요 = 발표를 못 찾음) = 미발표
+export const askKind = (r: LedgerRow): string =>
+  r.winState === "당첨 확인 요청" ? "당첨 확인" : r.winState === "의심" ? "의심" : "미발표";
+const askIs = (k: string) => (rs: LedgerRow[]) => rs.filter((r) => r.status === "확인 필요" && askKind(r) === k).length;
 export const LEDGER_VIEWS: LedgerView[] = [
   { key: "rtoday", label: "오늘 발표", statuses: DONE, when: "r0", count: (rs, t) => done(rs).filter((r) => r.result === t).length },
-  { key: "ask", label: "확인 필요", statuses: ["확인 필요"], when: "", count: statusIs("확인 필요") },
   // 오너 할 일 = isTodo(마감 전 넘김·보류) — 기간 "마감: 안 지남"과 같은 조건, 마감 가까운 순
   { key: "todo", label: "오너 할 일", statuses: ["넘김", "보류"], when: "open", sort: ["end", 1], count: (rs, t) => rs.filter((r) => isTodo(r, t)).length },
+  { key: "wonask", label: "당첨 확인", statuses: ["확인 필요"], when: "", ask: "당첨 확인", count: askIs("당첨 확인") },
+  { key: "suspect", label: "의심", statuses: ["확인 필요"], when: "", ask: "의심", count: askIs("의심") },
+  { key: "unseen", label: "미발표", statuses: ["확인 필요"], when: "", ask: "미발표", count: askIs("미발표") },
   { key: "win", label: "당첨", statuses: ["당첨"], when: "", count: statusIs("당첨") },
+  { key: "lost", label: "낙첨", statuses: ["낙첨"], when: "", count: statusIs("낙첨") },
   // 후보는 봇이 처리하는 순서(가치 큰 순)에 가깝게
   { key: "cand", label: "후보", statuses: ["후보"], when: "", sort: ["value", -1], count: statusIs("후보") },
   { key: "all", label: "전체", statuses: LEDGER_CHIP_STATUSES, when: "", count: (rs) => rs.filter((r) => LEDGER_CHIP_STATUSES.includes(r.status)).length },
@@ -160,12 +169,13 @@ export interface LedgerFilter {
   platform: string;
   when: string;
   q: string;
+  ask: string; // "" = 전부, 아니면 확인 필요 중 그 갈래(askKind)만
   sortKey: LedgerSortKey;
   sortDir: 1 | -1;
 }
 
 export const LEDGER_DEFAULT: LedgerFilter = {
-  statuses: LEDGER_DEFAULT_STATUSES, cat: "", platform: "", when: "", q: "", sortKey: "at", sortDir: -1,
+  statuses: LEDGER_DEFAULT_STATUSES, cat: "", platform: "", when: "", q: "", ask: "", sortKey: "at", sortDir: -1,
 };
 
 // ledger.html:313-331. 검색어가 있으면 다른 조건은 보지 않고 전체에서 찾는다(상태·기간에 가려 "없음"이 되지 않게)
@@ -174,6 +184,7 @@ function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
   // 상태 없는 행(웹에서 넣은 것)은 표 아래 카드로 따로 보이니 검색에서도 표에 넣지 않는다
   if (q) return LEDGER_STATUSES.includes(r.status) && [r.title, r.host, r.prize, r.what].join(" ").toLowerCase().includes(q);
   if (f.cat ? !(isTodo(r, t) && catOf(r) === f.cat) : !f.statuses.includes(r.status)) return false;
+  if (f.ask && !(r.status === "확인 필요" && askKind(r) === f.ask)) return false;
   if (f.platform && r.platform !== f.platform) return false;
   const a = atDay(r);
   const w = f.when;

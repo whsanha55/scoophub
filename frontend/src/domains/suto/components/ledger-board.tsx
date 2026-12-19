@@ -35,9 +35,9 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [viewKey, setViewKey] = useState(""); // 누른 보기 칩("" = 기본, 손으로 바꾸면 풀림)
   const [shown, setShown] = useState(LEDGER_PAGE);
-  // 보기가 풀리면 그 보기의 종류(cat)도 푼다 — 종류 칩은 오너 할 일 보기에만 있어서
+  // 보기가 풀리면 그 보기에만 있는 조건(오너 할 일 종류 cat, 확인 필요 갈래 ask)도 푼다
   const set = (patch: Partial<LedgerFilter>, keepView = false) => {
-    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "" }), ...patch }));
+    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "", ask: "" }), ...patch }));
     if (!keepView) setViewKey("");
     setShown(LEDGER_PAGE);
   };
@@ -57,7 +57,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
   const pick = (key: string) => {
     const v = viewKey === key ? undefined : LEDGER_VIEWS.find((x) => x.key === key);
     set({
-      ...LEDGER_DEFAULT, statuses: v?.statuses ?? LEDGER_DEFAULT.statuses, when: v?.when ?? "",
+      ...LEDGER_DEFAULT, statuses: v?.statuses ?? LEDGER_DEFAULT.statuses, when: v?.when ?? "", ask: v?.ask ?? "",
       ...(v?.sort ? { sortKey: v.sort[0], sortDir: v.sort[1] } : {}),
     }, true);
     setViewKey(v?.key ?? "");
@@ -121,7 +121,10 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
       <div className="flex items-center gap-x-4 gap-y-2 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&_[role=group]]:flex-nowrap max-md:[&_*]:shrink-0 max-md:[&_*]:whitespace-nowrap md:flex-wrap">
         <Chips
           label="보기"
-          options={[{ value: "", label: "기본" }, ...LEDGER_VIEWS.map((v) => ({ value: v.key, label: v.label, count: v.count(rows, today) }))]}
+          options={[{ value: "", label: "기본" }, ...LEDGER_VIEWS.map((v) => {
+            const count = v.count(rows, today);
+            return { value: v.key, label: v.label, count, strong: v.key === "wonask" && count > 0 }; // 당첨 확인이 가장 급함
+          })]}
           isOn={(k) => !q && viewKey === k && (k !== "" || applied.length === 0)}
           onToggle={pick}
         />
