@@ -7,6 +7,7 @@
 - **scoophub** = 조회 + 오너가 직접 하는 CRUD. 보드 5개(청약·2호선·데이트·여행·응모 장부)를 보여 주고, 오너가 판정·표시·메모·요청(내가 했어요/안 할래요/봇이 해 줘, 봇 신청, 캘린더 등록)·설정 스위치를 직접 넣고 고칩니다. 표 구조(`suto_` 마이그레이션)도 scoophub 만 바꿉니다. 슈투 사이트나 디스코드를 부르지 않고, 봇 전용 키(`data.led`, 설정 `suto/state.*`)는 내용을 해석하지 않습니다.
 - **suto-event** = 자동화. 수집·응모·당첨 후보 판정·슈투 응모함 칸 맞추기를 하고, scoophub 에서 오너가 지시한 것(요청 `req_state: 대기`, 봇 신청, `calReq`, 오너 판정 `data.owner`, 설정 스위치)을 읽어 그대로 실행한 뒤 결과를 scoophub DB 에 기록하고, 알림은 디스코드로 보냅니다. DB 는 `scripts/sdb.py` 로만 읽고 쓰며(롤 `suto_writer`), 표 구조를 바꾸거나 오너 입력(`data.owner`, 오너 표시·메모)을 쓰지 않습니다(예외: 오너가 슈투 응모함에서 옮긴 칸을 옮겨 적는 것만).
 - 이슈 위치: 화면·API·표 구조 → scoophub, 수집·응모·판정·알림 → suto-event, 둘에 걸치면 scoophub 표 구조 먼저.
+- `suto_` 표를 바꾸는 마이그레이션 파일 이름은 `V<번호>__suto_*.sql` 로 합니다 — suto-event `scripts/test_sdb.py` 가 `../scoophub` 의 `V*__suto*.sql` 만 골라 적용합니다(suto-event #38).
 
 ## 누가 쓰고 읽는지
 

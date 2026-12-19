@@ -106,12 +106,11 @@ export const TODO_CATS: [string, RegExp][] = [
 export const catOf = (r: LedgerRow): string => (r.status === "보류" ? "보류" : TODO_CATS.find(([, re]) => re.test(r.what))![0]);
 export const isTodo = (r: LedgerRow, today: string): boolean => (r.status === "넘김" || r.status === "보류") && (!r.end || r.end >= today);
 
-// 종류별 묶음(종류 순서 → 보류 마지막), 안에서는 마감 가까운 순
+// 종류별 묶음(종류 순서 → 보류 마지막) — 오너 할 일 보기의 종류 칩·일괄 결정
 export function todoGroups(rows: LedgerRow[], today: string): [string, LedgerRow[]][] {
   const g = new Map<string, LedgerRow[]>();
   for (const r of rows.filter((x) => isTodo(x, today))) g.set(catOf(r), [...(g.get(catOf(r)) ?? []), r]);
-  return [...TODO_CATS.map(([k]) => k), "보류"].filter((k) => g.has(k))
-    .map((k) => [k, g.get(k)!.sort((a, b) => ((a.end || "9") > (b.end || "9") ? 1 : -1))]);
+  return [...TODO_CATS.map(([k]) => k), "보류"].filter((k) => g.has(k)).map((k) => [k, g.get(k)!]);
 }
 
 export function dday(date: string, today: string): string {
@@ -129,6 +128,7 @@ export interface LedgerView {
   label: string;
   statuses: string[];
   when: string;
+  sort?: [LedgerSortKey, 1 | -1];
   count: (rows: LedgerRow[], today: string) => number;
 }
 
@@ -138,8 +138,11 @@ const statusIs = (s: string) => (rs: LedgerRow[]) => rs.filter((r) => r.status =
 export const LEDGER_VIEWS: LedgerView[] = [
   { key: "rtoday", label: "오늘 발표", statuses: DONE, when: "r0", count: (rs, t) => done(rs).filter((r) => r.result === t).length },
   { key: "ask", label: "확인 필요", statuses: ["확인 필요"], when: "", count: statusIs("확인 필요") },
+  // 오너 할 일 = isTodo(마감 전 넘김·보류) — 기간 "마감: 안 지남"과 같은 조건, 마감 가까운 순
+  { key: "todo", label: "오너 할 일", statuses: ["넘김", "보류"], when: "open", sort: ["end", 1], count: (rs, t) => rs.filter((r) => isTodo(r, t)).length },
   { key: "win", label: "당첨", statuses: ["당첨"], when: "", count: statusIs("당첨") },
-  { key: "cand", label: "후보", statuses: ["후보"], when: "", count: statusIs("후보") },
+  // 후보는 봇이 처리하는 순서(가치 큰 순)에 가깝게
+  { key: "cand", label: "후보", statuses: ["후보"], when: "", sort: ["value", -1], count: statusIs("후보") },
   { key: "all", label: "전체", statuses: LEDGER_CHIP_STATUSES, when: "", count: (rs) => rs.filter((r) => LEDGER_CHIP_STATUSES.includes(r.status)).length },
 ];
 

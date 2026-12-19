@@ -237,9 +237,13 @@ test("ledger owner todo groups by reason, 보류 last, and filters the table by 
     { status: "응모완료", what: "앱" },
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
   const g = ledger.todoGroups(rows, TODAY);
-  assert.deepEqual(g.map(([k, rs]) => [k, rs.map((r) => r.item.id)]), [["앱 설치", [2, 0]], ["사이트 로그인", [1]], ["보류", [3]]]);
-  const f = { ...ledger.LEDGER_DEFAULT, cat: "앱 설치", statuses: [] };
-  assert.deepEqual(ledger.ledgerView(rows, f, TODAY).map((r) => r.item.id).sort(), [0, 2]);
+  assert.deepEqual(g.map(([k, rs]) => [k, rs.map((r) => r.item.id).sort()]), [["앱 설치", [0, 2]], ["사이트 로그인", [1]], ["보류", [3]]]);
+  // 오너 할 일 보기 = 마감 전 넘김·보류만, 마감 가까운 순(같으면 나중에 들어온 것, 마감 없음은 뒤). 종류를 고르면 그 종류만
+  const todo = ledger.LEDGER_VIEWS.find((v) => v.key === "todo");
+  const tf = { ...ledger.LEDGER_DEFAULT, statuses: todo.statuses, when: todo.when, sortKey: todo.sort[0], sortDir: todo.sort[1] };
+  assert.equal(todo.count(rows, TODAY), 4);
+  assert.deepEqual(ledger.ledgerView(rows, tf, TODAY).map((r) => r.item.id), [2, 1, 0, 3]);
+  assert.deepEqual(ledger.ledgerView(rows, { ...tf, cat: "앱 설치" }, TODAY).map((r) => r.item.id), [2, 0]);
 });
 
 test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판정·오너 결정은 읽기 쉽게, 긴 글은 상자로", () => {

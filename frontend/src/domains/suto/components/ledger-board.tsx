@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { countBy, isHttps } from "../lib/board";
@@ -29,20 +29,15 @@ const mmdd = (s: string) => (s ? s.slice(5, 10).replace("-", ".") : "–");
 const atText = (s: string) => (s ? s.slice(5, 16).replace("-", ".") : "–");
 
 // 응모 장부(오너 전용): 응모완료·넘김·당첨, 응모일 최신순이 기본(ledger.html:217). 60건씩 더 보기.
-// 위에서부터 검색·보기 → 오너 할 일 → 적용 중인 조건 → 표. 매일 하는 일(할 일·당첨 확인·찾기)이 첫 화면에 오게.
+// 위에서부터 검색·보기(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
 export function LedgerBoard({ items, settings, today, actions, onSetting, onVerdict }: BoardProps) {
   const rows = useMemo(() => ledgerVisible(items.map(toLedgerRow), today), [items, today]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [viewKey, setViewKey] = useState(""); // 누른 보기 칩("" = 기본, 손으로 바꾸면 풀림)
   const [shown, setShown] = useState(LEDGER_PAGE);
-  const [jump, setJump] = useState(0);
-  const tableTop = useRef<HTMLDivElement>(null);
-  // 할 일 종류를 누르면 걸러진 표로 바로 내려간다(그린 뒤에 — 그리는 중 스크롤하면 중간에 멈춤)
-  useEffect(() => {
-    if (jump) tableTop.current?.scrollIntoView({ block: "start" });
-  }, [jump]);
+  // 보기가 풀리면 그 보기의 종류(cat)도 푼다 — 종류 칩은 오너 할 일 보기에만 있어서
   const set = (patch: Partial<LedgerFilter>, keepView = false) => {
-    setF((prev) => ({ ...prev, ...patch }));
+    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "" }), ...patch }));
     if (!keepView) setViewKey("");
     setShown(LEDGER_PAGE);
   };
@@ -63,7 +58,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
     const v = viewKey === key ? undefined : LEDGER_VIEWS.find((x) => x.key === key);
     set({
       ...LEDGER_DEFAULT, statuses: v?.statuses ?? LEDGER_DEFAULT.statuses, when: v?.when ?? "",
-      ...(v?.key === "cand" ? { sortKey: "value", sortDir: -1 } : {}), // 후보는 봇이 처리하는 순서(가치 큰 순)에 가깝게
+      ...(v?.sort ? { sortKey: v.sort[0], sortDir: v.sort[1] } : {}),
     }, true);
     setViewKey(v?.key ?? "");
   };
@@ -81,8 +76,8 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
   const applied: [string, () => void][] = q
     ? [[`검색 "${q}" · 다른 조건 없이 전체에서`, () => set({ q: "" }, true)]]
     : [
-        ...(f.cat ? [[`할 일=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
-        ...(!f.cat && viewKey ? [[`보기=${LEDGER_VIEWS.find((v) => v.key === viewKey)?.label}`, reset] as [string, () => void]] : []),
+        ...(viewKey ? [[`보기=${LEDGER_VIEWS.find((v) => v.key === viewKey)?.label}`, reset] as [string, () => void]] : []),
+        ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" }, true)] as [string, () => void]] : []),
         ...(!f.cat && !viewKey && !sameStatuses(f.statuses, LEDGER_DEFAULT.statuses)
           ? [[`상태=${f.statuses.join("·") || "없음"}`, () => set({ statuses: LEDGER_DEFAULT.statuses })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
@@ -127,22 +122,15 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
         <Chips
           label="보기"
           options={[{ value: "", label: "기본" }, ...LEDGER_VIEWS.map((v) => ({ value: v.key, label: v.label, count: v.count(rows, today) }))]}
-          isOn={(k) => !q && !f.cat && viewKey === k && (k !== "" || applied.length === 0)}
+          isOn={(k) => !q && viewKey === k && (k !== "" || applied.length === 0)}
           onToggle={pick}
         />
         <span className="text-xs whitespace-nowrap text-muted-foreground">응모 오늘 {sum.today} · 7일 {sum.week} · 전체 {sum.total}</span>
       </div>
-      <TodoSection
-        groups={todoGroups(rows, today)}
-        cat={f.cat}
-        today={today}
-        onCat={(cat) => {
-          set({ cat: f.cat === cat ? "" : cat, q: "" });
-          if (f.cat !== cat) setJump((n) => n + 1);
-        }}
-        onMark={actions.onMark}
-      />
-      <div ref={tableTop} className="flex scroll-mt-4 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {viewKey === "todo" && !q && (
+        <TodoBar groups={todoGroups(rows, today)} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat }, true)} onMark={actions.onMark} />
+      )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {applied.length > 0 && <span className="text-muted-foreground">적용 중</span>}
         {applied.map(([label, clear]) => (
           <span key={label} className="inline-flex items-center rounded-full bg-muted py-0.5 pl-2.5 text-xs">
@@ -271,99 +259,46 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   );
 }
 
-// ledger.html:275-311 오너 할 일: 종류별 한 줄 목록. 줄마다 바로 결정(표까지 안 가도 됨), 종류를 누르면 아래 표가 그 종류만.
-// 이미 고른 건(다음 회차 대기)은 흐리게 따로 세고 일괄 결정에서 뺀다. 일괄은 두 번 눌러야 실행.
-function TodoSection({ groups, cat, today, onCat, onMark }: {
+// 오너 할 일 보기에서만: 종류 칩(누르면 표가 그 종류만)과 고른 종류의 일괄 결정(#421). 결정 하나하나는 표 행에서.
+// 이미 고른 건(다음 회차 대기)은 일괄에서 뺀다. 일괄은 두 번 눌러야 실행.
+function TodoBar({ groups, cat, onCat, onMark }: {
   groups: [string, LedgerRow[]][];
   cat: string;
-  today: string;
   onCat: (cat: string) => void;
   onMark: OwnerActions["onMark"];
 }) {
   const [armed, setArmed] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!groups.length) return null;
-  const waiting = (r: LedgerRow) => !!r.item.mark?.status && r.item.mark.req_state === "대기";
-  const all = groups.flatMap(([, rs]) => rs);
-  const pend = all.filter(waiting).length;
-  const mark = async (rs: LedgerRow[], status: Decision) => {
-    setBusy(true);
-    const errs = await Promise.all(rs.map((r) => onMark(r.item.id, { status, memo: "" })));
-    setError(errs.find(Boolean) ?? null);
-    setBusy(false);
-  };
-  const bulk = (k: string, rs: LedgerRow[], status: Decision) => {
-    const id = `${k}|${status}`;
+  const left = (groups.find(([k]) => k === cat)?.[1] ?? []).filter((r) => !(r.item.mark?.status && r.item.mark.req_state === "대기"));
+  const bulk = async (status: Decision) => {
+    const id = `${cat}|${status}`;
     if (armed !== id) {
       setArmed(id);
       setTimeout(() => setArmed((a) => (a === id ? "" : a)), 4000);
       return;
     }
     setArmed("");
-    void mark(rs, status);
+    setBusy(true);
+    const errs = await Promise.all(left.map((r) => onMark(r.item.id, { status, memo: "" })));
+    setError(errs.find(Boolean) ?? null);
+    setBusy(false);
   };
-  const btn = "cursor-pointer max-md:h-9";
+  if (!groups.length) return null;
   return (
-    <section aria-label="오너 할 일" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/60 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/20">
-      <div className="flex items-center gap-2 max-md:overflow-x-auto max-md:[scrollbar-width:none]">
-        <h2 className="font-semibold whitespace-nowrap">오너 할 일 남은 <span className="tabular-nums">{all.length - pend}</span></h2>
-        {pend > 0 && <span className="text-xs whitespace-nowrap text-muted-foreground">· 대기 {pend}(다음 회차에 처리)</span>}
-        {groups.map(([k, rs]) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={cat === k}
-            onClick={() => onCat(k)}
-            className={cn("min-h-8 cursor-pointer rounded-full border px-3 whitespace-nowrap", cat === k ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted")}
-          >
-            {k} <span className="font-mono text-xs opacity-70">{rs.length}</span>
-          </button>
-        ))}
-      </div>
-      {groups.map(([k, rs]) => {
-        const left = rs.filter((r) => !waiting(r));
-        return (
-          <div key={k} className="border-t border-dashed border-amber-300 pt-1.5 first-of-type:border-0 dark:border-amber-800">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <b>{k}</b> <span className="text-muted-foreground tabular-nums">{rs.length}</span>
-              {left.length > 1 && (
-                <span className="ml-auto flex gap-1">
-                  {(["skip", "did"] as const).map((d) => (
-                    <Button key={d} size="sm" variant={armed === `${k}|${d}` ? "destructive" : "outline"} disabled={busy} onClick={() => bulk(k, left, d)} className={btn}>
-                      {armed === `${k}|${d}` ? `${left.length}건 확정 — 한 번 더` : `남은 ${left.length}건 전부 ${d === "skip" ? "안 할래요" : "내가 했어요"}`}
-                    </Button>
-                  ))}
-                </span>
-              )}
-            </div>
-            <ul>
-              {rs.map((r) => {
-                const w = waiting(r);
-                return (
-                  <li key={r.item.id} className={cn("flex min-h-9 flex-wrap items-center gap-x-2 pl-2 max-md:py-1", w && "opacity-50")}>
-                    <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 cursor-pointer truncate hover:underline max-md:basis-full">
-                      {r.title || r.wrId} ↗
-                    </a>
-                    <span className="text-xs whitespace-nowrap text-muted-foreground">
-                      {w ? `대기 · ${DECISION_LABELS[r.item.mark!.status as Decision] ?? r.item.mark!.status}` : `마감 ${dday(r.end, today) || mmdd(r.end)}`}
-                    </span>
-                    {!w && (
-                      <span className="flex gap-1 max-md:ml-auto">
-                        {(decisionsFor(r, today) ?? []).map(([d, text]) => (
-                          <Button key={d} size="sm" variant="outline" disabled={busy} onClick={() => mark([r], d)} className={btn}>{d === "bot" ? "봇" : text}</Button>
-                        ))}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Chips label="종류" options={groups.map(([k, rs]) => ({ value: k, count: rs.length }))} isOn={(k) => cat === k} onToggle={onCat} />
+      {left.length > 1 && (
+        <span className="flex gap-1">
+          {(["skip", "did"] as const).map((d) => (
+            <Button key={d} size="sm" variant={armed === `${cat}|${d}` ? "destructive" : "outline"} disabled={busy} onClick={() => bulk(d)} className="cursor-pointer max-md:h-9">
+              {armed === `${cat}|${d}` ? `${left.length}건 확정 — 한 번 더` : `${cat} ${left.length}건 전부 ${d === "skip" ? "안 할래요" : "내가 했어요"}`}
+            </Button>
+          ))}
+        </span>
+      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
-    </section>
+    </div>
   );
 }
 
