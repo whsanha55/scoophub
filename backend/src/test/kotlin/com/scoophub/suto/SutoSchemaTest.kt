@@ -126,8 +126,8 @@ class SutoSchemaTest @Autowired constructor(private val jdbcClient: JdbcClient, 
     }
 
     @Test
-    fun `history_skip_keys 만 바뀌면 이력을 남기지 않고 안쪽 키는 점 경로로 뺀다`() {
-        // given — 데이트 comp, 장부 win.seen 은 매일 바뀌는 값
+    fun `history_skip_keys 만 바뀌면 이력을 남기지 않고 안쪽 키는 점 경로로 뺀다, 장부 led 도 뺀다`() {
+        // given — 데이트 comp, 장부 win.seen 은 매일 바뀌는 값, 장부 led 는 자동화 원본
         val date = fixtures.saveItem("date", "d", data = """{"comp": 3.1}""")
         val ledger = fixtures.saveItem("suto", "1", data = """{"win": {"seen": "12-17", "result": null}}""")
 
@@ -137,6 +137,9 @@ class SutoSchemaTest @Autowired constructor(private val jdbcClient: JdbcClient, 
         sqlAsWriter(
             "UPDATE suto_item SET data = jsonb_set(data, '{win}', '{\"seen\": \"12-19\", \"result\": \"당첨\"}') WHERE id = $ledger",
         )
+
+        // 장부 원본(led)만 바뀌어도 이력 없음(V62)
+        sqlAsWriter("UPDATE suto_item SET data = data || '{\"led\": {\"what\": \"댓글 남김\"}}' WHERE id = $ledger")
 
         // then
         assertThat(fixtures.historyOf(date)).isEmpty()
