@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { countBy, isHttps } from "../lib/board";
 import {
   DECISION_LABELS, IG_STEP, VERDICTS, canJudge, LEDGER_CHIP_STATUSES, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEWS, LEDGER_WHEN, dday,
-  decisionsFor, doneSummary, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView, ledgerVisible,
+  decisionsFor, doneSummary, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView, ledgerVisible,
   switchState, sutoUrl, todoGroups, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoItem, SutoVerdictInput } from "../types";
@@ -35,9 +35,10 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [viewKey, setViewKey] = useState(""); // 누른 보기 칩("" = 기본, 손으로 바꾸면 풀림)
   const [shown, setShown] = useState(LEDGER_PAGE);
-  // 보기가 풀리면 그 보기에만 있는 조건(오너 할 일 종류 cat, 확인 필요 갈래 ask)도 푼다
+  // 보기가 풀리면 그 보기의 종류(cat)도 푼다 — 종류 칩은 오너 할 일 보기에만 있어서.
+  // 확인 필요 갈래(ask)는 남겨 플랫폼·기간이 좁히기만 하게 하고, 적용 중 줄에서 따로 푼다
   const set = (patch: Partial<LedgerFilter>, keepView = false) => {
-    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "", ask: "" }), ...patch }));
+    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "" }), ...patch }));
     if (!keepView) setViewKey("");
     setShown(LEDGER_PAGE);
   };
@@ -78,8 +79,9 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
     : [
         ...(viewKey ? [[`보기=${LEDGER_VIEWS.find((v) => v.key === viewKey)?.label}`, reset] as [string, () => void]] : []),
         ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" }, true)] as [string, () => void]] : []),
+        ...(f.ask && !viewKey ? [[`갈래=${f.ask}`, () => set({ ask: "" })] as [string, () => void]] : []),
         ...(!f.cat && !viewKey && !sameStatuses(f.statuses, LEDGER_DEFAULT.statuses)
-          ? [[`상태=${f.statuses.join("·") || "없음"}`, () => set({ statuses: LEDGER_DEFAULT.statuses })] as [string, () => void]] : []),
+          ? [[`상태=${f.statuses.join("·") || "없음"}`, () => set({ statuses: LEDGER_DEFAULT.statuses, ask: "" })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
         ...(f.when && !viewKey ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
       ];
@@ -106,7 +108,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
                 label="상태"
                 options={LEDGER_CHIP_STATUSES.map((s) => ({ value: s, count: statusCount[s] }))}
                 isOn={(s) => !chipsIdle && f.statuses.includes(s)}
-                onToggle={(s) => set({ cat: "", q: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] })}
+                onToggle={(s) => set({ cat: "", q: "", ask: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] })}
               />
               {chipsIdle && <p className="mt-1 text-xs text-muted-foreground">{q ? "검색 중이라" : `할 일 "${f.cat}"이 걸려 있어`} 상태는 쓰지 않아요</p>}
             </div>
@@ -194,6 +196,8 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   const judged = r.owner.win === "당첨" || r.owner.win === "낙첨";
   const endD = dday(r.end, today);
   const resultD = dday(r.result, today);
+  const late = overdue(r, today);
+  const lateText = late && `발표일 ${late}일 지남${r.annEst ? "(마감+14일 추정)" : ""}`;
   return (
     <>
       <tr className={cn("border-t align-top [&>td]:px-2 [&>td]:py-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0", open ? "max-md:rounded-t-lg" : "max-md:mb-2 max-md:rounded-lg")}>
@@ -246,9 +250,10 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
         <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
           {mmdd(r.result)}
           <div className="text-muted-foreground">{resultD || r.rstate}</div>
+          {lateText && <div className="font-sans font-semibold whitespace-normal text-destructive">{lateText}</div>}
         </td>
         <td className="font-mono text-xs text-muted-foreground max-md:col-span-2 max-md:block md:hidden">
-          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {r.rstate}
+          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {r.rstate}{lateText && ` · ${lateText}`}
         </td>
       </tr>
       {open && (
