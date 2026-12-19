@@ -32,9 +32,12 @@ function text(key: string, v: unknown): string {
   if (key === "_mark.status" && typeof v === "string") return DECISION_LABELS[v as keyof typeof DECISION_LABELS] ?? v;
   if (typeof v === "number") return `${v.toLocaleString("ko-KR")}${key === "value" ? "원" : ""}`;
   if (typeof v === "string") {
-    // 2026-12-15 → 12.15, 2026-12-18 15:20 · 2026-12-18T16:04:37+09:00(DB 가 KST 로 적음) → 12.18 15:20
-    const m = /^\d{4}-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))?/.exec(v);
-    return m ? `${m[1]}.${m[2]}${m[3] ? ` ${m[3]}` : ""}` : v;
+    // 값 전체가 날짜일 때만: 2026-12-15 → 12.15, 2026-12-18 15:20 → 12.18 15:20.
+    // 오프셋이 붙은 시각(_removed_at 등)은 DB 세션 시간대로 적히니 KST 로 바꾼다
+    const m = /^\d{4}-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d)(?::\d\d(?:\.\d+)?)?)?(Z|[+-]\d\d:?\d\d)?$/.exec(v);
+    if (!m) return v;
+    if (m[4]) return historyTime(v).replace("/", ".");
+    return `${m[1]}.${m[2]}${m[3] ? ` ${m[3]}` : ""}`;
   }
   if (isObj(v) && !Object.keys(v).length) return NONE;
   return JSON.stringify(v);

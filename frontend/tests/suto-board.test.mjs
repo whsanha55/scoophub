@@ -241,6 +241,13 @@ test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판�
   });
   assert.deepEqual(mark.map((c) => [c.label, c.before, c.after]), [["오너 결정", "없음", "봇이 해 줘"], ["요청", "없음", "대기"]]);
   assert.equal(history.historyTime("2026-12-18T11:17:00Z"), "12/18 20:17");
+  // 날짜로 시작하는 글은 자르지 않고, UTC 로 적힌 시각은 KST 로
+  const misc = history.historyChanges({
+    changed_at: "", by: "owner",
+    before: { _removed_at: null, _mark: { memo: null } },
+    after: { _removed_at: "2026-12-18T07:04:37+00:00", _mark: { memo: "2026-12-20 방문 예정" } },
+  });
+  assert.deepEqual(misc.map((c) => [c.label, c.after]), [["목록에서 빠짐", "12.18 16:04"], ["메모", "2026-12-20 방문 예정"]]);
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-18T04:04:27Z" })), "DB로 옮김 — 이 전의 변경은 기록이 없어요");
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-19T01:00:00Z" })), "처음 수집");
 });
