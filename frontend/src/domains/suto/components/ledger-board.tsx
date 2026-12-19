@@ -35,8 +35,9 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [viewKey, setViewKey] = useState(""); // 누른 보기 칩("" = 기본, 손으로 바꾸면 풀림)
   const [shown, setShown] = useState(LEDGER_PAGE);
+  // 보기가 풀리면 그 보기의 종류(cat)도 푼다 — 종류 칩은 오너 할 일 보기에만 있어서
   const set = (patch: Partial<LedgerFilter>, keepView = false) => {
-    setF((prev) => ({ ...prev, ...patch }));
+    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "" }), ...patch }));
     if (!keepView) setViewKey("");
     setShown(LEDGER_PAGE);
   };
