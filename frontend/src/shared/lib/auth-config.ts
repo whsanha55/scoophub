@@ -20,6 +20,26 @@ export const API_TOKEN_EXCLUDE = ["/api/auth/login", "/api/auth/callback"];
 // (callback은 백엔드가 oauth_state 쿠키로 state 검증 — proxy의 cookie delete 제외)
 export const API_COOKIE_PASSTHROUGH = ["/api/auth/callback"];
 
+// 첫 값만 본다 — 프록시를 여러 번 거치면 "https, http" 처럼 쉼표 목록으로 온다(맨 앞이 브라우저 쪽)
+const firstHeader = (req: Request, name: string) => req.headers.get(name)?.split(",")[0].trim() || null;
+
+// 브라우저와의 연결이 https 인가(쿠키 Secure)
+export const isSecure = (req: Request): boolean =>
+  new URL(req.url).protocol === "https:" || firstHeader(req, "x-forwarded-proto") === "https";
+
+// 요청을 보낸 페이지가 이 사이트인가 — Origin(없으면 Referer)의 host 가 요청 host 와 같을 때만.
+// 운영 reverse proxy 뒤에서는 req.url host 가 내부 bind 라 x-forwarded-host(없으면 Host)와 비교한다
+export function isSameOrigin(req: Request): boolean {
+  const from = req.headers.get("origin") || req.headers.get("referer");
+  const host = firstHeader(req, "x-forwarded-host") || req.headers.get("host");
+  if (!from || !host) return false;
+  try {
+    return new URL(from).host === host;
+  } catch {
+    return false; // "null" 등
+  }
+}
+
 // 인증 쿠키 속성 — 심을 때와 지울 때가 같아야 브라우저가 같은 쿠키로 본다
 const cookieAttrs = (secure: boolean) => `Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 

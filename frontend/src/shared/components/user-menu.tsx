@@ -89,9 +89,10 @@ export function UserMenu() {
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton
-          onClick={() => {
+          onClick={async () => {
             if (window.confirm("로그아웃하시겠어요?")) {
-              window.location.href = "/api/auth/logout";
+              await fetch("/api/auth/logout", { method: "POST" });
+              window.location.href = "/";
             }
           }}
           className="cursor-pointer"

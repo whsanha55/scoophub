@@ -13,14 +13,11 @@ export default function ForbiddenPage() {
             허용된 이메일이 아닙니다. 관리자에게 문의하세요.
           </p>
         </div>
-        <Button
-          nativeButton={false}
-          render={<a href="/api/auth/logout" />}
-          variant="outline"
-          className="w-full cursor-pointer"
-        >
-          다른 계정으로 로그인
-        </Button>
+        <form method="post" action="/api/auth/logout" className="w-full">
+          <Button type="submit" variant="outline" className="w-full cursor-pointer">
+            다른 계정으로 로그인
+          </Button>
+        </form>
       </div>
     </div>
   );
