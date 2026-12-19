@@ -6,6 +6,7 @@ import type {
   SutoBoard,
   SutoBoardError,
   SutoBoardItems,
+  SutoHistoryEntry,
   SutoItem,
   SutoMark,
   SutoMarkInput,
@@ -54,6 +55,23 @@ export function useSutoBoards(owner: boolean, ready: boolean) {
   }, [owner, ready]);
 
   return { boards, error };
+}
+
+// 행을 펼칠 때만 부른다(펼친 컴포넌트가 마운트될 때 한 번)
+export function useItemHistory(id: number) {
+  const [state, setState] = useState<{ data: SutoHistoryEntry[] | null; error: string | null }>({ data: null, error: null });
+
+  useEffect(() => {
+    let active = true;
+    request<SutoHistoryEntry[]>(`/api/suto/owner/items/${id}/history`, undefined, "이력 조회 실패")
+      .then((data) => active && setState({ data, error: null }))
+      .catch((err: Error) => active && setState({ data: null, error: err.message }));
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  return state;
 }
 
 interface BoardState {

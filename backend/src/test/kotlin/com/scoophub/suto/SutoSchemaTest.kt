@@ -97,6 +97,35 @@ class SutoSchemaTest @Autowired constructor(private val jdbcClient: JdbcClient, 
     }
 
     @Test
+    fun `표시를 넣고 바꾸면 바뀐 칸만 _mark 안에 남기고 빈 메모·data 는 없음과 같게 본다`() {
+        // given — 오너가 웹에서 봇이 해 줘(접속 롤 = 테스트 기본 롤)
+        val id = fixtures.saveItem("suto", "100")
+        jdbcClient.sql("INSERT INTO suto_item_mark (item_id, status, req_state) VALUES (:id, 'bot', '대기')")
+            .param("id", id).update()
+
+        // when — 자동화가 처리. 바뀌지 않는 UPDATE 는 남기지 않음
+        sqlAsWriter(
+            """
+            UPDATE suto_item_mark SET req_state = '처리됨', req_result = 'ok', data = data || '{"from": "넘김"}'
+             WHERE item_id = $id
+            """,
+        )
+        sqlAsWriter("UPDATE suto_item_mark SET updated_at = NOW() WHERE item_id = $id")
+
+        // then
+        val history = fixtures.historyOf(id)
+        assertThat(history).hasSize(2)
+        assertThat(history[0]["before"]).isEqualTo("""{"_mark": {"status": null, "req_state": null}}""")
+        assertThat(history[0]["after"]).isEqualTo("""{"_mark": {"status": "bot", "req_state": "대기"}}""")
+        assertThat(history[0]["changed_by"]).isNotEqualTo("suto_writer")
+        assertThat(history[1]["before"])
+            .isEqualTo("""{"_mark": {"data": null, "req_state": "대기", "req_result": null}}""")
+        assertThat(history[1]["after"])
+            .isEqualTo("""{"_mark": {"data": {"from": "넘김"}, "req_state": "처리됨", "req_result": "ok"}}""")
+        assertThat(history[1]["changed_by"]).isEqualTo("suto_writer")
+    }
+
+    @Test
     fun `history_skip_keys 만 바뀌면 이력을 남기지 않고 안쪽 키는 점 경로로 뺀다`() {
         // given — 데이트 comp, 장부 win.seen 은 매일 바뀌는 값
         val date = fixtures.saveItem("date", "d", data = """{"comp": 3.1}""")

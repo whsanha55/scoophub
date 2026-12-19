@@ -10,6 +10,7 @@ import {
   switchState, sutoUrl, todoGroups, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoItem } from "../types";
+import { ItemHistory } from "./item-history";
 import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
 import { Chips, Search, SelectBox, Stats } from "./parts";
 
@@ -122,50 +123,64 @@ export function LedgerBoard({ items, settings, today, actions, onSetting }: Boar
 }
 
 // ledger.html:345-359. 760px 아래에서는 표 행이 카드가 된다(ledger.html:129-139).
+// 변경 이력을 펼치면 바로 아래 행(모바일은 카드 아래에 붙은 칸)에 타임라인을 보인다.
 function LedgerRowView({ row: r, today, actions }: { row: LedgerRow; today: string; actions: OwnerActions }) {
+  const [open, setOpen] = useState(false);
   const endD = dday(r.end, today);
   const resultD = dday(r.result, today);
   return (
-    <tr className="border-t align-top [&>td]:px-2 [&>td]:py-2 max-md:mb-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:rounded-lg max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0">
-      <td className="max-md:block md:min-w-44">
-        <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
-        <div className="text-xs text-muted-foreground">
-          {r.host}
-          {isHttps(r.link) && <> · <a href={r.link} target="_blank" rel="noopener noreferrer" className="cursor-pointer text-primary hover:underline">응모 페이지 ↗</a></>}
-        </div>
-      </td>
-      <td className="whitespace-nowrap text-xs text-muted-foreground max-md:hidden">{r.platform || "–"}</td>
-      <td className="max-md:col-span-2 max-md:block">
-        {r.prize || "–"}
-        {r.winners && <span className="text-muted-foreground"> · {r.winners}명</span>}
-        {r.value !== null
-          ? <span className="block text-xs tabular-nums">1인당 약 {r.value.toLocaleString("ko-KR")}원</span>
-          : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
-      </td>
-      <td className="max-md:col-span-2 max-md:block md:max-w-64">
-        {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
-        {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
-        {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
-        {r.what && <p className="line-clamp-2 text-xs" title={r.what}>{r.what}</p>}
-        <LedgerDecision row={r} today={today} onMark={actions.onMark} />
-      </td>
-      <td className="max-md:col-start-2 max-md:row-start-1 max-md:block max-md:text-right">
-        <span className="inline-block rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">{r.status || "–"}</span>
-        {r.by && <span className="block text-xs text-muted-foreground">{r.by}</span>}
-      </td>
-      <td className="whitespace-nowrap font-mono text-xs max-md:hidden">{atText(r.at)}</td>
-      <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
-        {mmdd(r.end)}
-        {endD && <div className={cn(endD === "오늘" || /^D-[1-3]$/.test(endD) ? "font-semibold text-destructive" : "text-muted-foreground")}>{endD}</div>}
-      </td>
-      <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
-        {mmdd(r.result)}
-        <div className="text-muted-foreground">{resultD || r.rstate}</div>
-      </td>
-      <td className="font-mono text-xs text-muted-foreground max-md:col-span-2 max-md:block md:hidden">
-        응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {r.rstate}
-      </td>
-    </tr>
+    <>
+      <tr className={cn("border-t align-top [&>td]:px-2 [&>td]:py-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0", open ? "max-md:rounded-t-lg" : "max-md:mb-2 max-md:rounded-lg")}>
+        <td className="max-md:block md:min-w-44">
+          <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
+          <div className="text-xs text-muted-foreground">
+            {r.host}
+            {isHttps(r.link) && <> · <a href={r.link} target="_blank" rel="noopener noreferrer" className="cursor-pointer text-primary hover:underline">응모 페이지 ↗</a></>}
+          </div>
+          <Button size="xs" variant="outline" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1.5 cursor-pointer">
+            {open ? "변경 이력 접기" : "변경 이력"}
+          </Button>
+        </td>
+        <td className="whitespace-nowrap text-xs text-muted-foreground max-md:hidden">{r.platform || "–"}</td>
+        <td className="max-md:col-span-2 max-md:block">
+          {r.prize || "–"}
+          {r.winners && <span className="text-muted-foreground"> · {r.winners}명</span>}
+          {r.value !== null
+            ? <span className="block text-xs tabular-nums">1인당 약 {r.value.toLocaleString("ko-KR")}원</span>
+            : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
+        </td>
+        <td className="max-md:col-span-2 max-md:block md:max-w-64">
+          {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
+          {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
+          {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
+          {r.what && <p className="line-clamp-2 text-xs" title={r.what}>{r.what}</p>}
+          <LedgerDecision row={r} today={today} onMark={actions.onMark} />
+        </td>
+        <td className="max-md:col-start-2 max-md:row-start-1 max-md:block max-md:text-right">
+          <span className="inline-block rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">{r.status || "–"}</span>
+          {r.by && <span className="block text-xs text-muted-foreground">{r.by}</span>}
+        </td>
+        <td className="whitespace-nowrap font-mono text-xs max-md:hidden">{atText(r.at)}</td>
+        <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
+          {mmdd(r.end)}
+          {endD && <div className={cn(endD === "오늘" || /^D-[1-3]$/.test(endD) ? "font-semibold text-destructive" : "text-muted-foreground")}>{endD}</div>}
+        </td>
+        <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
+          {mmdd(r.result)}
+          <div className="text-muted-foreground">{resultD || r.rstate}</div>
+        </td>
+        <td className="font-mono text-xs text-muted-foreground max-md:col-span-2 max-md:block md:hidden">
+          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {r.rstate}
+        </td>
+      </tr>
+      {open && (
+        <tr className="border-t max-md:mb-2 max-md:block max-md:rounded-b-lg max-md:border max-md:border-t-0">
+          <td colSpan={8} className="bg-muted/40 px-6 pt-4 pb-2 max-md:block max-md:rounded-b-lg max-md:px-3">
+            <ItemHistory item={r.item} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 

@@ -51,6 +51,14 @@ export interface SutoBoardError {
   occurred_at: string;
 }
 
+// 항목 변경 한 줄(최신부터). before·after 는 바뀐 키만, 공통 컬럼은 _title 처럼 _ 접두, 오너 표시는 _mark 안
+export interface SutoHistoryEntry {
+  changed_at: string;
+  by: "auto" | "owner"; // auto = 맥미니 자동화
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+}
+
 export interface SutoMarkInput {
   status: string | null;
   memo?: string;

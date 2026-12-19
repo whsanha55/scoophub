@@ -51,6 +51,9 @@ data class SutoSettingRow(
     val updatedAt: Instant,
 )
 
+/** suto_item_history 한 줄. before·after 는 바뀐 키만 담은 JSON 문자열(표시는 _mark 안) */
+data class SutoHistoryRow(val changedAt: Instant, val changedBy: String, val before: String, val after: String)
+
 data class SutoErrorRow(val id: Long, val source: String, val message: String, val occurredAt: Instant)
 
 /** 여행 기준가(1인): 항공 + 숙소 1박 방값 ÷ 2 × 박수. 설정 travel/base */

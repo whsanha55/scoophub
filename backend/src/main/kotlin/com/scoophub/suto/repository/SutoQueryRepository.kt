@@ -2,6 +2,7 @@ package com.scoophub.suto.repository
 
 import com.scoophub.suto.vo.SutoBoardRow
 import com.scoophub.suto.vo.SutoErrorRow
+import com.scoophub.suto.vo.SutoHistoryRow
 import com.scoophub.suto.vo.SutoItemCreate
 import com.scoophub.suto.vo.SutoItemPatch
 import com.scoophub.suto.vo.SutoItemRow
@@ -89,6 +90,23 @@ class SutoQueryRepository(private val jdbcClient: JdbcClient) {
             .query(ownerItemMapper)
             .optional()
             .orElse(null)
+
+    /** 항목 변경 이력, 최신부터 */
+    fun findHistory(itemId: Long): List<SutoHistoryRow> = jdbcClient.sql(
+        """
+        SELECT changed_at, changed_by, before::text AS before, after::text AS after
+        FROM suto_item_history
+        WHERE item_id = :id
+        ORDER BY changed_at DESC, id DESC
+        """,
+    ).param("id", itemId).query { rs, _ ->
+        SutoHistoryRow(
+            changedAt = rs.getTimestamp("changed_at").toInstant(),
+            changedBy = rs.getString("changed_by"),
+            before = rs.getString("before"),
+            after = rs.getString("after"),
+        )
+    }.list()
 
     fun findSettings(board: String, publicOnly: Boolean): List<SutoSettingRow> = jdbcClient.sql(
         """

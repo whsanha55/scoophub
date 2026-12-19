@@ -9,6 +9,7 @@ const line2 = await import("../src/domains/suto/lib/line2.ts");
 const date = await import("../src/domains/suto/lib/date.ts");
 const travel = await import("../src/domains/suto/lib/travel.ts");
 const ledger = await import("../src/domains/suto/lib/ledger.ts");
+const history = await import("../src/domains/suto/lib/history.ts");
 
 const TODAY = "2026-12-18"; // 금요일
 const item = (over) => ({
@@ -215,4 +216,31 @@ test("ledger owner todo groups by reason, 보류 last, and filters the table by 
   assert.deepEqual(g.map(([k, rs]) => [k, rs.map((r) => r.item.id)]), [["앱 설치", [2, 0]], ["사이트 로그인", [1]], ["보류", [3]]]);
   const f = { ...ledger.LEDGER_DEFAULT, cat: "앱 설치", statuses: [] };
   assert.deepEqual(ledger.ledgerView(rows, f, TODAY).map((r) => r.item.id).sort(), [0, 2]);
+});
+
+test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판정·오너 결정은 읽기 쉽게, 긴 글은 상자로", () => {
+  const changes = history.historyChanges({
+    changed_at: "2026-12-18T09:07:00Z", by: "auto",
+    before: { status: "응모완료", end: "2026-12-15", value: null, what: null, win: null, _removed_at: null },
+    after: {
+      status: "당첨", end: "2026-12-18", value: 30000, what: "가".repeat(41),
+      win: { state: "당첨", why: "당첨 목록 대조" }, _removed_at: "2026-12-18T16:04:37.44+09:00",
+    },
+  });
+  assert.deepEqual(changes.map((c) => [c.label, c.before, c.after, c.long]), [
+    ["상태", "응모완료", "당첨", ""],
+    ["마감", "12.15", "12.18", ""],
+    ["추정 가치", "없음", "30,000원", ""],
+    ["남긴 글", "없음", "", "가".repeat(41)],
+    ["당첨 판정", "없음", "당첨", "당첨 목록 대조"],
+    ["목록에서 빠짐", "없음", "12.18 16:04", ""],
+  ]);
+  const mark = history.historyChanges({
+    changed_at: "", by: "owner",
+    before: { _mark: { status: null, req_state: null } }, after: { _mark: { status: "bot", req_state: "대기" } },
+  });
+  assert.deepEqual(mark.map((c) => [c.label, c.before, c.after]), [["오너 결정", "없음", "봇이 해 줘"], ["요청", "없음", "대기"]]);
+  assert.equal(history.historyTime("2026-12-18T11:17:00Z"), "12/18 20:17");
+  assert.equal(history.historyStart(item({ first_seen_at: "2026-12-18T04:04:27Z" })), "DB로 옮김 — 이 전의 변경은 기록이 없어요");
+  assert.equal(history.historyStart(item({ first_seen_at: "2026-12-19T01:00:00Z" })), "처음 수집");
 });

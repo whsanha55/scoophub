@@ -3,6 +3,7 @@ package com.scoophub.suto.service
 import com.scoophub.suto.dto.SutoBoardItemsResponse
 import com.scoophub.suto.dto.SutoBoardResponse
 import com.scoophub.suto.dto.SutoErrorResponse
+import com.scoophub.suto.dto.SutoHistoryResponse
 import com.scoophub.suto.dto.SutoItemResponse
 import com.scoophub.suto.dto.SutoOwnerBoardResponse
 import com.scoophub.suto.repository.SutoQueryRepository
@@ -54,6 +55,12 @@ class SutoBoardService(
     fun findErrors(board: String): List<SutoErrorResponse> {
         getBoard(board, owner = true)
         return repository.findErrorsSinceLastRun(board, ERROR_LIMIT).map(SutoErrorResponse::from)
+    }
+
+    /** 오너 전용: 보이는 항목의 변경 이력(최신부터). 없는·숨긴 항목은 404 */
+    fun findHistory(id: Long): List<SutoHistoryResponse> {
+        repository.findItem(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "항목을 찾을 수 없습니다")
+        return repository.findHistory(id).map { SutoHistoryResponse.from(it, json) }
     }
 
     /** 공개 조회에서 비공개·숨긴 보드는 없는 보드와 같게 404 */
