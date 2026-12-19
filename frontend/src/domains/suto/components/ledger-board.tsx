@@ -200,6 +200,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
 // 변경 이력을 펼치면 바로 아래 행(모바일은 카드 아래에 붙은 칸)에 타임라인을 보인다.
 function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; today: string; actions: OwnerActions; onVerdict: OnVerdict }) {
   const [open, setOpen] = useState(false);
+  const judged = r.owner.win === "당첨" || r.owner.win === "낙첨";
   const endD = dday(r.end, today);
   const resultD = dday(r.result, today);
   return (
@@ -224,12 +225,19 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
             : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
         </td>
         <td className="max-md:col-span-2 max-md:block md:max-w-64">
-          {(r.owner.win === "당첨" || r.owner.win === "낙첨") && (
-            <div className="text-xs font-medium text-primary">오너 {r.owner.win}{r.owner.why && ` · ${r.owner.why}`}{r.owner.due && ` · 기한 ${r.owner.due}`}</div>
+          {judged ? (
+            <>
+              <div className="text-xs font-medium text-primary">오너 {r.owner.win}{r.owner.why && ` · ${r.owner.why}`}{r.owner.due && ` · 기한 ${r.owner.due}`}</div>
+              {/* 오너 판정이 봇 판정보다 먼저 — 봇 판정은 흐리게, 봇이 찾은 수령 기한은 오너가 정한 판정과 어긋날 수 있어 숨김 */}
+              {r.winState && <div className="text-xs text-muted-foreground">봇 판정 {r.winState}</div>}
+            </>
+          ) : (
+            <>
+              {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
+              {r.winDue && <div className="text-xs font-semibold text-destructive">수령 기한 {r.winDue}</div>}
+              {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
+            </>
           )}
-          {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
-          {r.winDue && <div className="text-xs font-semibold text-destructive">수령 기한 {r.winDue}</div>}
-          {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
           {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
           {r.what && <p className="line-clamp-2 text-xs" title={r.what}>{r.what}</p>}
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
