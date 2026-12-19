@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { useItemHistory } from "../hooks/use-suto";
-import { historyChanges, historyStart, historyTime } from "../lib/history";
+import { historyStart, historyTime, historyView } from "../lib/history";
 import type { SutoItem } from "../types";
 
 const WHO = { auto: "자동화", owner: "오너" } as const;
@@ -22,16 +22,19 @@ export function ItemHistory({ item }: { item: SutoItem }) {
   const { data, error } = useItemHistory(item.id);
   if (error) return <p className="text-xs text-destructive">{error}</p>;
   if (!data) return <p className="text-xs text-muted-foreground">이력을 불러오는 중…</p>;
-  const owner = data.filter((e) => e.by === "owner").length;
+  const { shown, ledOnly } = historyView(data);
+  const owner = shown.filter(({ e }) => e.by === "owner").length;
 
   return (
     <section aria-label={`${item.title} 변경 이력`} className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">변경 이력</h3>
-        <span className="text-xs text-muted-foreground">{data.length}건 · 자동화 {data.length - owner} · 오너 {owner}</span>
+        <span className="text-xs text-muted-foreground">
+          {shown.length}건 · 자동화 {shown.length - owner} · 오너 {owner}{ledOnly > 0 && ` · 자동화 기록 갱신 ${ledOnly}회는 접음`}
+        </span>
       </div>
       <ol className="grid grid-cols-[12px_minmax(0,1fr)] gap-x-2.5 md:grid-cols-[88px_12px_minmax(0,1fr)]">
-        {data.map((e, i) => (
+        {shown.map(({ e, changes }, i) => (
           <li key={i} className="contents">
             <span className="font-mono text-xs text-muted-foreground max-md:hidden">{historyTime(e.changed_at)}</span>
             <Dot owner={e.by === "owner"} />
@@ -40,7 +43,7 @@ export function ItemHistory({ item }: { item: SutoItem }) {
                 <span className="font-mono text-muted-foreground md:hidden">{historyTime(e.changed_at)} · </span>
                 <span className="font-semibold">{WHO[e.by]}</span>
               </p>
-              {historyChanges(e).map((c) => (
+              {changes.map((c) => (
                 <div key={c.label}>
                   <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-[13px]">
                     <span className="w-[72px] shrink-0 text-xs text-muted-foreground">{c.label}</span>

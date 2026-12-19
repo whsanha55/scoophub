@@ -265,6 +265,14 @@ test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판�
   });
   assert.deepEqual(mark.map((c) => [c.label, c.before, c.after]), [["오너 결정", "없음", "봇이 해 줘"], ["요청", "없음", "대기"]]);
   assert.equal(history.historyTime("2026-12-18T11:17:00Z"), "12/18 20:17");
+  // 자동화 장부 원본(led)은 줄로 안 보이고, led 만 바뀐 회차는 접어서 센다
+  const led = { box: { status: "응모완료" }, at: "2026-12-19 12:13" };
+  const view = history.historyView([
+    { changed_at: "", by: "auto", before: { led: null }, after: { led } },
+    { changed_at: "", by: "auto", before: { led: null, what: null }, after: { led, what: "댓글 남김" } },
+  ]);
+  assert.equal(view.ledOnly, 1);
+  assert.deepEqual(view.shown.map((x) => x.changes.map((c) => c.label)), [["남긴 글"]]);
   // 날짜로 시작하는 글은 자르지 않고, UTC 로 적힌 시각은 KST 로
   const misc = history.historyChanges({
     changed_at: "", by: "owner",

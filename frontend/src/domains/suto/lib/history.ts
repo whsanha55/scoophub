@@ -20,6 +20,8 @@ const LABELS: Record<string, string> = {
   "_mark.status": "오너 결정", "_mark.memo": "메모", "_mark.req_state": "요청", "_mark.req_result": "처리 결과",
   "_mark.data": "표시 데이터",
 };
+// data.led 는 자동화의 장부 원본(응모할 때마다 먼저 쓰고, 회차 끝에 겉 칸 what·task 등으로 옮김) — 이력 줄로는 안 보임
+const HIDDEN = ["led"];
 const LONG = 40;
 const NONE = "없음";
 
@@ -51,7 +53,7 @@ export function historyChanges(e: SutoHistoryEntry): HistoryChange[] {
   };
   const b = flat(e.before);
   const a = flat(e.after);
-  return [...new Set([...Object.keys(b), ...Object.keys(a)])].map((k) => {
+  return [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => !HIDDEN.includes(k)).map((k) => {
     const after = text(k, a[k]);
     const v = a[k];
     // 판정 사유(봇 why, 오너 why·기한)는 줄 아래 상자로
@@ -60,6 +62,12 @@ export function historyChanges(e: SutoHistoryEntry): HistoryChange[] {
     const long = why || (after.length > LONG ? after : "");
     return { label: LABELS[k] ?? k, before: cut(text(k, b[k])), after: long && !why ? "" : after, long };
   });
+}
+
+// 타임라인에 보일 줄. 숨긴 키(led)만 바뀐 회차는 빼고 몇 번인지만 센다
+export function historyView(entries: SutoHistoryEntry[]): { shown: { e: SutoHistoryEntry; changes: HistoryChange[] }[]; ledOnly: number } {
+  const shown = entries.map((e) => ({ e, changes: historyChanges(e) })).filter((x) => x.changes.length);
+  return { shown, ledOnly: entries.length - shown.length };
 }
 
 // changed_at 은 UTC Instant. KST 는 서머타임이 없어 +9시간으로 충분하다
