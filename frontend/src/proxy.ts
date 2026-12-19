@@ -34,32 +34,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(backendUrl, { request: { headers } });
   }
 
-  // 2. 페이지 인증 가드
-  // 운영 reverse proxy 뒤에서 nextUrl host가 내부 bind(0.0.0.0:20020)로
-  // 잡히므로, X-Forwarded-* 헤더로 공개 origin을 복원해 redirect.
-  const redirectTo = (to: string) => {
-    const url = request.nextUrl.clone();
-    url.pathname = to;
-    const fwdHost = request.headers.get("x-forwarded-host");
-    if (fwdHost) {
-      // host setter는 입력에 포트가 없으면 기존 포트(20020)를 안 지움.
-      // hostname + port를 따로 지정해야 내부 포트가 누출되지 않음.
-      const [host, port] = fwdHost.split(":");
-      url.hostname = host;
-      url.port = port ?? "";
-      const fwdProto = request.headers.get("x-forwarded-proto");
-      if (fwdProto) url.protocol = `${fwdProto}:`;
-    }
-    return NextResponse.redirect(url);
-  };
-
-  // 비로그인도 (app) 페이지 조회 허용. mutation UI는 클라이언트에서
-  // is_super 상태로 게이트 (useAuth 훅). /api/* GET은 백엔드가 공개.
-  // 이미 로그인한 사용자가 /login 접근 시 홈으로
-  if (token && pathname === "/login") {
-    return redirectTo("/");
-  }
-
+  // 2. 페이지: 비로그인도 (app) 페이지 조회 허용. mutation UI는 클라이언트에서 is_super 상태로 게이트 (useAuth 훅).
+  // /login 은 쿠키가 있어도 막지 않는다 — 쿠키가 토큰 만료(최대 1년)까지 남아서, 무효가 된 토큰(비밀키 교체 등)이면
+  // 다시 로그인해 쿠키를 바꿀 길이 /login 뿐이다.
   return NextResponse.next();
 }
 
