@@ -1,0 +1,44 @@
+# suto 보드 약속 (scoophub ↔ suto-event)
+
+오너 확정 2026-12-19. suto-event 저장소에도 같은 뜻으로 적고, 키마다 누가 쓰는지의 표는 이 문서에만 둡니다.
+
+## 경계
+
+- **scoophub** = 조회 + 오너가 직접 하는 CRUD. 보드 5개(청약·2호선·데이트·여행·응모 장부)를 보여 주고, 오너가 판정·표시·메모·요청(내가 했어요/안 할래요/봇이 해 줘, 봇 신청, 캘린더 등록)·설정 스위치를 직접 넣고 고칩니다. 표 구조(`suto_` 마이그레이션)도 scoophub 만 바꿉니다. 슈투 사이트나 디스코드를 부르지 않고, 봇 전용 키(`data.led`, 설정 `suto/state.*`)는 내용을 해석하지 않습니다.
+- **suto-event** = 자동화. 수집·응모·당첨 후보 판정·슈투 응모함 칸 맞추기를 하고, scoophub 에서 오너가 지시한 것(요청 `req_state: 대기`, 봇 신청, `calReq`, 오너 판정 `data.owner`, 설정 스위치)을 읽어 그대로 실행한 뒤 결과를 scoophub DB 에 기록하고, 알림은 디스코드로 보냅니다. DB 는 `scripts/sdb.py` 로만 읽고 쓰며(롤 `suto_writer`), 표 구조를 바꾸거나 오너 입력(`data.owner`, 오너 표시·메모)을 쓰지 않습니다.
+- 이슈 위치: 화면·API·표 구조 → scoophub, 수집·응모·판정·알림 → suto-event, 둘에 걸치면 scoophub 표 구조 먼저.
+
+## 누가 쓰고 읽는지
+
+웹 = scoophub 화면·`/api/suto/owner/**`(오너만). sdb = suto-event `scripts/sdb.py`. 기준: V58~V62, sdb.py docstring.
+
+| 표 · 키 | 쓰는 쪽 | 읽는 쪽 |
+|---|---|---|
+| `suto_board` 구조·`is_public`·`hidden`·`sort`·`history_skip_keys` | 마이그레이션 | 웹 |
+| `suto_board.updated_at`(마지막 반영) | sdb `replace`·`merge --touch` | 웹 |
+| `suto_board_error` | sdb(`--error`·`error`·쓰기 실패) | 웹(오너) |
+| `suto_item` 행·공통 컬럼(title·url·category·area·날짜·`removed_at`) | sdb `replace`·`merge`·`hide`, 웹 삭제(`removed_at`) | 웹 · sdb `dump`·`todo` |
+| `suto_item.data` 수집 필드(보드마다 `boards/<board>.json` fields) | sdb | 웹 |
+| `data.led`(응모 장부 원본: 한 일·남긴 글·처리 주체·`box`·`sync` 등) | sdb `merge --keep-hidden`(run.py `led_write`) | sdb `led`. 웹은 해석하지 않고 `led.sync` 만 오너 판정 반영 대기 표시에 씀 |
+| `data.win`(당첨 후보 판정) | sdb `merge`(wins.py·run.py). 웹 판정 "미정"이 지움 | 웹 · sdb `led` |
+| `data.owner`(오너 판정 `{win, why, due, at}`) | 웹 `PUT …/items/{id}/verdict`(이때 `data.status` 도 바꿈) | sdb `led`(run.py 가 슈투 응모함 칸을 맞춤) |
+| `data.cal`(데이트 캘린더 등록 기록) · `data.ok`(청약 알림 기준) | sdb | 웹(오너만 — 공개 뷰 V59 가 뺌) |
+| `suto_item_mark.status`·`memo` | 웹 `PUT …/mark` | sdb `todo`·`dump` |
+| `suto_item_mark.req_state` | 웹(장부에서 did·skip·bot → `대기`), sdb `result`(→ `처리됨`) | sdb `todo req`, 웹 |
+| `suto_item_mark.req_result`·`processed_at` | sdb `result` | 웹 |
+| `suto_item_mark.data.calReq` | 웹(데이트 캘린더 등록 버튼) | sdb `todo cal` |
+| `suto_item_mark.data.bot`, 데이트 `status`(봇 신청 → 신청함·관심·패스) | sdb `result` | 웹 |
+| 설정 `<board>/fields` | sdb(쓸 때마다 `boards/<board>.json`) | 없음(화면은 안 씀) |
+| 설정 `suto/req`(장부 스위치 요청) | 웹 | sdb `get suto req`(run.py settings) |
+| 설정 `suto/now`(스위치 현재값·`ig_next` 등) | sdb `setting suto now --no-history` | 웹 |
+| 설정 `suto/state.*`(자동화 상태, 이력 안 남김) | sdb `state-set` | sdb `state`. 웹은 해석하지 않음 |
+| 설정 `date/avail`(오너 가능 일정) | 웹 | sdb `get date avail`(데이트 봇 신청) |
+| 설정 `line2/seen_upto`(여기까지 봤어요) | 웹 | 웹 |
+| 설정 `travel/avg`(공개) | sdb `setting travel avg --public` | 웹 |
+| 설정 `travel/base`(공개) | 이관 때 들어간 값. 지금 쓰는 코드 없음 | 웹 |
+| `suto_item_history`·`suto_setting_history` | 트리거만(V58·V61). `history_skip_keys` 키는 안 남김(suto: `win.look`·`win.seen`·`led`) | 웹(항목 이력) |
+
+## 경계와 다른 지금 동작
+
+- suto-event `run.py ledger` 는 오너가 슈투 응모함에서 칸을 옮긴 것을 오너 판정으로 보고 `data.owner` 를 적습니다(why "슈투 응모함에서 …으로 옮김"). 경계("오너 입력을 쓰지 않음")와 맞추려면 suto-event 이슈로 다룹니다.
+- 웹 API 는 오너 항목 추가(`POST …/boards/{board}/items`, `is_manual`)·수정(`PATCH …/items/{id}`, `data || patch`)도 받습니다. 지금 화면은 이 두 API 를 쓰지 않습니다.

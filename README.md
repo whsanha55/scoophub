@@ -10,6 +10,8 @@
 - **게임**: 레몬게임·2048·지뢰찾기·야추다이스 혼자 하기, 체스·장기·오목·야추다이스 같은 화면·초대 대국, 오목 컴퓨터 대국
 - **계산기**: 세금·주거·대출·자동차·건강·육아·생활도구 42종 (`/calculators`, 고나무에서 이식·경로 동일). 순수 프론트엔드 계산, 로그인 불필요
 - **시스템 관리**: 수집 로그, 스케줄, 설정, 알림 라우팅과 LLM 테스트
+- **이벤트 보드** (`/suto`): 청약·2호선·데이트·여행·응모 장부 5개 보드. 수집·응모·판정·알림은 [suto-event](https://github.com/whsanha55/suto-event) 자동화가 하고, scoophub 는 조회와 오너가 직접 하는 입력(판정·표시·메모·요청·설정)만 합니다.
+  `suto_` 표 구조는 scoophub 마이그레이션만 바꾸고, suto-event 는 `scripts/sdb.py` 로만 읽고 씁니다. 키마다 누가 쓰는지는 [docs/suto-contract.md](docs/suto-contract.md)에 있습니다.
 
 조회 화면은 로그인 없이 사용할 수 있습니다. Google OAuth로 로그인하며, 수집 실행과 관리 작업은 관리자(`SUPER_EMAILS`) 권한을 사용합니다.
 
@@ -32,6 +34,7 @@ scoophub/
 │   ├── agents/          # 에이전트 스킬 설정 (이슈 트래커, 라벨, 도메인 문서)
 │   ├── convention/      # 개발 규칙
 │   ├── HOTDEAL_PLAN.md  # 핫딜·관심도 추천 피드 계획과 진행 현황
+│   ├── suto-contract.md # 이벤트 보드 scoophub ↔ suto-event 약속(누가 어떤 키를 쓰는지)
 │   └── domain-proposals.md  # 수집 도메인 후보
 └── deploy.sh            # 백엔드 → 프론트엔드 배포
 ```
