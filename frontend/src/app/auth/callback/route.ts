@@ -1,4 +1,4 @@
-import { API_URL, AUTH_COOKIE_NAME } from "@/shared/lib/auth-config";
+import { API_URL, authCookie } from "@/shared/lib/auth-config";
 
 // 백엔드 OAuth callback이 ?code=<1회용 code> 로 redirect해 온다 (#221).
 // 이 route handler가 서버 간 POST /api/auth/exchange 로 JWT 로 바꿔 HttpOnly 쿠키에 심고 홈으로 간다 —
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
   const secure =
     url.protocol === "https:" ||
     req.headers.get("x-forwarded-proto") === "https";
-  const cookie = `${AUTH_COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+  const cookie = authCookie(token, secure);
 
   return new Response(null, {
     status: 302,
