@@ -47,14 +47,14 @@ export function SutoBoardView({ board }: { board: string }) {
 
   return (
     <div className="space-y-4">
-      <nav aria-label="보드 바로가기" className="flex flex-wrap gap-1">
+      <nav aria-label="보드 바로가기" className="flex gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none] md:flex-wrap">
         {boards.map((b) => (
           <Link
             key={b.board}
             href={`/suto/${b.board}`}
             aria-current={b.board === board ? "page" : undefined}
             className={cn(
-              "cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors duration-200",
+              "shrink-0 cursor-pointer rounded-full border px-3 py-1 text-sm whitespace-nowrap transition-colors duration-200",
               b.board === board ? "bg-primary text-primary-foreground" : "hover:bg-muted",
               b.hidden && "opacity-60",
             )}
