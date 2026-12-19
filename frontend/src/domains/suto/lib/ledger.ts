@@ -130,7 +130,7 @@ export const LEDGER_VIEWS: LedgerView[] = [
   { key: "ask", label: "확인 필요", statuses: ["확인 필요"], when: "", count: statusIs("확인 필요") },
   { key: "win", label: "당첨", statuses: ["당첨"], when: "", count: statusIs("당첨") },
   { key: "cand", label: "후보", statuses: ["후보"], when: "", count: statusIs("후보") },
-  { key: "all", label: "전체", statuses: LEDGER_CHIP_STATUSES, when: "", count: (rs) => rs.length },
+  { key: "all", label: "전체", statuses: LEDGER_CHIP_STATUSES, when: "", count: (rs) => rs.filter((r) => LEDGER_CHIP_STATUSES.includes(r.status)).length },
 ];
 
 // 봇이 잘 돌고 있는지 보는 응모 수(오늘·최근 7일·전체)
@@ -158,7 +158,8 @@ export const LEDGER_DEFAULT: LedgerFilter = {
 // ledger.html:313-331. 검색어가 있으면 다른 조건은 보지 않고 전체에서 찾는다(상태·기간에 가려 "없음"이 되지 않게)
 function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
   const q = f.q.trim().toLowerCase();
-  if (q) return [r.title, r.host, r.prize, r.what].join(" ").toLowerCase().includes(q);
+  // 상태 없는 행(웹에서 넣은 것)은 표 아래 카드로 따로 보이니 검색에서도 표에 넣지 않는다
+  if (q) return LEDGER_STATUSES.includes(r.status) && [r.title, r.host, r.prize, r.what].join(" ").toLowerCase().includes(q);
   if (f.cat ? !(isTodo(r, t) && catOf(r) === f.cat) : !f.statuses.includes(r.status)) return false;
   if (f.platform && r.platform !== f.platform) return false;
   const a = atDay(r);

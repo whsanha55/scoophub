@@ -150,6 +150,7 @@ test("장부 보기 칩·응모 수: 오늘 발표는 응모한 건 중 발표�
   const rows = [
     { status: "넘김", end: "2026-12-30" }, { status: "당첨", at: "2026-12-10 08:00" },
     { status: "응모완료", at: "2026-12-18 08:00", result: "2026-12-18" }, { status: "후보", result: "2026-12-18" },
+    { status: "" }, // 상태 없는 행은 표에 안 나오니 전체에도 안 센다
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
   const count = (key) => ledger.LEDGER_VIEWS.find((v) => v.key === key).count(rows, TODAY);
   assert.equal(count("rtoday"), 1);
@@ -162,6 +163,7 @@ test("장부 보기 칩·응모 수: 오늘 발표는 응모한 건 중 발표�
 test("장부 검색: 검색어가 있으면 상태·할 일 종류·기간·플랫폼과 상관없이 전체에서 찾는다", () => {
   const rows = [
     { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" }, { status: "당첨", prize: "커피" },
+    { status: "", prize: "치킨" }, // 상태 없는 행은 표 아래 카드로만
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
   const f = { ...ledger.LEDGER_DEFAULT, q: "치킨", cat: "앱 설치", when: "a1", platform: "인스타그램" };
   assert.deepEqual(ledger.ledgerView(rows, f, TODAY).map((r) => r.item.id).sort(), [0, 1]);
