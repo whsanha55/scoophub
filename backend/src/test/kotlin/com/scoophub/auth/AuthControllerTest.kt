@@ -221,6 +221,13 @@ class AuthControllerTest @Autowired constructor(
             assertThat(user.name).isEqualTo("Alice")
             assertThat(user.isSuper).isTrue()
 
+            // 교환한 행은 지워져 토큰이 DB 에 남지 않는다
+            assertThat(oneTimeCodes.exchange(code)).isNull()
+            assertThat(
+                jdbcClient.sql("SELECT count(*) FROM auth_one_time_code WHERE code = :code").param("code", code)
+                    .query(Long::class.java).single(),
+            ).isZero()
+
             // 교환 2회차 · 없는 code → 401 (1회용)
             exchange(code).andExpect { status { isUnauthorized() } }.detail("invalid or expired code")
             exchange("nope").andExpect { status { isUnauthorized() } }.detail("invalid or expired code")

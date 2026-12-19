@@ -12,8 +12,9 @@ private val log = KotlinLogging.logger {}
 
 /**
  * OAuth 로그인 1회용 code (#221) — 콜백이 JWT 를 URL 에 싣지 않고 60초 짜리 code 를 건넨다.
- * 교환은 `UPDATE … WHERE used_at IS NULL AND expires_at > now() RETURNING token` 한 문장이라 동시 요청에도 정확히 한 번만 성공한다.
- * 만료·사용 완료 행은 발급 때마다 치운다(그 자리에서 사라지므로 별도 잡 없음).
+ * 교환은 `DELETE … WHERE used_at IS NULL AND expires_at > now() RETURNING token` 한 문장이라 동시 요청에도 정확히 한 번만 성공하고,
+ * 쓴 행(토큰)은 그 자리에서 지운다(논리 삭제) — 토큰 수명이 길어(최대 1년) 유효한 JWT 를 표에 남기지 않게.
+ * 교환되지 않고 만료된 행은 발급 때마다 치운다(별도 잡 없음).
  */
 @Service
 class AuthOneTimeCodeService(
@@ -28,7 +29,7 @@ class AuthOneTimeCodeService(
             Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(CODE_BYTES).also(random::nextBytes))
         val deleted =
             jdbc.sql("DELETE FROM auth_one_time_code WHERE expires_at < :cutoff")
-                .param("cutoff", Timestamp.from(now.minusSeconds(TTL_SECONDS)))
+                .param("cutoff", Timestamp.from(now))
                 .update()
         if (deleted > 0) {
             log.debug { "one-time code cleanup: $deleted rows" }
@@ -45,8 +46,7 @@ class AuthOneTimeCodeService(
     fun exchange(code: String): String? =
         jdbc.sql(
             """
-            UPDATE auth_one_time_code
-            SET used_at = :now
+            DELETE FROM auth_one_time_code
             WHERE code = :code AND used_at IS NULL AND expires_at > :now
             RETURNING token
             """.trimIndent(),
