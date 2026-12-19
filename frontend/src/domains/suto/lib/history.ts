@@ -13,7 +13,7 @@ export interface HistoryChange {
 // 장부 열 이름에 맞춘 짧은 이름. 없는 키는 키 그대로
 const LABELS: Record<string, string> = {
   status: "상태", rstate: "발표 상태", end: "마감", result: "발표", at: "응모일", by: "처리 주체", task: "한 일",
-  what: "남긴 글", value: "추정 가치", platform: "플랫폼", win: "당첨 판정", prize: "경품", winners: "당첨자 수",
+  what: "남긴 글", value: "추정 가치", platform: "플랫폼", win: "당첨 판정", owner: "오너 판정", prize: "경품", winners: "당첨자 수",
   host: "주최", link: "응모 페이지", type: "응모 형태",
   _title: "제목", _url: "링크", _ext_key: "키", _category: "분류", _area: "지역", _start_date: "시작일",
   _end_date: "종료일", _removed_at: "목록에서 빠짐",
@@ -29,6 +29,7 @@ const cut = (s: string) => (s.length > 20 ? `${s.slice(0, 20)}…` : s);
 function text(key: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return NONE;
   if (key === "win") return isObj(v) && typeof v.state === "string" && v.state ? v.state : NONE;
+  if (key === "owner") return isObj(v) && typeof v.win === "string" && v.win ? v.win : NONE;
   if (key === "_mark.status" && typeof v === "string") return DECISION_LABELS[v as keyof typeof DECISION_LABELS] ?? v;
   if (typeof v === "number") return `${v.toLocaleString("ko-KR")}${key === "value" ? "원" : ""}`;
   if (typeof v === "string") {
@@ -52,7 +53,10 @@ export function historyChanges(e: SutoHistoryEntry): HistoryChange[] {
   const a = flat(e.after);
   return [...new Set([...Object.keys(b), ...Object.keys(a)])].map((k) => {
     const after = text(k, a[k]);
-    const why = k === "win" && isObj(a[k]) && typeof a[k].why === "string" ? a[k].why : "";
+    const v = a[k];
+    // 판정 사유(봇 why, 오너 why·기한)는 줄 아래 상자로
+    const why = k === "win" && isObj(v) && typeof v.why === "string" ? v.why
+      : k === "owner" && isObj(v) ? [v.why, v.due && `기한 ${v.due}`].filter((x) => typeof x === "string" && x).join(" · ") : "";
     const long = why || (after.length > LONG ? after : "");
     return { label: LABELS[k] ?? k, before: cut(text(k, b[k])), after: long && !why ? "" : after, long };
   });

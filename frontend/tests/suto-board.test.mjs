@@ -272,6 +272,11 @@ test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판�
     after: { _removed_at: "2026-12-18T07:04:37+00:00", _mark: { memo: "2026-12-20 방문 예정" } },
   });
   assert.deepEqual(misc.map((c) => [c.label, c.after]), [["목록에서 빠짐", "12.18 16:04"], ["메모", "2026-12-20 방문 예정"]]);
+  const verdict = history.historyChanges({
+    changed_at: "", by: "owner",
+    before: { owner: null }, after: { owner: { win: "당첨", why: "인스타 DM", due: "12/21", at: "2026-12-19 12:38:58" } },
+  });
+  assert.deepEqual(verdict.map((c) => [c.label, c.before, c.after, c.long]), [["오너 판정", "없음", "당첨", "인스타 DM · 기한 12/21"]]);
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-18T04:04:27Z" })), "DB로 옮김 — 이 전의 변경은 기록이 없어요");
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-19T01:00:00Z" })), "처음 수집");
 });
