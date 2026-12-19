@@ -2,6 +2,7 @@ package com.scoophub.suto.dto
 
 import com.scoophub.suto.vo.SutoBoardRow
 import com.scoophub.suto.vo.SutoErrorRow
+import com.scoophub.suto.vo.SutoHistoryRow
 import com.scoophub.suto.vo.SutoItemRow
 import com.scoophub.suto.vo.SutoMarkRow
 import com.scoophub.suto.vo.SutoSettingRow
@@ -123,6 +124,28 @@ data class SutoSettingResponse(
             isPublic = row.isPublic,
             keepHistory = row.keepHistory,
             updatedAt = row.updatedAt,
+        )
+    }
+}
+
+/** 항목 변경 한 줄. by = auto(맥미니 자동화, suto_writer) | owner(웹·그 밖) */
+data class SutoHistoryResponse(
+    val changedAt: Instant,
+    @field:Schema(description = "auto = 자동화(suto_writer), owner = 웹·그 밖", example = "auto")
+    val by: String,
+    @field:Schema(description = "바뀐 키의 이전 값. 공통 컬럼은 _title 처럼 _ 접두, 오너 표시는 _mark 안")
+    val before: JsonNode,
+    @field:Schema(description = "바뀐 키의 새 값(없어진 키는 null)")
+    val after: JsonNode,
+) {
+    companion object {
+        private const val WRITER_ROLE = "suto_writer"
+
+        fun from(row: SutoHistoryRow, json: JsonMapper) = SutoHistoryResponse(
+            changedAt = row.changedAt,
+            by = if (row.changedBy == WRITER_ROLE) "auto" else "owner",
+            before = json.readTree(row.before),
+            after = json.readTree(row.after),
         )
     }
 }

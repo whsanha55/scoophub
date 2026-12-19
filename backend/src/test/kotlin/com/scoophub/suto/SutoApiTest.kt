@@ -268,6 +268,43 @@ class SutoApiTest @Autowired constructor(
     }
 
     @Test
+    fun `오너는 항목 변경 이력을 최신부터 보고 자동화와 오너를 구분한다`() {
+        // given — 자동화가 상태를 바꾸고, 오너가 웹에서 봇이 해 줘
+        val id = fixtures.saveItem("suto", "100", data = """{"status": "넘김"}""")
+        jdbcClient.sql("""UPDATE suto_item SET data = data || '{"status": "후보"}' WHERE id = :id""")
+            .param("id", id).update()
+        jdbcClient.sql("UPDATE suto_item_history SET changed_by = 'suto_writer' WHERE item_id = :id")
+            .param("id", id).update()
+        mockMvc.put("/api/suto/owner/items/$id/mark") {
+            header("Authorization", superBearer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"status": "bot"}"""
+        }.andExpect { status { isOk() } }
+
+        // when / then
+        mockMvc.get("/api/suto/owner/items/$id/history") { header("Authorization", superBearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.length()") { value(2) }
+            jsonPath("$.data[0].by") { value("owner") }
+            jsonPath("$.data[0].after._mark.status") { value("bot") }
+            jsonPath("$.data[0].after._mark.req_state") { value("대기") }
+            jsonPath("$.data[1].by") { value("auto") }
+            jsonPath("$.data[1].before.status") { value("넘김") }
+            jsonPath("$.data[1].after.status") { value("후보") }
+        }
+    }
+
+    @Test
+    fun `항목 이력은 오너만 보고 없는 항목은 404`() {
+        val id = fixtures.saveItem("suto", "100")
+        mockMvc.get("/api/suto/owner/items/$id/history").andExpect { status { isUnauthorized() } }
+        mockMvc.get("/api/suto/owner/items/$id/history") { header("Authorization", userBearer) }
+            .andExpect { status { isForbidden() } }
+        mockMvc.get("/api/suto/owner/items/${id + 1}/history") { header("Authorization", superBearer) }
+            .andExpect { status { isNotFound() } }
+    }
+
+    @Test
     fun `보드에 없는 상태값은 400`() {
         val id = fixtures.saveItem("travel", "p|2027-01-01")
 

@@ -6,6 +6,7 @@ import com.scoophub.global.auth.SuperOnly
 import com.scoophub.suto.dto.SutoBoardItemsResponse
 import com.scoophub.suto.dto.SutoBoardResponse
 import com.scoophub.suto.dto.SutoErrorResponse
+import com.scoophub.suto.dto.SutoHistoryResponse
 import com.scoophub.suto.dto.SutoItemCreateRequest
 import com.scoophub.suto.dto.SutoItemPatchRequest
 import com.scoophub.suto.dto.SutoItemResponse
@@ -93,6 +94,14 @@ class SutoController(
     fun removeItem(@PathVariable id: Long): ApiResponse<Map<String, Long>> {
         ownerService.removeItem(id)
         return ApiResponse.ok(mapOf("deleted" to id), ResponseMeta(clock.instant()))
+    }
+
+    @Operation(summary = "항목 변경 이력 (최신부터, 표시 변경은 _mark 안)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/items/{id}/history")
+    fun getItemHistory(@PathVariable id: Long): ApiResponse<List<SutoHistoryResponse>> {
+        val history = boardService.findHistory(id)
+        return ApiResponse.ok(history, ResponseMeta(clock.instant(), total = history.size))
     }
 
     @Operation(summary = "표시 저장 (상태·메모·data 합침)")
