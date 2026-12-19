@@ -305,6 +305,43 @@ class SutoApiTest @Autowired constructor(
     }
 
     @Test
+    fun `응모 장부 오너 판정은 data owner 와 화면 상태를 바꾸고 미정은 봇 판정을 지운다`() {
+        // given
+        val id = fixtures.saveItem("suto", "100", data = """{"status": "낙첨", "win": {"state": "낙첨", "why": "명단에 없음"}}""")
+        val putVerdict = { itemId: Long, body: String ->
+            mockMvc.put("/api/suto/owner/items/$itemId/verdict") {
+                header("Authorization", superBearer)
+                contentType = MediaType.APPLICATION_JSON
+                content = body
+            }
+        }
+
+        // when, then
+        putVerdict(id, """{"win": "당첨", "why": " DM 안내 ", "due": "12/20 18시까지"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.data.data.status") { value("당첨") }
+            jsonPath("$.data.data.owner.win") { value("당첨") }
+            jsonPath("$.data.data.owner.why") { value("DM 안내") }
+            jsonPath("$.data.data.owner.due") { value("12/20 18시까지") }
+            jsonPath("$.data.data.owner.at") { value(org.hamcrest.Matchers.matchesPattern("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}""")) }
+            jsonPath("$.data.data.win.state") { value("낙첨") }
+        }
+        putVerdict(id, """{"win": "미정"}""").andExpect {
+            jsonPath("$.data.data.status") { value("응모완료") }
+            jsonPath("$.data.data.owner.win") { value("미정") }
+            jsonPath("$.data.data.owner.why") { value("") }
+            jsonPath("$.data.data.win") { doesNotExist() }
+        }
+        assertThat(fixtures.historyOf(id)).hasSize(2)
+        putVerdict(id, """{"win": "몰라"}""").andExpect { status { isBadRequest() } }
+        putVerdict(fixtures.saveItem("suto", "101", data = """{"status": "넘김"}"""), """{"win": "당첨"}""").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.detail") { value("응모한 건만 판정할 수 있습니다") }
+        }
+        putVerdict(fixtures.saveItem("travel", "p|2027-01-01"), """{"win": "당첨"}""").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
     fun `보드에 없는 상태값은 400`() {
         val id = fixtures.saveItem("travel", "p|2027-01-01")
 

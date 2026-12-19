@@ -59,6 +59,12 @@ export interface SutoHistoryEntry {
   after: Record<string, unknown>;
 }
 
+export interface SutoVerdictInput {
+  win: "당첨" | "낙첨" | "미정";
+  why?: string;
+  due?: string;
+}
+
 export interface SutoMarkInput {
   status: string | null;
   memo?: string;

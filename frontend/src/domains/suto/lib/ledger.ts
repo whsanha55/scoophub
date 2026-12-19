@@ -47,11 +47,15 @@ export interface LedgerRow {
   winWhy: string;
   winLook: string;
   winDue: string;
+  owner: { win: string; why: string; due: string; at: string };
+  synced: boolean; // 오너 판정을 자동화가 슈투 응모함에 반영했는지(data.led.sync)
 }
 
 export function toLedgerRow(item: SutoItem): LedgerRow {
   const d = item.data;
-  const win = d.win && typeof d.win === "object" ? (d.win as Record<string, unknown>) : {};
+  const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  const win = obj(d.win);
+  const o = obj(d.owner);
   return {
     item,
     wrId: item.ext_key,
@@ -74,8 +78,14 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
     winWhy: str(win.why),
     winLook: str(win.look),
     winDue: str(win.due),
+    owner: { win: str(o.win), why: str(o.why), due: str(o.due), at: str(o.at) },
+    synced: !o.at || o.at === obj(d.led).sync,
   };
 }
+
+// 오너 판정(당첨·낙첨·미정)은 응모한 건에만 — 미정은 봇 판정으로 되돌림
+export const VERDICTS = ["당첨", "낙첨", "미정"] as const;
+export const canJudge = (r: LedgerRow): boolean => DONE.includes(r.status);
 
 // ledger.html:346 슈투 글 링크(원래 주소는 일부 행에만 있어 글 번호로 만든다)
 export const sutoUrl = (r: LedgerRow): string => `https://www.suto.co.kr/cpevent/${encodeURIComponent(r.wrId)}`;

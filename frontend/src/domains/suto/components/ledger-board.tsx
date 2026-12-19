@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { countBy, isHttps } from "../lib/board";
 import {
-  DECISION_LABELS, IG_STEP, LEDGER_CHIP_STATUSES, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEWS, LEDGER_WHEN, dday,
+  DECISION_LABELS, IG_STEP, VERDICTS, canJudge, LEDGER_CHIP_STATUSES, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEWS, LEDGER_WHEN, dday,
   decisionsFor, doneSummary, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView, ledgerVisible,
   switchState, sutoUrl, todoGroups, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
-import type { SutoItem } from "../types";
+import type { SutoItem, SutoVerdictInput } from "../types";
 import { ItemHistory } from "./item-history";
 import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
 import { Chips, SelectBox } from "./parts";
@@ -20,14 +20,17 @@ interface BoardProps {
   today: string;
   actions: OwnerActions;
   onSetting: OnSetting;
+  onVerdict: OnVerdict;
 }
+
+type OnVerdict = (id: number, input: SutoVerdictInput) => Promise<string | null>;
 
 const mmdd = (s: string) => (s ? s.slice(5, 10).replace("-", ".") : "–");
 const atText = (s: string) => (s ? s.slice(5, 16).replace("-", ".") : "–");
 
 // 응모 장부(오너 전용): 응모완료·넘김·당첨, 응모일 최신순이 기본(ledger.html:217). 60건씩 더 보기.
 // 위에서부터 검색·보기 → 오너 할 일 → 적용 중인 조건 → 표. 매일 하는 일(할 일·당첨 확인·찾기)이 첫 화면에 오게.
-export function LedgerBoard({ items, settings, today, actions, onSetting }: BoardProps) {
+export function LedgerBoard({ items, settings, today, actions, onSetting, onVerdict }: BoardProps) {
   const rows = useMemo(() => ledgerVisible(items.map(toLedgerRow), today), [items, today]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [viewKey, setViewKey] = useState(""); // 누른 보기 칩("" = 기본, 손으로 바꾸면 풀림)
@@ -175,7 +178,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting }: Boar
                 </td>
               </tr>
             )}
-            {view.slice(0, shown).map((r) => <LedgerRowView key={r.item.id} row={r} today={today} actions={actions} />)}
+            {view.slice(0, shown).map((r) => <LedgerRowView key={r.item.id} row={r} today={today} actions={actions} onVerdict={onVerdict} />)}
           </tbody>
         </table>
       </div>
@@ -195,7 +198,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting }: Boar
 
 // ledger.html:345-359. 760px 아래에서는 표 행이 카드가 된다(ledger.html:129-139).
 // 변경 이력을 펼치면 바로 아래 행(모바일은 카드 아래에 붙은 칸)에 타임라인을 보인다.
-function LedgerRowView({ row: r, today, actions }: { row: LedgerRow; today: string; actions: OwnerActions }) {
+function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; today: string; actions: OwnerActions; onVerdict: OnVerdict }) {
   const [open, setOpen] = useState(false);
   const endD = dday(r.end, today);
   const resultD = dday(r.result, today);
@@ -221,12 +224,16 @@ function LedgerRowView({ row: r, today, actions }: { row: LedgerRow; today: stri
             : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
         </td>
         <td className="max-md:col-span-2 max-md:block md:max-w-64">
+          {(r.owner.win === "당첨" || r.owner.win === "낙첨") && (
+            <div className="text-xs font-medium text-primary">오너 {r.owner.win}{r.owner.why && ` · ${r.owner.why}`}{r.owner.due && ` · 기한 ${r.owner.due}`}</div>
+          )}
           {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
           {r.winDue && <div className="text-xs font-semibold text-destructive">수령 기한 {r.winDue}</div>}
           {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
           {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
           {r.what && <p className="line-clamp-2 text-xs" title={r.what}>{r.what}</p>}
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
+          {canJudge(r) && <LedgerVerdict row={r} onVerdict={onVerdict} />}
         </td>
         <td className="max-md:col-start-2 max-md:row-start-1 max-md:block max-md:text-right">
           <span className="inline-block rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">{r.status || "–"}</span>
@@ -405,6 +412,41 @@ function LedgerDecision({ row: r, today, onMark }: { row: LedgerRow; today: stri
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
+  );
+}
+
+// 오너 판정: 응모한 행에 접어 둔다. 바로 화면 상태가 되고, 자동화는 덮지 않고 다음 회차에 슈투 응모함 칸을 맞춘다.
+function LedgerVerdict({ row: r, onVerdict }: { row: LedgerRow; onVerdict: OnVerdict }) {
+  const [why, setWhy] = useState(r.owner.why);
+  const [due, setDue] = useState(r.owner.due);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (win: SutoVerdictInput["win"]) => {
+    setBusy(true);
+    setError(await onVerdict(r.item.id, { win, why: why.trim(), due: due.trim() }));
+    setBusy(false);
+  };
+  const input = "min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-xs";
+  return (
+    <details className="mt-1 text-xs">
+      <summary className="cursor-pointer text-muted-foreground hover:underline">
+        판정 바꾸기{r.owner.win && ` · 지금 오너 ${r.owner.win}`}{!r.synced && " · 다음 회차에 슈투 응모함도 맞춰요"}
+      </summary>
+      <div className="mt-1 space-y-1.5 rounded-md bg-muted/50 p-2">
+        <div className="flex gap-1">
+          <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="근거 (예: 인스타 DM 안내)" aria-label="판정 근거" className={input} />
+          <input value={due} onChange={(e) => setDue(e.target.value)} placeholder="회신 기한" aria-label="회신 기한" className={input} />
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {VERDICTS.map((v) => (
+            <Button key={v} size="xs" variant={r.owner.win === v ? "default" : "outline"} aria-pressed={r.owner.win === v} disabled={busy} onClick={() => save(v)} className="cursor-pointer">
+              {v === "미정" ? "미정 (봇 판정으로)" : v}
+            </Button>
+          ))}
+        </div>
+        {error && <p className="text-destructive">{error}</p>}
+      </div>
+    </details>
   );
 }
 

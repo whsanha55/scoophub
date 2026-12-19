@@ -14,6 +14,7 @@ import com.scoophub.suto.dto.SutoMarkRequest
 import com.scoophub.suto.dto.SutoMarkResponse
 import com.scoophub.suto.dto.SutoOwnerBoardResponse
 import com.scoophub.suto.dto.SutoSettingRequest
+import com.scoophub.suto.dto.SutoVerdictRequest
 import com.scoophub.suto.dto.SutoSettingResponse
 import com.scoophub.suto.service.SutoBoardService
 import com.scoophub.suto.service.SutoOwnerService
@@ -109,6 +110,12 @@ class SutoController(
     @PutMapping("/api/suto/owner/items/{id}/mark")
     fun changeMark(@PathVariable id: Long, @RequestBody body: SutoMarkRequest): ApiResponse<SutoMarkResponse> =
         ApiResponse.ok(ownerService.changeMark(id, body), ResponseMeta(clock.instant()))
+
+    @Operation(summary = "응모 장부 오너 판정 (당첨·낙첨·미정 — 자동화가 덮지 않고 슈투 응모함을 맞춤)")
+    @SuperOnly
+    @PutMapping("/api/suto/owner/items/{id}/verdict")
+    fun changeVerdict(@PathVariable id: Long, @RequestBody body: SutoVerdictRequest): ApiResponse<SutoItemResponse> =
+        ApiResponse.ok(ownerService.changeVerdict(id, body), ResponseMeta(clock.instant()))
 
     @Operation(summary = "보드 설정 저장 (값 통째로)")
     @SuperOnly

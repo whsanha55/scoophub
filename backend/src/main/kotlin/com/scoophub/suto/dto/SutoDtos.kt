@@ -189,6 +189,15 @@ data class SutoMarkRequest(
     val data: JsonNode? = null,
 )
 
+/** 응모 장부 오너 판정. why·due 는 선택(근거·회신 기한) */
+data class SutoVerdictRequest(
+    @field:Schema(description = "당첨 | 낙첨 | 미정(봇 판정으로 되돌림)", example = "당첨")
+    val win: String,
+    val why: String? = null,
+    @field:Schema(description = "회신 기한(자유 글)", example = "12/20 18시까지")
+    val due: String? = null,
+)
+
 data class SutoSettingRequest(
     @field:Schema(description = "설정 값(JSON). 통째로 바뀐다")
     val value: JsonNode,
