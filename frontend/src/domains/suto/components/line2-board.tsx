@@ -4,16 +4,18 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { isHttps, markOf, naverMap } from "../lib/board";
 import {
-  LINE2_AREAS, LINE2_DEFAULT, LINE2_KINDS, LINE2_LEVELS, LINE2_SORTS, LINE2_STATUSES, LINE2_TABS, inLevel, line2DaysLeft,
-  line2Ended, line2Hidden, line2New, line2Period, line2Seen, line2Tabs, line2View, seenUptoAfter, seenUptoOf, toLine2Row,
+  LINE2_AREAS, LINE2_DEFAULT, LINE2_KINDS, LINE2_LEVELS, LINE2_SORTS, LINE2_TABS, inLevel, line2DaysLeft,
+  line2Hidden, line2New, line2Period, line2Seen, line2Tabs, line2View, seenUptoAfter, seenUptoOf, toLine2Row,
   type Line2Filter, type Line2Row,
 } from "../lib/line2";
 import type { SutoItem } from "../types";
 import { OwnerTools, type OnSetting, type OwnerActions } from "./item-card";
-import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Search, SelectBox, Stats, Tags } from "./parts";
+import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Search, SelectBox, Stats, Tags, ViewChips, type BoardViews, type StatTile } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
+  views: BoardViews;
+  stats: StatTile[];
   settings: Record<string, unknown>;
   owner: boolean;
   today: string;
@@ -31,8 +33,8 @@ const loadUnseen = () => {
   }
 };
 
-// 2호선 나들이: 등급 상·중, 상 먼저, 패스 숨김이 기본(line2-board.html:100-105,122)
-export function Line2Board({ items, settings, owner, today, actions, onSetting }: BoardProps) {
+// 2호선 나들이: 패스 뺀 것(서버 기본 보기), 등급 상·중, 상 먼저가 기본(line2-board.html:100-105,122)
+export function Line2Board({ items, views, stats, settings, owner, today, actions, onSetting }: BoardProps) {
   const rows = useMemo(() => items.map(toLine2Row), [items]);
   // 보드는 응답이 온 뒤(브라우저에서만) 그려져 localStorage 를 첫 상태에 바로 쓴다
   const [f, setF] = useState<Line2Filter>(() => ({ ...LINE2_DEFAULT, unseen: owner && loadUnseen() }));
@@ -47,30 +49,24 @@ export function Line2Board({ items, settings, owner, today, actions, onSetting }
     }
   };
 
-  // line2-board.html:165-172 칩 건수: 숨김 아닌 것(open) 중 고른 등급(live) 기준
+  // line2-board.html:165-172 칩 건수: 받은 보기 중 고른 등급(live) 기준. 끝난 것은 서버가 뺀다
   const tabs = line2Tabs(today);
-  const open = rows.filter((r) => !line2Hidden(r, today));
-  const live = open.filter((r) => inLevel(r, f.level));
-  const view = line2View(rows, f, today, upto);
-  const fresh = owner ? open.filter((r) => line2New(r, upto)) : [];
-
-  const tiles = [
-    { label: "오늘 저녁 가능", value: live.filter(tabs.tonight).length },
-    { label: "7일 안 종료", value: live.filter((r) => (line2DaysLeft(r, today) ?? 99) <= 7).length },
-    ...(owner ? [{ label: "가볼래", value: rows.filter((r) => markOf(r.item) === "가볼래" && !line2Ended(r, today)).length }] : []),
-  ];
+  const live = rows.filter((r) => inLevel(r, f.level));
+  const view = line2View(rows, f, today, upto, views.loaded);
+  const fresh = owner ? rows.filter((r) => line2New(r, upto)) : [];
 
   return (
     <div className="space-y-4">
-      <Stats tiles={tiles} />
+      <Stats tiles={stats} />
       <div className="space-y-2">
+        <ViewChips {...views} />
         <Chips
           label="역"
           options={LINE2_AREAS.map(([a, park]) => ({ value: a, label: park ? `${a}(공원)` : a, count: live.filter((r) => r.area === a).length }))}
           isOn={(v) => f.area === v}
           onToggle={(v) => set({ area: f.area === v ? "" : v })}
         />
-        <Chips label="등급" options={LINE2_LEVELS.map((l) => ({ value: l, count: open.filter((r) => inLevel(r, l)).length }))} isOn={(v) => f.level === v} onToggle={(v) => set({ level: v })} />
+        <Chips label="등급" options={LINE2_LEVELS.map((l) => ({ value: l, count: rows.filter((r) => inLevel(r, l)).length }))} isOn={(v) => f.level === v} onToggle={(v) => set({ level: v })} />
         <Chips
           label="언제"
           options={LINE2_TABS.map(([k, l]) => ({ value: k, label: l, count: live.filter(tabs[k]).length }))}
@@ -86,16 +82,7 @@ export function Line2Board({ items, settings, owner, today, actions, onSetting }
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <SelectBox label="정렬" value={f.sort} options={LINE2_SORTS} onChange={(sort) => set({ sort })} />
-        {owner && (
-          <SelectBox
-            label="내 상태"
-            value={f.status}
-            options={["전체", "표시 안 함", ...LINE2_STATUSES].map((s) => [s, s])}
-            onChange={(status) => set({ status })}
-          />
-        )}
         <Check label="무료만" checked={f.free} onChange={(free) => set({ free })} />
-        {owner && <Check label="패스 숨김" checked={f.hidePass} onChange={(hidePass) => set({ hidePass })} />}
         {owner && <Check label="안 본 것만" checked={f.unseen} onChange={setUnseen} />}
         <Search value={f.q} onChange={(q) => set({ q })} placeholder="이름·장소·브랜드 검색" />
       </div>

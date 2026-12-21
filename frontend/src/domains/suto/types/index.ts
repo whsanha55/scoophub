@@ -41,7 +41,29 @@ export interface SutoBoardItems {
   title: string;
   updated_at: string | null;
   settings: Record<string, unknown>;
+  view: string | null; // 적용한 보기. 장부를 status·q 로 조회하면 null
   items: SutoItem[];
+}
+
+// 보기 칩 하나(건수는 보드 전체 기준, 서버가 센다)
+export interface SutoView {
+  key: string;
+  label: string;
+  count: number;
+}
+
+// 보드 요약: 보기 칩(첫째가 기본), 장부 상태 칩, 요약 숫자(값은 화면에 그대로)
+export interface SutoBoardSummary {
+  views: SutoView[];
+  statuses: SutoView[];
+  stats: { label: string; value: string }[];
+}
+
+// 항목 조회 조건. 장부는 q(전체 검색) > status(상태 칩, 쉼표) > view 순으로 쓴다
+export interface SutoItemQuery {
+  view?: string;
+  status?: string;
+  q?: string;
 }
 
 export interface SutoBoardError {

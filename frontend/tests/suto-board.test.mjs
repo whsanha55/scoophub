@@ -57,16 +57,17 @@ test("청약: 알림 기준만은 ok 로 거른다(공개 조회에는 ok 가 �
   assert.equal(housing.housingPass(b, "sale", f, TODAY), false);
 });
 
-test("2호선: 기본은 등급 상·중, 상 먼저(같으면 끝나는 순), 패스 숨김", () => {
+test("2호선: 기본은 등급 상·중, 상 먼저(같으면 끝나는 순), 내가 표시한 것을 보는 보기는 등급으로 숨기지 않음", () => {
+  // 패스는 서버 기본 보기(패스 빼고)가 이미 뺀다
   const rows = [
     item({ id: 1, end_date: "2027-01-10", data: { lv: "중" } }),
     item({ id: 2, end_date: "2027-01-20", data: { lv: "상" } }),
     item({ id: 3, end_date: "2027-01-05", data: { lv: "하" } }),
-    item({ id: 4, end_date: "2027-01-01", data: { lv: "상" }, mark: mark("패스") }),
     item({ id: 5, end_date: "2027-01-02", data: { lv: "상" } }),
   ].map(line2.toLine2Row);
   assert.deepEqual(line2.line2View(rows, line2.LINE2_DEFAULT, TODAY).map((r) => r.item.id), [5, 2, 1]);
-  assert.deepEqual(line2.line2View(rows, { ...line2.LINE2_DEFAULT, status: "패스" }, TODAY).map((r) => r.item.id), [4]);
+  const liked = [item({ id: 4, data: { lv: "하" }, mark: mark("가볼래") })].map(line2.toLine2Row);
+  assert.deepEqual(line2.line2View(liked, line2.LINE2_DEFAULT, TODAY, "", "가볼래").map((r) => r.item.id), [4]);
   assert.deepEqual(line2.line2View(rows, { ...line2.LINE2_DEFAULT, sort: "e", level: "전체" }, TODAY).map((r) => r.item.id), [5, 3, 1, 2]);
 });
 
@@ -108,12 +109,11 @@ test("데이트: 마감순은 신청 마감 → 방문 시작 → 방문 끝, �
   assert.deepEqual(date.dateStub(date.toDateRow(item({})), TODAY), { big: "상시" });
 });
 
-test("여행: 상품을 묶어 최저가 출발을 대표로, 가격순 기본, 패스 출발은 숨기고 연차로 거른다", () => {
-  const dep = (id, key, dep, price1, leave, m = null) =>
-    item({ id, ext_key: `${key}|${dep}`, start_date: dep, category: "에어텔", area: "오사카", data: { price1, leave, days: 3, nation: "일본" }, mark: m });
+test("여행: 상품을 묶어 최저가 출발을 대표로, 가격순 기본, 연차로 거른다(패스 출발은 서버 보기가 뺀다)", () => {
+  const dep = (id, key, dep, price1, leave) =>
+    item({ id, ext_key: `${key}|${dep}`, start_date: dep, category: "에어텔", area: "오사카", data: { price1, leave, days: 3, nation: "일본" } });
   const products = travel.groupTravel([
-    dep(1, "a", "2027-01-02", 300000, 1), dep(2, "b", "2027-01-03", 250000, 2, mark("패스")),
-    dep(3, "a", "2027-01-09", 280000, 2), dep(4, "b", "2027-01-10", 260000, 1),
+    dep(1, "a", "2027-01-02", 300000, 1), dep(3, "a", "2027-01-09", 280000, 2), dep(4, "b", "2027-01-10", 260000, 1),
     item({ id: 9, ext_key: "mn-1", title: "가격 없음" }),
   ]);
   assert.equal(products.length, 2);
@@ -124,14 +124,11 @@ test("여행: 상품을 묶어 최저가 출발을 대표로, 가격순 기본, 
   assert.equal(travel.discountOf({ flight: 300000, room: 100000 }, products[0], products[0].deps[0]), 25); // 3일 기준 40만(항공 30만 + 1박 5만 × 2박) 대비 30만
 });
 
-test("장부: 기본은 응모완료·넘김·당첨, 응모일 최신순, 빈 응모일은 뒤로, 마감 지난 후보는 숨김", () => {
-  const row = (id, status, at, extra = {}) => item({ id, ext_key: String(id), data: { status, at, ...extra } });
-  const rows = ledger.ledgerVisible([
-    row(1, "응모완료", "2026-12-17 10:00"), row(2, "넘김", "2026-12-18 09:00"), row(3, "낙첨", "2026-12-18 11:00"),
-    row(4, "당첨", ""), row(5, "후보", "", { end: "2026-12-01" }),
-  ].map(ledger.toLedgerRow), TODAY);
-  assert.deepEqual(rows.map((r) => r.item.id), [1, 2, 3, 4]);
-  assert.deepEqual(ledger.ledgerView(rows, ledger.LEDGER_DEFAULT, TODAY).map((r) => r.item.id), [2, 1, 4]);
+test("장부: 처음 정렬은 오너 할 일 보기의 마감 가까운 순(마감 없음은 뒤), 상태 없는 행은 표에서 뺀다", () => {
+  const row = (id, status, end) => item({ id, ext_key: String(id), data: { status, end } });
+  const rows = [row(1, "넘김", "2026-12-30"), row(2, "넘김", "2026-12-20"), row(3, "보류", ""), row(4, "", "2026-12-19")].map(ledger.toLedgerRow);
+  assert.deepEqual(ledger.ledgerView(rows, ledger.LEDGER_DEFAULT, TODAY).map((r) => r.item.id), [2, 1, 3]);
+  assert.deepEqual(ledger.LEDGER_VIEW_SORTS.todo, [ledger.LEDGER_DEFAULT.sortKey, ledger.LEDGER_DEFAULT.sortDir]);
   assert.equal(ledger.sutoUrl(rows[0]), "https://www.suto.co.kr/cpevent/1");
 });
 
@@ -159,38 +156,13 @@ test("장부: 오너 판정은 응모한 행에만, 반영 여부는 data.led.sy
   assert.equal(row({ status: "당첨", win: { state: "당첨", due: "12/20" } }).winDue, "12/20");
 });
 
-test("장부 보기 칩·응모 수: 오늘 발표는 응모한 건 중 발표일이 오늘, 응모 수는 오늘·최근 7일·전체", () => {
-  const rows = [
-    { status: "넘김", end: "2026-12-30" }, { status: "당첨", at: "2026-12-10 08:00" },
-    { status: "응모완료", at: "2026-12-18 08:00", result: "2026-12-18" }, { status: "후보", result: "2026-12-18" },
-    { status: "" }, // 상태 없는 행은 표에 안 나오니 전체에도 안 센다
-  ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
-  const count = (key) => ledger.LEDGER_VIEWS.find((v) => v.key === key).count(rows, TODAY);
-  assert.equal(count("rtoday"), 1);
-  assert.equal(count("win"), 1);
-  assert.equal(count("all"), 4);
-  assert.deepEqual(ledger.doneSummary(rows, TODAY), { today: 1, week: 1, total: 2 });
-  assert.equal(ledger.LEDGER_CHIP_STATUSES.includes("버림"), false);
-});
-
-test("장부 확인 필요를 봇 판정으로 나눔: 당첨 확인 요청 → 당첨 확인, 의심 → 의심, 그 밖 → 미발표(화면만, 상태는 그대로)", () => {
+test("장부 확인 필요를 봇 판정으로 나눠 보임: 당첨 확인 요청 → 당첨 확인, 의심 → 의심, 그 밖 → 미발표(상태는 그대로)", () => {
   const rows = [
     { status: "확인 필요", win: { state: "당첨 확인 요청", why: "DM" } }, { status: "확인 필요", win: { state: "의심" } },
-    { status: "확인 필요", win: { state: "확인 필요" } }, { status: "확인 필요" }, { status: "낙첨", win: { state: "낙첨" } },
-    { status: "당첨", win: { state: "당첨 확인 요청" } }, // 오너가 당첨으로 정한 건 — 당첨 확인에 안 셈
+    { status: "확인 필요", win: { state: "확인 필요" } }, { status: "확인 필요" },
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
-  assert.deepEqual(ledger.LEDGER_VIEWS.map((v) => v.label), ["오늘 발표", "오너 할 일", "당첨 확인", "의심", "미발표", "당첨", "낙첨", "후보", "전체"]);
-  const shown = (key) => {
-    const v = ledger.LEDGER_VIEWS.find((x) => x.key === key);
-    const ids = ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, statuses: v.statuses, when: v.when, ask: v.ask ?? "" }, TODAY).map((r) => r.item.id).sort();
-    assert.equal(v.count(rows, TODAY), ids.length, key);
-    return ids;
-  };
-  assert.deepEqual(shown("wonask"), [0]);
-  assert.deepEqual(shown("suspect"), [1]);
-  assert.deepEqual(shown("unseen"), [2, 3]);
-  assert.deepEqual(shown("lost"), [4]);
-  assert.deepEqual(rows.map((r) => r.status), ["확인 필요", "확인 필요", "확인 필요", "확인 필요", "낙첨", "당첨"]);
+  assert.deepEqual(rows.map(ledger.askKind), ["당첨 확인", "의심", "미발표", "미발표"]);
+  assert.deepEqual(rows.map((r) => r.status), ["확인 필요", "확인 필요", "확인 필요", "확인 필요"]);
 });
 
 test("미발표 행의 발표일 N일 지남: 오늘 − 발표일, 발표일이 없으면 마감+14일 추정, 미발표 보기는 오래된 것 먼저", () => {
@@ -203,14 +175,15 @@ test("미발표 행의 발표일 N일 지남: 오늘 − 발표일, 발표일이
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
   assert.deepEqual(rows.map((r) => ledger.overdue(r, TODAY)), [8, 4, null, null, null]);
   assert.deepEqual(rows.map((r) => r.annEst), [false, true, false, false, false]);
-  const v = ledger.LEDGER_VIEWS.find((x) => x.key === "unseen");
-  const f = { ...ledger.LEDGER_DEFAULT, statuses: v.statuses, ask: v.ask, sortKey: v.sort[0], sortDir: v.sort[1] };
-  assert.deepEqual(ledger.ledgerView(rows, f, TODAY).map((r) => r.item.id), [0, 1, 2, 4]);
+  // 미발표 보기(서버가 미발표만 보냄)의 정렬
+  const [sortKey, sortDir] = ledger.LEDGER_VIEW_SORTS.unseen;
+  const unseen = rows.filter((r) => ledger.askKind(r) === "미발표");
+  assert.deepEqual(ledger.ledgerView(unseen, { ...ledger.LEDGER_DEFAULT, sortKey, sortDir }, TODAY).map((r) => r.item.id), [0, 1, 2, 4]);
 });
 
-test("장부 검색: 검색어가 있으면 상태·할 일 종류·기간·플랫폼과 상관없이 전체에서 찾는다", () => {
+test("장부 검색: 서버가 찾아 온 행은 할 일 종류·기간·플랫폼과 상관없이 다 보인다", () => {
   const rows = [
-    { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" }, { status: "당첨", prize: "커피" },
+    { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" },
     { status: "", prize: "치킨" }, // 상태 없는 행은 표 아래 카드로만
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
   const f = { ...ledger.LEDGER_DEFAULT, q: "치킨", cat: "앱 설치", when: "a1", platform: "인스타그램" };
@@ -263,22 +236,18 @@ test("장부 다음 인스타 묶음: 30분씩 쌓이고, 지난 시각이면 �
 });
 
 test("ledger owner todo groups by reason, 보류 last, and filters the table by kind", () => {
+  // 오너 할 일 보기로 받은 행(서버가 마감 전 넘김·보류만 보냄)
   const rows = [
     { status: "넘김", what: "앱 설치 필요", end: "2099-01-02" },
     { status: "넘김", what: "로그인 필요", end: "2099-01-01" },
     { status: "넘김", what: "앱 다운로드", end: "2099-01-01" },
     { status: "보류", what: "" },
-    { status: "넘김", what: "앱", end: "2000-01-01" }, // 마감 지남
-    { status: "응모완료", what: "앱" },
   ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
-  const g = ledger.todoGroups(rows, TODAY);
+  const g = ledger.todoGroups(rows);
   assert.deepEqual(g.map(([k, rs]) => [k, rs.map((r) => r.item.id).sort()]), [["앱 설치", [0, 2]], ["사이트 로그인", [1]], ["보류", [3]]]);
-  // 오너 할 일 보기 = 마감 전 넘김·보류만, 마감 가까운 순(같으면 나중에 들어온 것, 마감 없음은 뒤). 종류를 고르면 그 종류만
-  const todo = ledger.LEDGER_VIEWS.find((v) => v.key === "todo");
-  const tf = { ...ledger.LEDGER_DEFAULT, statuses: todo.statuses, when: todo.when, sortKey: todo.sort[0], sortDir: todo.sort[1] };
-  assert.equal(todo.count(rows, TODAY), 4);
-  assert.deepEqual(ledger.ledgerView(rows, tf, TODAY).map((r) => r.item.id), [2, 1, 0, 3]);
-  assert.deepEqual(ledger.ledgerView(rows, { ...tf, cat: "앱 설치" }, TODAY).map((r) => r.item.id), [2, 0]);
+  // 마감 가까운 순(같으면 나중에 들어온 것, 마감 없음은 뒤). 종류를 고르면 그 종류만
+  assert.deepEqual(ledger.ledgerView(rows, ledger.LEDGER_DEFAULT, TODAY).map((r) => r.item.id), [2, 1, 0, 3]);
+  assert.deepEqual(ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, cat: "앱 설치" }, TODAY).map((r) => r.item.id), [2, 0]);
 });
 
 test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판정·오너 결정은 읽기 쉽게, 긴 글은 상자로", () => {

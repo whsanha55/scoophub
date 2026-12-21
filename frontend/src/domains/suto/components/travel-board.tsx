@@ -4,16 +4,18 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatDay, formatMan, formatWon, isHttps, markOf, nextMonths } from "../lib/board";
 import {
-  TRAVEL_DEFAULT, TRAVEL_KINDS, TRAVEL_LEAVES, TRAVEL_SORTS, TRAVEL_STATUS_FILTERS, avgOf, baseKey, baseOf, basePrice,
+  TRAVEL_DEFAULT, TRAVEL_KINDS, TRAVEL_LEAVES, TRAVEL_SORTS, avgOf, baseKey, baseOf, basePrice,
   discountOf, groupTravel, travelView, type TravelBase, type TravelFilter, type TravelView,
 } from "../lib/travel";
 import type { SutoItem, SutoMarkInput } from "../types";
 import { PlainCard, type OwnerActions } from "./item-card";
 import { MarkEditor } from "./mark-editor";
-import { Chips, Empty, ItemId, RowCard, SelectBox, Stats } from "./parts";
+import { Chips, Empty, ItemId, RowCard, SelectBox, Stats, ViewChips, type BoardViews, type StatTile } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
+  views: BoardViews;
+  stats: StatTile[];
   settings: Record<string, unknown>;
   owner: boolean;
   month: string;
@@ -21,8 +23,8 @@ interface BoardProps {
   actions: OwnerActions;
 }
 
-// 여행 특가: 가격순, 패스 숨김이 기본(travel-board.html:146-147). 출발 월은 서버 필터.
-export function TravelBoard({ items, settings, owner, month, onMonth, actions }: BoardProps) {
+// 여행 특가: 패스 뺀 것(서버 기본 보기), 가격순이 기본(travel-board.html:146-147). 출발 월도 서버 필터.
+export function TravelBoard({ items, views, stats, settings, owner, month, onMonth, actions }: BoardProps) {
   const products = useMemo(() => groupTravel(items), [items]);
   const unpriced = items.filter((i) => !products.some((p) => p.deps.some((d) => d.item.id === i.id)));
   const base = baseOf(settings);
@@ -33,19 +35,13 @@ export function TravelBoard({ items, settings, owner, month, onMonth, actions }:
   const view = travelView(products, f, base);
   const nations = [...new Set(products.map((p) => p.nation).filter(Boolean))].sort();
 
-  // travel-board.html:230-231
   const deps = products.flatMap((p) => p.deps);
-  const lowest = deps.reduce((m, d) => Math.min(m, d.price1), Number.POSITIVE_INFINITY);
-  const tiles = [
-    { label: "상품", value: products.length.toLocaleString("ko-KR") },
-    { label: "출발일", value: deps.length.toLocaleString("ko-KR") },
-    { label: "최저 1인", value: Number.isFinite(lowest) ? formatMan(lowest) : "–" },
-  ];
 
   return (
     <div className="space-y-4">
-      <Stats tiles={tiles} />
+      <Stats tiles={stats} />
       <div className="space-y-2">
+        <ViewChips {...views} />
         <Chips
           label="출발"
           options={["", ...months].map((m) => ({ value: m, label: m ? `${Number(m.slice(5))}월` : "전체" }))}
@@ -72,7 +68,6 @@ export function TravelBoard({ items, settings, owner, month, onMonth, actions }:
         />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {owner && <SelectBox label="상태" value={f.status} options={TRAVEL_STATUS_FILTERS} onChange={(status) => set({ status })} />}
         <SelectBox label="정렬" value={f.sort} options={TRAVEL_SORTS} onChange={(sort) => set({ sort })} />
       </div>
       {view.length === 0 && unpriced.length === 0 ? (

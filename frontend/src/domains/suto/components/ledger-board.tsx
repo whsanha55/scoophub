@@ -1,21 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { countBy, isHttps } from "../lib/board";
+import { isHttps } from "../lib/board";
 import {
-  DECISION_LABELS, IG_STEP, VERDICTS, canJudge, LEDGER_CHIP_STATUSES, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEWS, LEDGER_WHEN, dday,
-  decisionsFor, doneSummary, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView, ledgerVisible,
+  DECISION_LABELS, IG_STEP, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
+  LEDGER_WHEN, dday, decisionsFor, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView,
   switchState, sutoUrl, todoGroups, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
-import type { SutoItem, SutoVerdictInput } from "../types";
+import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
 import { ItemHistory } from "./item-history";
 import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
 import { Chips, ItemId, SelectBox } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
+  summary: SutoBoardSummary | null;
+  current: string; // 받은 행의 보기(상태 칩·검색으로 받았으면 "")
+  onQuery: (query: SutoItemQuery) => void;
   settings: Record<string, unknown>;
   today: string;
   actions: OwnerActions;
@@ -27,44 +30,61 @@ type OnVerdict = (id: number, input: SutoVerdictInput) => Promise<string | null>
 
 const mmdd = (s: string) => (s ? s.slice(5, 10).replace("-", ".") : "–");
 const atText = (s: string) => (s ? s.slice(5, 16).replace("-", ".") : "–");
+const SEARCH_DELAY_MS = 300;
 
-// 응모 장부(오너 전용): 응모완료·넘김·당첨, 응모일 최신순이 기본(ledger.html:217). 60건씩 더 보기.
+// 응모 장부(오너 전용): 오너 할 일(서버 기본 보기)이 기본, 마감 가까운 순. 60건씩 더 보기.
+// 보기·상태 칩·검색은 누를 때 그 행만 서버에서 받고(건수는 요약 API), 플랫폼·기간·종류·정렬은 받은 행 안에서 거른다.
 // 위에서부터 검색·보기(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
-export function LedgerBoard({ items, settings, today, actions, onSetting, onVerdict }: BoardProps) {
-  const rows = useMemo(() => ledgerVisible(items.map(toLedgerRow), today), [items, today]);
+export function LedgerBoard({ items, summary, current, onQuery, settings, today, actions, onSetting, onVerdict }: BoardProps) {
+  const rows = useMemo(() => items.map(toLedgerRow), [items]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
-  const [viewKey, setViewKey] = useState(""); // 누른 보기 칩("" = 기본, 손으로 바꾸면 풀림)
+  const [viewKey, setViewKey] = useState(""); // 누른 보기("" = 서버 기본 보기)
+  const [typed, setTyped] = useState(""); // 검색 입력. 멈추면 f.q 로 옮겨 서버에 묻는다
   const [shown, setShown] = useState(LEDGER_PAGE);
-  // 보기가 풀리면 그 보기의 종류(cat)도 푼다 — 종류 칩은 오너 할 일 보기에만 있어서.
-  // 확인 필요 갈래(ask)는 남겨 플랫폼·기간이 좁히기만 하게 하고, 적용 중 줄에서 따로 푼다
-  const set = (patch: Partial<LedgerFilter>, keepView = false) => {
-    setF((prev) => ({ ...prev, ...(keepView ? {} : { cat: "" }), ...patch }));
-    if (!keepView) setViewKey("");
+  const views = summary?.views ?? [];
+  const activeView = viewKey || views[0]?.key || "";
+  const q = f.q.trim();
+
+  // 서버 조회 조건: 검색 > 상태 칩 > 보기
+  const queryKey = JSON.stringify(q ? { q } : f.statuses.length ? { status: f.statuses.join(",") } : viewKey ? { view: viewKey } : {});
+  useEffect(() => onQuery(JSON.parse(queryKey) as SutoItemQuery), [queryKey, onQuery]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setF((prev) => (prev.q === typed ? prev : { ...prev, q: typed }));
+      setShown(LEDGER_PAGE);
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [typed]);
+
+  const set = (patch: Partial<LedgerFilter>) => {
+    setF((prev) => ({ ...prev, ...patch }));
     setShown(LEDGER_PAGE);
   };
   const reset = () => {
     setF(LEDGER_DEFAULT);
     setViewKey("");
+    setTyped("");
     setShown(LEDGER_PAGE);
   };
   const view = ledgerView(rows, f, today);
-  // 상태가 없는 항목(웹에서 직접 넣은 항목 등)은 상태 칩에 걸리지 않아 표 아래 단순 카드로 보인다
+  // 상태가 없는 항목(웹에서 직접 넣은 항목 등)은 기타 보기로 받아 표 아래 단순 카드로 보인다
   const others = rows.filter((r) => !LEDGER_STATUSES.includes(r.status));
-  const statusCount = countBy(rows, LEDGER_CHIP_STATUSES, (r, s) => r.status === s);
   const platforms = [...new Set(rows.map((r) => r.platform).filter(Boolean))].sort();
-  const sum = doneSummary(rows, today);
 
-  // 보기 칩: 그 조건으로, 다시 누르면 기본으로
+  // 보기 칩: 그 보기를 받고 그 보기의 정렬로, 켜진 것을 다시 누르면 기본 보기로
   const pick = (key: string) => {
-    const v = viewKey === key ? undefined : LEDGER_VIEWS.find((x) => x.key === key);
-    set({
-      ...LEDGER_DEFAULT, statuses: v?.statuses ?? LEDGER_DEFAULT.statuses, when: v?.when ?? "", ask: v?.ask ?? "",
-      ...(v?.sort ? { sortKey: v.sort[0], sortDir: v.sort[1] } : {}),
-    }, true);
-    setViewKey(v?.key ?? "");
+    const next = viewKey === key ? "" : key;
+    const [sortKey, sortDir] = LEDGER_VIEW_SORTS[next || views[0]?.key] ?? LEDGER_SORT;
+    setViewKey(next);
+    setTyped("");
+    set({ statuses: [], cat: "", q: "", sortKey, sortDir });
+  };
+  const toggleStatus = (s: string) => {
+    setTyped("");
+    set({ cat: "", q: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] });
   };
   const sortBy = (k: LedgerSortKey) =>
-    set({ sortKey: k, sortDir: f.sortKey === k ? (f.sortDir === 1 ? -1 : 1) : k === "title" || k === "status" ? 1 : -1 }, true);
+    set({ sortKey: k, sortDir: f.sortKey === k ? (f.sortDir === 1 ? -1 : 1) : k === "title" || k === "status" ? 1 : -1 });
   const sortHead = (k: LedgerSortKey, label: string) => (
     <button type="button" onClick={() => sortBy(k)} className="cursor-pointer font-semibold hover:underline" aria-label={`${label} 기준 정렬`}>
       {label}{f.sortKey === k ? (f.sortDir === 1 ? " ↑" : " ↓") : ""}
@@ -72,30 +92,27 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
   );
 
   // 지금 걸린 조건(✕ 로 하나씩 풀기). 검색어가 있으면 다른 조건은 안 쓰이니 검색만 보인다.
-  const q = f.q.trim();
-  const sameStatuses = (a: string[], b: string[]) => a.length === b.length && a.every((s) => b.includes(s));
   const applied: [string, () => void][] = q
-    ? [[`검색 "${q}" · 다른 조건 없이 전체에서`, () => set({ q: "" }, true)]]
+    ? [[`검색 "${q}" · 다른 조건 없이 전체에서`, () => { setTyped(""); set({ q: "" }); }]]
     : [
-        ...(viewKey ? [[`보기=${LEDGER_VIEWS.find((v) => v.key === viewKey)?.label}`, reset] as [string, () => void]] : []),
-        ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" }, true)] as [string, () => void]] : []),
-        ...(f.ask && !viewKey ? [[`갈래=${f.ask}`, () => set({ ask: "" })] as [string, () => void]] : []),
-        ...(!f.cat && !viewKey && !sameStatuses(f.statuses, LEDGER_DEFAULT.statuses)
-          ? [[`상태=${f.statuses.join("·") || "없음"}`, () => set({ statuses: LEDGER_DEFAULT.statuses, ask: "" })] as [string, () => void]] : []),
+        ...(f.statuses.length
+          ? [[`상태=${f.statuses.join("·")}`, () => set({ statuses: [] })] as [string, () => void]]
+          : viewKey ? [[`보기=${views.find((v) => v.key === viewKey)?.label ?? viewKey}`, reset] as [string, () => void]] : []),
+        ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
-        ...(f.when && !viewKey ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
+        ...(f.when ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
       ];
-  const chipsIdle = !!q || !!f.cat; // 검색어나 할 일 종류가 상태 칩을 덮는 중
+  const summaryText = summary?.stats.map((s) => `${s.label} ${s.value}`).join(" · ");
 
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <input
           type="search"
-          value={f.q}
+          value={typed}
           placeholder="검색 — 상태·기간 상관없이 전체에서"
           aria-label="검색"
-          onChange={(e) => set({ q: e.target.value }, true)}
+          onChange={(e) => setTyped(e.target.value)}
           className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
         />
         <details className="relative">
@@ -103,14 +120,16 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
             필터 ▾
           </summary>
           <div className="absolute right-0 z-20 mt-1 w-[min(36rem,calc(100vw-2rem))] space-y-3 rounded-lg border bg-popover p-3 shadow-lg">
-            <div className={cn(chipsIdle && "opacity-50")}>
+            <div className={cn(q && "opacity-50")}>
               <Chips
                 label="상태"
-                options={LEDGER_CHIP_STATUSES.map((s) => ({ value: s, count: statusCount[s] }))}
-                isOn={(s) => !chipsIdle && f.statuses.includes(s)}
-                onToggle={(s) => set({ cat: "", q: "", ask: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] })}
+                options={(summary?.statuses ?? []).map((s) => ({ value: s.key, label: s.label, count: s.count }))}
+                isOn={(s) => !q && f.statuses.includes(s)}
+                onToggle={toggleStatus}
               />
-              {chipsIdle && <p className="mt-1 text-xs text-muted-foreground">{q ? "검색 중이라" : `할 일 "${f.cat}"이 걸려 있어`} 상태는 쓰지 않아요</p>}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {q ? "검색 중이라 상태는 쓰지 않아요" : "상태를 고르면 보기 대신 그 상태 전체를 받아요"}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <SelectBox label="플랫폼" value={f.platform} options={[["", "플랫폼 전체"], ...platforms.map((p): [string, string] => [p, p])]} onChange={(platform) => set({ platform })} />
@@ -123,17 +142,14 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
       <div className="flex items-center gap-x-4 gap-y-2 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&_[role=group]]:flex-nowrap max-md:[&_*]:shrink-0 max-md:[&_*]:whitespace-nowrap md:flex-wrap">
         <Chips
           label="보기"
-          options={[{ value: "", label: "기본" }, ...LEDGER_VIEWS.map((v) => {
-            const count = v.count(rows, today);
-            return { value: v.key, label: v.label, count, strong: v.key === "wonask" && count > 0 }; // 당첨 확인이 가장 급함
-          })]}
-          isOn={(k) => !q && viewKey === k && (k !== "" || applied.length === 0)}
+          options={views.map((v) => ({ value: v.key, label: v.label, count: v.count, strong: v.key === "wonask" && v.count > 0 }))} // 당첨 확인이 가장 급함
+          isOn={(k) => !q && !f.statuses.length && activeView === k}
           onToggle={pick}
         />
-        <span className="text-xs whitespace-nowrap text-muted-foreground">응모 오늘 {sum.today} · 7일 {sum.week} · 전체 {sum.total}</span>
+        {summaryText && <span className="text-xs whitespace-nowrap text-muted-foreground">{summaryText}</span>}
       </div>
-      {viewKey === "todo" && !q && (
-        <TodoBar groups={todoGroups(rows, today)} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat }, true)} onMark={actions.onMark} />
+      {current === "todo" && !q && (
+        <TodoBar groups={todoGroups(rows)} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {applied.length > 0 && <span className="text-muted-foreground">적용 중</span>}
@@ -168,7 +184,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
                 <td colSpan={9} className="p-8 text-center text-muted-foreground max-md:block">
                   {rows.length
                     ? <>{applied.map(([l]) => l).join(" · ")} 조건에 맞는 응모가 없어요. <Button size="sm" variant="link" onClick={reset} className="cursor-pointer">모두 해제</Button></>
-                    : "아직 기록이 없어요. 첫 동기화 뒤에 채워집니다."}
+                    : q ? `"${q}"에 맞는 응모가 없어요.` : "이 보기에 해당하는 응모가 없어요."}
                 </td>
               </tr>
             )}

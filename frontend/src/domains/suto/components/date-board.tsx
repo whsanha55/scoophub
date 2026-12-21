@@ -5,16 +5,18 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDay, isHttps, markOf, naverMap, str } from "../lib/board";
 import {
-  AVAIL_OPTIONS, DATE_CATS, DATE_COSTS, DATE_DEFAULT, DATE_MINS, DATE_REGIONS, DATE_SORTS, DATE_STATUSES, DATE_THEMES, WEEKDAYS,
-  applyEndsWithinWeek, availLabel, availOf, availSummary, availToSave, dateGone, dateStub, dateView, toDateRow, wonText,
+  AVAIL_OPTIONS, DATE_CATS, DATE_COSTS, DATE_DEFAULT, DATE_MINS, DATE_REGIONS, DATE_SORTS, DATE_THEMES, WEEKDAYS,
+  availLabel, availOf, availSummary, availToSave, dateGone, dateStub, dateView, toDateRow, wonText,
   type Avail, type DateFilter, type DateRow,
 } from "../lib/date";
 import type { SutoItem } from "../types";
 import { OwnerTools, type OnSetting, type OwnerActions } from "./item-card";
-import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Search, SelectBox, Stats, Tags } from "./parts";
+import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Search, SelectBox, Stats, Tags, ViewChips, type BoardViews, type StatTile } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
+  views: BoardViews;
+  stats: StatTile[];
   settings: Record<string, unknown>;
   owner: boolean;
   today: string;
@@ -22,25 +24,19 @@ interface BoardProps {
   onSetting: OnSetting;
 }
 
-// 데이트 달력: 마감순, 신청 마감 지난 것·패스 숨김이 기본(date-board.html:125,130,159-160)
-export function DateBoard({ items, settings, owner, today, actions, onSetting }: BoardProps) {
+// 데이트 달력: 표시 안 한 것(서버 기본 보기), 마감순, 신청 마감 지난 것·패스 숨김이 기본(date-board.html:125,130,159-160)
+export function DateBoard({ items, views, stats, settings, owner, today, actions, onSetting }: BoardProps) {
   const rows = useMemo(() => items.map(toDateRow), [items]);
   const [f, setF] = useState<DateFilter>(DATE_DEFAULT);
   const set = (patch: Partial<DateFilter>) => setF((prev) => ({ ...prev, ...patch }));
-  const view = dateView(rows, f, today);
-
-  // date-board.html:206-212
-  const tiles = [
-    { label: "7일 안 신청 마감", value: rows.filter((r) => applyEndsWithinWeek(r, today)).length },
-    { label: "무료 행사", value: rows.filter((r) => r.free && !dateGone(r, today)).length },
-    ...(owner ? [{ label: "관심·신청", value: rows.filter((r) => ["관심", "봇 신청", "신청함", "확정"].includes(markOf(r.item))).length }] : []),
-  ];
+  const view = dateView(rows, f, today, views.loaded);
 
   return (
     <div className="space-y-4">
-      <Stats tiles={tiles} />
+      <Stats tiles={stats} />
       {owner && <AvailEditor avail={availOf(settings.avail)} today={today} onSetting={onSetting} />}
       <div className="space-y-2">
+        <ViewChips {...views} />
         <Chips
           label="분류"
           options={DATE_CATS.map((c) => ({ value: c, count: c === "전체" ? rows.length : rows.filter((r) => r.cat === c).length }))}
@@ -64,14 +60,6 @@ export function DateBoard({ items, settings, owner, today, actions, onSetting }:
         <SelectBox label="2인 비용" value={f.cost} options={DATE_COSTS} onChange={(cost) => set({ cost })} />
         <SelectBox label="이동 시간" value={f.mins} options={DATE_MINS} onChange={(mins) => set({ mins })} />
         <SelectBox label="정렬" value={f.sort} options={DATE_SORTS} onChange={(sort) => set({ sort })} />
-        {owner && (
-          <SelectBox
-            label="내 상태"
-            value={f.status}
-            options={["전체", "표시 안 함", ...DATE_STATUSES].map((s) => [s, s])}
-            onChange={(status) => set({ status })}
-          />
-        )}
         <Check label="선착순 오픈만" checked={f.rush} onChange={(rush) => set({ rush })} />
         <Check label="후기·제출 없이" checked={f.noReview} onChange={(noReview) => set({ noReview })} />
         <Check label="신청 없이 바로" checked={f.walkin} onChange={(walkin) => set({ walkin })} />

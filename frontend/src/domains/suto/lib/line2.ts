@@ -95,31 +95,27 @@ export interface Line2Filter {
   tab: Line2Tab;
   kind: string;
   sort: string;
-  status: string;
   free: boolean;
-  hidePass: boolean;
   unseen: boolean; // 안 본 것만(오너)
   q: string;
 }
 
 export const LINE2_DEFAULT: Line2Filter = {
-  level: "상·중", area: "", tab: "all", kind: "전체", sort: "g", status: "전체", free: false, hidePass: true, unseen: false, q: "",
+  level: "상·중", area: "", tab: "all", kind: "전체", sort: "g", free: false, unseen: false, q: "",
 };
 
-// line2-board.html:177-183. 내가 표시한 것을 볼 때는 등급·안 본 것만으로 숨기지 않는다. upto 는 오너의 seen_upto
-export function line2View(rows: Line2Row[], f: Line2Filter, today: string, upto = ""): Line2Row[] {
+// line2-board.html:177-183. 내 상태·패스는 서버 보기(view)로 이미 걸러져 온다.
+// 내가 표시한 것을 보는 보기면 등급·안 본 것만으로 숨기지 않는다. upto 는 오너의 seen_upto
+export function line2View(rows: Line2Row[], f: Line2Filter, today: string, upto = "", view = ""): Line2Row[] {
   const tabs = line2Tabs(today);
-  const mine = LINE2_STATUSES.includes(f.status);
+  const mine = LINE2_STATUSES.includes(view);
   const q = f.q.trim().toLowerCase();
   const v = rows.filter((r) => {
-    const st = markOf(r.item);
     return (mine || (inLevel(r, f.level) && (!f.unseen || line2New(r, upto))))
       && (!f.area || r.area === f.area)
       && tabs[f.tab](r)
       && (f.kind === "전체" || r.kind === f.kind)
       && (!f.free || r.free)
-      && (f.status === "전체" || (f.status === "표시 안 함" ? !st : st === f.status))
-      && (!f.hidePass || f.status === "패스" || !line2Hidden(r, today))
       && (!q || [r.title, r.sum, r.place, r.area, r.kind, r.pick, r.site, r.price, r.item.mark?.memo ?? ""].join(" ").toLowerCase().includes(q));
   });
   const ek = (r: Line2Row) => r.end || "9999";
