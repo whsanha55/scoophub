@@ -4,6 +4,7 @@ import com.scoophub.TestcontainersConfiguration
 import com.scoophub.global.auth.JwtService
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.containsInAnyOrder
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -121,7 +122,7 @@ class SutoApiTest @Autowired constructor(
     fun `공개 조회에서는 오너 성격 data 키(데이트 cal, 청약 ok)를 빼고 오너 조회에는 남긴다`() {
         // given
         fixtures.saveItem("date", "d", data = """{"benefit": "무료", "cal": "12/20 캘린더 등록"}""")
-        fixtures.saveItem("housing", "apt:1", data = """{"addr": "서울", "ok": true}""")
+        fixtures.saveItem("housing", "apt:1", category = "apt", data = """{"addr": "서울", "ok": true}""")
 
         // when / then
         mockMvc.get("/api/suto/boards/date/items").andExpect {
@@ -167,9 +168,9 @@ class SutoApiTest @Autowired constructor(
     }
 
     @Test
-    fun `오너는 응모 장부 전체와 마지막 반영 이후 오류를 본다`() {
+    fun `오너는 응모 장부와 마지막 반영 이후 오류를 본다`() {
         // given
-        fixtures.saveItem("suto", "100")
+        fixtures.saveItem("suto", "100", data = """{"status": "넘김"}""")
         jdbcClient.sql(
             "INSERT INTO suto_board_error (board, message, occurred_at) VALUES ('suto', 'old', NOW() - INTERVAL '2 hours')",
         ).update()
@@ -188,6 +189,113 @@ class SutoApiTest @Autowired constructor(
             jsonPath("$.data.length()") { value(5) }
             jsonPath("$.data[0].error_count") { value(1) }
         }
+    }
+
+    @Test
+    fun `응모 장부는 기본으로 오너 할 일만 내리고 led 는 sync 만 남긴다`() {
+        // given
+        val led = """{"sync": "2026-12-18T01:00:00Z", "box": 2, "log": "긴 기록"}"""
+        fixtures.saveItem("suto", "todo", data = """{"status": "넘김", "end": "${today.plusDays(1)}", "led": $led}""")
+        fixtures.saveItem("suto", "done", data = """{"status": "응모완료"}""")
+
+        // when / then
+        mockMvc.get("/api/suto/owner/boards/suto/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.view") { value("todo") }
+            jsonPath("$.data.items[*].ext_key") { value(contains("todo")) }
+            jsonPath("$.data.items[0].data.led.sync") { value("2026-12-18T01:00:00Z") }
+            jsonPath("$.data.items[0].data.led.box") { doesNotExist() }
+        }
+    }
+
+    @Test
+    fun `응모 장부는 검색이 상태 칩보다, 상태 칩이 보기보다 먼저다`() {
+        // given
+        fixtures.saveItem("suto", "todo", title = "커피 이벤트", data = """{"status": "넘김"}""")
+        fixtures.saveItem("suto", "done", data = """{"status": "응모완료", "host": "커피하우스"}""")
+        fixtures.saveItem("suto", "lost", data = """{"status": "낙첨"}""")
+
+        // when / then
+        mockMvc.get("/api/suto/owner/boards/suto/items") {
+            header("Authorization", superBearer)
+            param("view", "lost")
+        }.andExpect { jsonPath("$.data.items[*].ext_key") { value(contains("lost")) } }
+        mockMvc.get("/api/suto/owner/boards/suto/items") {
+            header("Authorization", superBearer)
+            param("view", "lost")
+            param("status", "응모완료,넘김")
+        }.andExpect {
+            jsonPath("$.data.view") { doesNotExist() }
+            jsonPath("$.data.items[*].ext_key") { value(containsInAnyOrder("todo", "done")) }
+        }
+        mockMvc.get("/api/suto/owner/boards/suto/items") {
+            header("Authorization", superBearer)
+            param("status", "낙첨")
+            param("q", "커피")
+        }.andExpect { jsonPath("$.data.items[*].ext_key") { value(containsInAnyOrder("todo", "done")) } }
+    }
+
+    @Test
+    fun `응모 장부 요약은 보기·상태 칩 건수와 응모 수를 장부 전체로 센다`() {
+        // given: 마감 지난 넘김은 할 일이 아니고, 마감 지난 후보는 장부에서 숨는다
+        val yesterday = today.minusDays(1)
+        fixtures.saveItem("suto", "todo", data = """{"status": "넘김", "end": "${today.plusDays(1)}"}""")
+        fixtures.saveItem("suto", "late", data = """{"status": "넘김", "end": "$yesterday"}""")
+        fixtures.saveItem("suto", "cand", data = """{"status": "후보", "end": "$yesterday"}""")
+        fixtures.saveItem(
+            "suto",
+            "ask",
+            data = """{"status": "확인 필요", "at": "$today 10:00", "win": {"state": "당첨 확인 요청"}}""",
+        )
+        fixtures.saveItem("suto", "done", data = """{"status": "응모완료", "at": "${today.minusDays(3)} 09:00"}""")
+
+        // when / then
+        mockMvc.get("/api/suto/owner/boards/suto/summary") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.views[0].key") { value("todo") }
+            jsonPath("$.data.views[0].count") { value(1) }
+            jsonPath("$.data.views[?(@.key == 'wonask')].count") { value(contains(1)) }
+            jsonPath("$.data.views[?(@.key == 'cand')].count") { value(contains(0)) }
+            jsonPath("$.data.views[?(@.key == 'etc')]") { isEmpty() }
+            jsonPath("$.data.statuses[?(@.key == '넘김')].count") { value(contains(2)) }
+            jsonPath("$.data.stats[*].label") { value(contains("응모 오늘", "7일", "전체")) }
+            jsonPath("$.data.stats[*].value") { value(contains("1", "2", "2")) }
+        }
+    }
+
+    @Test
+    fun `데이트는 표시 안 한 것이 기본 보기이고 공개 조회는 전체 하나다`() {
+        // given
+        fixtures.saveItem("date", "plain")
+        fixtures.saveMark(fixtures.saveItem("date", "liked"), "관심")
+
+        // when / then
+        mockMvc.get("/api/suto/owner/boards/date/items") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.view") { value("unmarked") }
+            jsonPath("$.data.items[*].ext_key") { value(contains("plain")) }
+        }
+        mockMvc.get("/api/suto/owner/boards/date/items") {
+            header("Authorization", superBearer)
+            param("view", "관심")
+        }.andExpect { jsonPath("$.data.items[*].ext_key") { value(contains("liked")) } }
+        mockMvc.get("/api/suto/owner/boards/date/summary") { header("Authorization", superBearer) }.andExpect {
+            jsonPath("$.data.views[0].key") { value("unmarked") }
+            jsonPath("$.data.views[0].count") { value(1) }
+            jsonPath("$.data.stats[?(@.label == '관심·신청')].value") { value(contains("1")) }
+        }
+        mockMvc.get("/api/suto/boards/date/summary").andExpect {
+            jsonPath("$.data.views[*].key") { value(contains("all")) }
+            jsonPath("$.data.views[0].count") { value(2) }
+            jsonPath("$.data.stats[?(@.label == '관심·신청')]") { isEmpty() }
+        }
+        mockMvc.get("/api/suto/boards/date/items").andExpect { jsonPath("$.data.items.length()") { value(2) } }
+    }
+
+    @Test
+    fun `없는 보기는 400`() {
+        mockMvc.get("/api/suto/owner/boards/suto/items") {
+            header("Authorization", superBearer)
+            param("view", "unmarked")
+        }.andExpect { status { isBadRequest() } }
+        mockMvc.get("/api/suto/boards/date/items") { param("view", "관심") }.andExpect { status { isBadRequest() } }
     }
 
     @Test
@@ -307,7 +415,11 @@ class SutoApiTest @Autowired constructor(
     @Test
     fun `응모 장부 오너 판정은 data owner 와 화면 상태를 바꾸고 미정은 봇 판정을 지운다`() {
         // given
-        val id = fixtures.saveItem("suto", "100", data = """{"status": "낙첨", "win": {"state": "낙첨", "why": "명단에 없음"}}""")
+        val id = fixtures.saveItem(
+            "suto",
+            "100",
+            data = """{"status": "낙첨", "win": {"state": "낙첨", "why": "명단에 없음"}}""",
+        )
         val putVerdict = { itemId: Long, body: String ->
             mockMvc.put("/api/suto/owner/items/$itemId/verdict") {
                 header("Authorization", superBearer)
@@ -323,7 +435,9 @@ class SutoApiTest @Autowired constructor(
             jsonPath("$.data.data.owner.win") { value("당첨") }
             jsonPath("$.data.data.owner.why") { value("DM 안내") }
             jsonPath("$.data.data.owner.due") { value("12/20 18시까지") }
-            jsonPath("$.data.data.owner.at") { value(org.hamcrest.Matchers.matchesPattern("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}""")) }
+            jsonPath("$.data.data.owner.at") {
+                value(org.hamcrest.Matchers.matchesPattern("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"""))
+            }
             jsonPath("$.data.data.win.state") { value("낙첨") }
         }
         putVerdict(id, """{"win": "미정"}""").andExpect {
@@ -338,7 +452,9 @@ class SutoApiTest @Autowired constructor(
             status { isBadRequest() }
             jsonPath("$.detail") { value("응모한 건만 판정할 수 있습니다") }
         }
-        putVerdict(fixtures.saveItem("travel", "p|2027-01-01"), """{"win": "당첨"}""").andExpect { status { isBadRequest() } }
+        putVerdict(fixtures.saveItem("travel", "p|2027-01-01"), """{"win": "당첨"}""").andExpect {
+            status { isBadRequest() }
+        }
     }
 
     @Test

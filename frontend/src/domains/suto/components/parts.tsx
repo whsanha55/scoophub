@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { StubInfo } from "../lib/board";
-import type { SutoItem } from "../types";
+import type { SutoItem, SutoView } from "../types";
 
 // 보드 화면이 같이 쓰는 얇은 표시 부품. 필터 상태·조건식·정렬은 보드별 파일에 둔다.
 
@@ -66,6 +66,27 @@ export function Chips({
         </button>
       ))}
     </div>
+  );
+}
+
+// 보기 칩(건수는 서버가 보드 전체로 센다). 누르면 그 보기만 다시 받는다. 보기가 하나뿐이면(공개 조회) 안 보인다.
+// current = 켜 보일 보기(누르면 바로), loaded = 지금 받은 행의 보기(보기마다 다른 필터는 이것으로)
+export interface BoardViews {
+  views: SutoView[];
+  current: string;
+  loaded: string;
+  onView: (key: string) => void;
+}
+
+export function ViewChips({ views, current, onView }: BoardViews) {
+  if (views.length < 2) return null;
+  return (
+    <Chips
+      label="보기"
+      options={views.map((v) => ({ value: v.key, label: v.label, count: v.count }))}
+      isOn={(k) => k === current}
+      onToggle={onView}
+    />
   );
 }
 

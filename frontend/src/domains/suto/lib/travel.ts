@@ -1,5 +1,5 @@
 import type { SutoItem } from "../types";
-import { markOf, num, str } from "./board";
+import { num, str } from "./board";
 
 // 여행 특가 — 아티팩트 travel-board.html 을 옮김. 컬럼 매핑은 suto-event boards/travel.json
 // (kind→category, dest→area, dep→start_date). 상품당 출발 고르기(5위까지, 같은 가격 모두)·기준가 상한·월은 서버가 한다.
@@ -7,7 +7,6 @@ import { markOf, num, str } from "./board";
 export const TRAVEL_KINDS: [string, string][] = [["", "전체"], ["에어텔", "에어텔·자유여행"], ["항공권", "항공권"]];
 export const TRAVEL_LEAVES: [string, string][] = [["", "전체"], ["0", "0일"], ["1", "1일"], ["2", "2일"], ["3", "3일"]];
 export const TRAVEL_SORTS: [string, string][] = [["pr", "가격순"], ["dc", "기준가 대비 할인순"], ["dt", "가까운 출발순"]];
-export const TRAVEL_STATUS_FILTERS: [string, string][] = [["hide", "패스 숨김"], ["", "전체"], ["관심", "관심"], ["예약함", "예약함"], ["패스", "패스"]];
 
 export interface TravelDep {
   item: SutoItem;
@@ -89,24 +88,20 @@ export interface TravelFilter {
   kind: string;
   leave: string;
   natOff: string[];
-  status: string;
   sort: string;
 }
 
-export const TRAVEL_DEFAULT: TravelFilter = { kind: "", leave: "", natOff: [], status: "hide", sort: "pr" };
+export const TRAVEL_DEFAULT: TravelFilter = { kind: "", leave: "", natOff: [], sort: "pr" };
 
 export interface TravelView extends TravelProduct {
   ds: TravelDep[];
   best: TravelDep;
 }
 
-// travel-board.html:218-229. 출발 조건(상태·연차)으로 거른 뒤 남은 출발이 있는 상품만, 최저가 출발을 대표로.
+// travel-board.html:218-229. 출발 조건(연차)으로 거른 뒤 남은 출발이 있는 상품만, 최저가 출발을 대표로.
+// 내 상태(패스 빼기 등)는 서버 보기(view)로 이미 걸러져 온다.
 export function travelView(products: TravelProduct[], f: TravelFilter, base: TravelBase | null): TravelView[] {
-  const depOk = (d: TravelDep) => {
-    const s = markOf(d.item);
-    if (f.status === "hide" ? s === "패스" : f.status && s !== f.status) return false;
-    return f.leave === "" || String(d.leave) === f.leave;
-  };
+  const depOk = (d: TravelDep) => f.leave === "" || String(d.leave) === f.leave;
   const view: TravelView[] = [];
   for (const p of products) {
     if ((f.kind && p.kind !== f.kind) || f.natOff.includes(p.nation)) continue;

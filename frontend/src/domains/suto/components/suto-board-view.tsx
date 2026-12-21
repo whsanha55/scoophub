@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/shared/hooks/use-auth";
 import { LOGIN_REQUIRED, useSutoBoard, useSutoBoards } from "../hooks/use-suto";
 import { dateKey } from "../lib/board";
+import type { SutoItemQuery } from "../types";
 import { DateBoard } from "./date-board";
 import { HousingBoard } from "./housing-board";
 import { LedgerBoard } from "./ledger-board";
@@ -25,22 +26,44 @@ export function SutoBoardView({ board }: { board: string }) {
   const ready = !authLoading && !needsLogin;
   // 월은 여행만 서버에서 거른다(출발일 기준). 데이트 월 칩은 방문 시작일 기준이라 뺐다.
   const [month, setMonth] = useState("");
+  // 고른 보기(장부는 상태 칩·검색까지). 비어 있으면 서버의 기본 보기
+  const [query, setQuery] = useState<SutoItemQuery>({});
   const { boards } = useSutoBoards(owner, !authLoading);
-  const view = useSutoBoard(board, board === "travel" ? month : "", owner, ready);
+  const view = useSutoBoard(board, board === "travel" ? month : "", query, owner, ready);
   const today = useMemo(() => dateKey(new Date()), []);
   const items = view.data?.items ?? [];
   const actions = { onMark: view.changeMark, onRemove: view.removeItem };
+  // 누른 보기를 응답 전부터 켜 보인다. 처음엔 응답의 기본 보기
+  const views = {
+    views: view.summary?.views ?? [],
+    current: query.view ?? view.data?.view ?? "",
+    loaded: view.data?.view ?? "",
+    onView: (key: string) => setQuery({ view: key }),
+  };
+  const stats = view.summary?.stats ?? [];
 
   if (authLoading) return <Skeleton className="h-40 rounded-xl" />;
 
   const boardBody = () => {
     if (!view.data) return null;
     switch (board) {
-      case "housing": return <HousingBoard items={items} owner={owner} today={today} actions={actions} />;
-      case "line2": return <Line2Board items={items} settings={view.data.settings} owner={owner} today={today} actions={actions} onSetting={view.saveSetting} />;
-      case "date": return <DateBoard items={items} settings={view.data.settings} owner={owner} today={today} actions={actions} onSetting={view.saveSetting} />;
-      case "travel": return <TravelBoard items={items} settings={view.data.settings} owner={owner} month={month} onMonth={setMonth} actions={actions} />;
-      case LEDGER: return <LedgerBoard items={items} settings={view.data.settings} today={today} actions={actions} onSetting={view.saveSetting} onVerdict={view.changeVerdict} />;
+      case "housing": return <HousingBoard items={items} views={views} stats={stats} owner={owner} today={today} actions={actions} />;
+      case "line2": return <Line2Board items={items} views={views} stats={stats} settings={view.data.settings} owner={owner} today={today} actions={actions} onSetting={view.saveSetting} />;
+      case "date": return <DateBoard items={items} views={views} stats={stats} settings={view.data.settings} owner={owner} today={today} actions={actions} onSetting={view.saveSetting} />;
+      case "travel": return <TravelBoard items={items} views={views} stats={stats} settings={view.data.settings} owner={owner} month={month} onMonth={setMonth} actions={actions} />;
+      case LEDGER: return (
+        <LedgerBoard
+          items={items}
+          summary={view.summary}
+          current={view.data.view ?? ""}
+          onQuery={setQuery}
+          settings={view.data.settings}
+          today={today}
+          actions={actions}
+          onSetting={view.saveSetting}
+          onVerdict={view.changeVerdict}
+        />
+      );
       default: return null;
     }
   };
@@ -95,7 +118,8 @@ export function SutoBoardView({ board }: { board: string }) {
           )}
           {view.error && <p className="py-12 text-center text-muted-foreground">{view.error}</p>}
           {view.loading && !view.data && <Skeleton className="h-40 rounded-xl" />}
-          {boardBody()}
+          {/* 다른 보기를 받는 동안 직전 목록을 흐리게 */}
+          <div className={cn("transition-opacity duration-200", view.loading && view.data && "opacity-60")}>{boardBody()}</div>
         </>
       )}
     </div>

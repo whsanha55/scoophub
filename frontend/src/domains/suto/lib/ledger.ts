@@ -4,11 +4,9 @@ import { addDays, daysBetween, num, str } from "./board";
 // 슈투 응모 장부(오너 전용) — 아티팩트 ledger.html 을 옮김. 컬럼 매핑은 suto-event boards/suto.json
 // (id→ext_key, link→url, type→category). 마감·발표 날짜는 data 에 있다.
 
+// 보기·상태 칩·검색은 서버가 거른다(SutoViews.kt). 여기는 받은 행 안의 2차 필터·정렬·표시만.
 export const LEDGER_STATUSES = ["후보", "응모완료", "넘김", "보류", "확인 필요", "당첨", "낙첨", "확인 불가", "버림"];
 const DONE = ["응모완료", "확인 필요", "당첨", "낙첨", "확인 불가"]; // 응모한 건(발표 결과와 상관없이)
-// 상태 칩에 보이는 상태. 버림은 수집기가 DB 에 안 올린다(suto-event run.py "버림은 DB 장부에 안 올림")
-export const LEDGER_CHIP_STATUSES = LEDGER_STATUSES.filter((s) => s !== "버림");
-export const LEDGER_DEFAULT_STATUSES = ["응모완료", "넘김", "당첨"];
 export const LEDGER_PAGE = 60;
 
 // ledger.html:172-182 기간
@@ -98,7 +96,7 @@ export const sutoUrl = (r: LedgerRow): string => `https://www.suto.co.kr/cpevent
 export const isRedo = (r: LedgerRow, today: string): boolean =>
   r.status === "버림" && (!r.end || r.end >= today) && !/오너/.test(r.what);
 
-// ledger.html:262-272 오너 할 일: 마감 전 넘김·보류. 종류는 봇이 남긴 사유(what)로, 위에서부터 먼저 맞는 것
+// ledger.html:262-272 오너 할 일의 종류: 봇이 남긴 사유(what)로, 위에서부터 먼저 맞는 것
 export const TODO_CATS: [string, RegExp][] = [
   ["앱 설치", /앱/],
   ["보안문자·문자 인증", /캡차|보안문자|인증번호|OTP/],
@@ -108,12 +106,11 @@ export const TODO_CATS: [string, RegExp][] = [
   ["기타", /(?:)/],
 ];
 export const catOf = (r: LedgerRow): string => (r.status === "보류" ? "보류" : TODO_CATS.find(([, re]) => re.test(r.what))![0]);
-export const isTodo = (r: LedgerRow, today: string): boolean => (r.status === "넘김" || r.status === "보류") && (!r.end || r.end >= today);
 
-// 종류별 묶음(종류 순서 → 보류 마지막) — 오너 할 일 보기의 종류 칩·일괄 결정
-export function todoGroups(rows: LedgerRow[], today: string): [string, LedgerRow[]][] {
+// 종류별 묶음(종류 순서 → 보류 마지막) — 오너 할 일 보기의 종류 칩·일괄 결정. rows 는 그 보기로 받은 행(마감 전 넘김·보류)
+export function todoGroups(rows: LedgerRow[]): [string, LedgerRow[]][] {
   const g = new Map<string, LedgerRow[]>();
-  for (const r of rows.filter((x) => isTodo(x, today))) g.set(catOf(r), [...(g.get(catOf(r)) ?? []), r]);
+  for (const r of rows) g.set(catOf(r), [...(g.get(catOf(r)) ?? []), r]);
   return [...TODO_CATS.map(([k]) => k), "보류"].filter((k) => g.has(k)).map((k) => [k, g.get(k)!]);
 }
 
@@ -122,25 +119,8 @@ export function dday(date: string, today: string): string {
   return n === null || n < 0 ? "" : n === 0 ? "오늘" : `D-${n}`;
 }
 
-// ledger.html:503 마감 지난 후보는 숨김
-export const ledgerVisible = (rows: LedgerRow[], today: string): LedgerRow[] =>
-  rows.filter((r) => !(r.status === "후보" && r.end && r.end < today));
-
-// 보기 칩: 누르면 그 조건으로(기본은 LEDGER_DEFAULT). 매일 보는 것만 — 응모 수는 doneSummary 글로
-export interface LedgerView {
-  key: string;
-  label: string;
-  statuses: string[];
-  when: string;
-  sort?: [LedgerSortKey, 1 | -1];
-  ask?: string; // 확인 필요를 봇 판정으로 나눈 것(askKind)
-  count: (rows: LedgerRow[], today: string) => number;
-}
-
 const atDay = (r: LedgerRow) => r.at.slice(0, 10);
-const done = (rows: LedgerRow[]) => rows.filter((r) => DONE.includes(r.status));
-const statusIs = (s: string) => (rs: LedgerRow[]) => rs.filter((r) => r.status === s).length;
-// 장부 상태 "확인 필요"는 봇 판정(data.win.state)으로 화면에서만 나눈다(오너 2026-12-19, docs/suto-contract.md):
+// 장부 상태 "확인 필요"는 봇 판정(data.win.state)으로 나눠 보인다(오너 2026-12-19, docs/suto-contract.md):
 // 당첨 확인 요청 = 봇이 당첨 안내를 찾음(확정은 오너) · 의심 · 그 밖(확인 필요 = 발표를 못 찾음) = 미발표
 export const askKind = (r: LedgerRow): string =>
   r.winState === "당첨 확인 요청" ? "당첨 확인" : r.winState === "의심" ? "의심" : "미발표";
@@ -150,52 +130,38 @@ export function overdue(r: LedgerRow, today: string): number | null {
   const n = daysBetween(r.ann, today);
   return n !== null && n > 0 ? n : null;
 }
-const askIs = (k: string) => (rs: LedgerRow[]) => rs.filter((r) => r.status === "확인 필요" && askKind(r) === k).length;
-export const LEDGER_VIEWS: LedgerView[] = [
-  { key: "rtoday", label: "오늘 발표", statuses: DONE, when: "r0", count: (rs, t) => done(rs).filter((r) => r.result === t).length },
-  // 오너 할 일 = isTodo(마감 전 넘김·보류) — 기간 "마감: 안 지남"과 같은 조건, 마감 가까운 순
-  { key: "todo", label: "오너 할 일", statuses: ["넘김", "보류"], when: "open", sort: ["end", 1], count: (rs, t) => rs.filter((r) => isTodo(r, t)).length },
-  { key: "wonask", label: "당첨 확인", statuses: ["확인 필요"], when: "", ask: "당첨 확인", count: askIs("당첨 확인") },
-  { key: "suspect", label: "의심", statuses: ["확인 필요"], when: "", ask: "의심", count: askIs("의심") },
-  // 미발표는 오래된 것(발표일이 이른 것) 먼저
-  { key: "unseen", label: "미발표", statuses: ["확인 필요"], when: "", ask: "미발표", sort: ["ann", 1], count: askIs("미발표") },
-  { key: "win", label: "당첨", statuses: ["당첨"], when: "", count: statusIs("당첨") },
-  { key: "lost", label: "낙첨", statuses: ["낙첨"], when: "", count: statusIs("낙첨") },
-  // 후보는 봇이 처리하는 순서(가치 큰 순)에 가깝게
-  { key: "cand", label: "후보", statuses: ["후보"], when: "", sort: ["value", -1], count: statusIs("후보") },
-  { key: "all", label: "전체", statuses: LEDGER_CHIP_STATUSES, when: "", count: (rs) => rs.filter((r) => LEDGER_CHIP_STATUSES.includes(r.status)).length },
-];
-
-// 봇이 잘 돌고 있는지 보는 응모 수(오늘·최근 7일·전체)
-export const doneSummary = (rows: LedgerRow[], t: string) => {
-  const d = done(rows);
-  return { today: d.filter((r) => atDay(r) === t).length, week: d.filter((r) => atDay(r) >= addDays(t, -6)).length, total: d.length };
-};
 
 export type LedgerSortKey = "title" | "value" | "status" | "at" | "end" | "result" | "ann";
 
+// 보기를 고를 때의 정렬. 없으면 응모일 최신순
+export const LEDGER_VIEW_SORTS: Record<string, [LedgerSortKey, 1 | -1]> = {
+  todo: ["end", 1], // 마감 가까운 순
+  unseen: ["ann", 1], // 오래된 것(발표일이 이른 것) 먼저
+  cand: ["value", -1], // 봇이 처리하는 순서(가치 큰 순)에 가깝게
+};
+export const LEDGER_SORT: [LedgerSortKey, 1 | -1] = ["at", -1];
+
 export interface LedgerFilter {
-  statuses: string[];
-  cat: string; // 오너 할 일 종류를 누르면 상태 칩 대신 그 종류만(ledger.html:314)
+  statuses: string[]; // 상태 칩(서버 조회). 비면 보기로 조회
+  cat: string; // 오너 할 일 종류를 누르면 그 종류만(ledger.html:314)
   platform: string;
   when: string;
-  q: string;
-  ask: string; // "" = 전부, 아니면 확인 필요 중 그 갈래(askKind)만
+  q: string; // 서버 검색(상태·기간 상관없이 전체에서)
   sortKey: LedgerSortKey;
   sortDir: 1 | -1;
 }
 
+// 서버 기본 보기가 오너 할 일이라 처음 정렬도 그 보기의 것
 export const LEDGER_DEFAULT: LedgerFilter = {
-  statuses: LEDGER_DEFAULT_STATUSES, cat: "", platform: "", when: "", q: "", ask: "", sortKey: "at", sortDir: -1,
+  statuses: [], cat: "", platform: "", when: "", q: "", sortKey: LEDGER_VIEW_SORTS.todo[0], sortDir: LEDGER_VIEW_SORTS.todo[1],
 };
 
-// ledger.html:313-331. 검색어가 있으면 다른 조건은 보지 않고 전체에서 찾는다(상태·기간에 가려 "없음"이 되지 않게)
+// ledger.html:313-331. 검색 결과는 다른 조건 없이 그대로(상태·기간에 가려 "없음"이 되지 않게).
+// 상태 없는 행(웹에서 넣은 것)은 표 아래 카드로 따로 보이니 표에 넣지 않는다
 function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
-  const q = f.q.trim().toLowerCase();
-  // 상태 없는 행(웹에서 넣은 것)은 표 아래 카드로 따로 보이니 검색에서도 표에 넣지 않는다
-  if (q) return LEDGER_STATUSES.includes(r.status) && [r.title, r.host, r.prize, r.what].join(" ").toLowerCase().includes(q);
-  if (f.cat ? !(isTodo(r, t) && catOf(r) === f.cat) : !f.statuses.includes(r.status)) return false;
-  if (f.ask && !(r.status === "확인 필요" && askKind(r) === f.ask)) return false;
+  if (!LEDGER_STATUSES.includes(r.status)) return false;
+  if (f.q.trim()) return true;
+  if (f.cat && catOf(r) !== f.cat) return false;
   if (f.platform && r.platform !== f.platform) return false;
   const a = atDay(r);
   const w = f.when;

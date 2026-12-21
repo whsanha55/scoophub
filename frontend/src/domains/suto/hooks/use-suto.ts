@@ -6,8 +6,10 @@ import type {
   SutoBoard,
   SutoBoardError,
   SutoBoardItems,
+  SutoBoardSummary,
   SutoHistoryEntry,
   SutoItem,
+  SutoItemQuery,
   SutoMark,
   SutoMarkInput,
   SutoVerdictInput,
@@ -78,14 +80,23 @@ export function useItemHistory(id: number) {
 interface BoardState {
   key: string;
   data: SutoBoardItems | null;
+  error: string | null;
+}
+
+interface SummaryState {
+  data: SutoBoardSummary | null;
   errors: SutoBoardError[];
   error: string | null;
 }
 
-async function loadBoard(board: string, month: string, owner: boolean) {
-  const query = month ? `?${new URLSearchParams({ month })}` : "";
+const queryString = (params: Record<string, string | undefined>) => {
+  const entries = Object.entries(params).filter((e): e is [string, string] => !!e[1]);
+  return entries.length ? `?${new URLSearchParams(entries)}` : "";
+};
+
+async function loadSummary(board: string, month: string, owner: boolean) {
   const [data, errors] = await Promise.all([
-    request<SutoBoardItems>(`${base(owner)}/boards/${board}/items${query}`, undefined, "보드 조회 실패"),
+    request<SutoBoardSummary>(`${base(owner)}/boards/${board}/summary${queryString({ month })}`, undefined, "요약 조회 실패"),
     owner
       ? request<SutoBoardError[]>(`/api/suto/owner/boards/${board}/errors`, undefined, "오류 조회 실패")
       : Promise.resolve([]),
@@ -93,21 +104,39 @@ async function loadBoard(board: string, month: string, owner: boolean) {
   return { data, errors };
 }
 
-export function useSutoBoard(board: string, month: string, owner: boolean, ready: boolean) {
-  const key = `${owner}|${board}|${month}`;
-  const [state, setState] = useState<BoardState>({ key: "", data: null, errors: [], error: null });
+// 항목은 고른 보기만 받고, 보기 칩 건수·요약 숫자는 요약 API 로 따로 받는다(둘 다 같이 부른다).
+// query 가 비어 있으면 서버의 기본 보기다.
+export function useSutoBoard(board: string, month: string, query: SutoItemQuery, owner: boolean, ready: boolean) {
+  const url = `${base(owner)}/boards/${board}/items${queryString({ month, view: query.view, status: query.status, q: query.q })}`;
+  const [state, setState] = useState<BoardState>({ key: "", data: null, error: null });
+  const [summary, setSummary] = useState<SummaryState>({ data: null, errors: [], error: null });
+  const [summaryTick, setSummaryTick] = useState(0);
 
-  // 상태는 응답 콜백에서만 바꾼다. 조건(key)이 바뀌었는데 아직 응답이 없으면 loading.
+  // 상태는 응답 콜백에서만 바꾼다. 조건(url)이 바뀌었는데 아직 응답이 없으면 loading.
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    loadBoard(board, month, owner)
-      .then(({ data, errors }) => active && setState({ key, data, errors, error: null }))
-      .catch((err: Error) => active && setState((prev) => ({ key, data: prev.data, errors: [], error: err.message })));
+    request<SutoBoardItems>(url, undefined, "보드 조회 실패")
+      .then((data) => active && setState({ key: url, data, error: null }))
+      .catch((err: Error) => active && setState((prev) => ({ key: url, data: prev.data, error: err.message })));
     return () => {
       active = false;
     };
-  }, [ready, key, board, month, owner]);
+  }, [ready, url]);
+
+  // 요약이 실패하면 직전 요약(칩 건수)을 그대로 두고 에러만 알린다
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    loadSummary(board, month, owner)
+      .then(({ data, errors }) => active && setSummary({ data, errors, error: null }))
+      .catch((err: Error) => active && setSummary((prev) => ({ ...prev, error: err.message })));
+    return () => {
+      active = false;
+    };
+  }, [ready, summaryTick, board, month, owner]);
+
+  const refreshSummary = () => setSummaryTick((n) => n + 1);
 
   // 쓰기는 실패하면 에러 메시지를 돌려주고, 성공하면 화면 값을 바로 바꾼다.
   const run = useCallback(async (action: () => Promise<void>): Promise<string | null> => {
@@ -135,17 +164,20 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
   const changeMark = (id: number, input: SutoMarkInput) => run(async () => {
     const mark = await request<SutoMark>(`/api/suto/owner/items/${id}/mark`, jsonInit("PUT", input), "표시 저장 실패");
     replaceItem(id, (item) => ({ ...item, mark }));
+    refreshSummary();
   });
 
   // 응모 장부 오너 판정: 응답 항목(data.owner·status)으로 바로 바꾼다
   const changeVerdict = (id: number, input: SutoVerdictInput) => run(async () => {
     const saved = await request<SutoItem>(`/api/suto/owner/items/${id}/verdict`, jsonInit("PUT", input), "판정 저장 실패");
     replaceItem(id, (item) => ({ ...saved, mark: item.mark }));
+    refreshSummary();
   });
 
   const removeItem = (id: number) => run(async () => {
     await request(`/api/suto/owner/items/${id}`, jsonInit("DELETE"), "삭제 실패");
     replaceItem(id, () => null);
+    refreshSummary();
   });
 
   const putSetting = async (settingKey: string, value: unknown) => {
@@ -162,12 +194,14 @@ export function useSutoBoard(board: string, month: string, owner: boolean, ready
   // 보드 화면 전용 입력(avail·req·seen_upto): 목록에 영향이 없어 그 설정만 바꾼다(장부처럼 큰 보드를 다시 읽지 않게).
   const saveSetting = (settingKey: string, value: unknown) => run(() => putSetting(settingKey, value));
 
-  // 이 화면 안에서 바뀌는 조건은 여행 월뿐이라, 새 응답이 올 때까지 직전 목록을 그대로 보인다(보드 필터가 풀리지 않게).
-  const current = state.key === key;
+  // 보기·월이 바뀌면 새 응답이 올 때까지 직전 목록을 그대로 보인다(보드 필터가 풀리지 않게).
+  // 표시를 바꾼 항목은 다음 조회 때 보기에서 빠진다(누르자마자 사라지지 않게).
+  const current = state.key === url;
   return {
     data: state.data,
-    errors: current ? state.errors : [],
-    error: current ? state.error : null,
+    summary: summary.data,
+    errors: summary.errors,
+    error: (current ? state.error : null) ?? summary.error,
     loading: !current,
     changeMark,
     changeVerdict,

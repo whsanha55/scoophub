@@ -5,6 +5,7 @@ import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
 import com.scoophub.suto.dto.SutoBoardItemsResponse
 import com.scoophub.suto.dto.SutoBoardResponse
+import com.scoophub.suto.dto.SutoBoardSummaryResponse
 import com.scoophub.suto.dto.SutoErrorResponse
 import com.scoophub.suto.dto.SutoHistoryResponse
 import com.scoophub.suto.dto.SutoItemCreateRequest
@@ -14,10 +15,11 @@ import com.scoophub.suto.dto.SutoMarkRequest
 import com.scoophub.suto.dto.SutoMarkResponse
 import com.scoophub.suto.dto.SutoOwnerBoardResponse
 import com.scoophub.suto.dto.SutoSettingRequest
-import com.scoophub.suto.dto.SutoVerdictRequest
 import com.scoophub.suto.dto.SutoSettingResponse
+import com.scoophub.suto.dto.SutoVerdictRequest
 import com.scoophub.suto.service.SutoBoardService
 import com.scoophub.suto.service.SutoOwnerService
+import com.scoophub.suto.vo.SutoItemQuery
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -51,12 +53,25 @@ class SutoController(
         return ApiResponse.ok(boards, ResponseMeta(clock.instant(), total = boards.size))
     }
 
-    @Operation(summary = "공개 보드 항목 (month=YYYY-MM 은 시작일의 달, 여행은 기준가 안에서 상품당 5번째로 싼 가격 이하 출발 전부)")
+    @Operation(
+        summary = "공개 보드 항목 (view 는 summary 의 보기, 없으면 기본 보기. month=YYYY-MM 은 시작일의 달, " +
+            "여행은 기준가 안에서 상품당 5번째로 싼 가격 이하 출발 전부)",
+    )
     @GetMapping("/api/suto/boards/{board}/items")
     fun getBoardItems(
         @PathVariable board: String,
         @RequestParam(required = false) month: YearMonth?,
-    ): ApiResponse<SutoBoardItemsResponse> = itemsResponse(boardService.getBoardItems(board, month, owner = false))
+        @RequestParam(required = false) view: String?,
+    ): ApiResponse<SutoBoardItemsResponse> =
+        itemsResponse(boardService.getBoardItems(board, month, owner = false, SutoItemQuery(view = view)))
+
+    @Operation(summary = "공개 보드 요약 (보기 칩·건수·요약 숫자, month 는 items 와 같음)")
+    @GetMapping("/api/suto/boards/{board}/summary")
+    fun getBoardSummary(
+        @PathVariable board: String,
+        @RequestParam(required = false) month: YearMonth?,
+    ): ApiResponse<SutoBoardSummaryResponse> =
+        ApiResponse.ok(boardService.getSummary(board, month, owner = false), ResponseMeta(clock.instant()))
 
     @Operation(summary = "오너 보드 목록 (숨김·비공개 보드, 마지막 반영 이후 오류 수 포함)")
     @SuperOnly
@@ -66,13 +81,30 @@ class SutoController(
         return ApiResponse.ok(boards, ResponseMeta(clock.instant(), total = boards.size))
     }
 
-    @Operation(summary = "오너 보드 항목 (표시·비공개 설정 포함, 응모 장부도)")
+    @Operation(
+        summary = "오너 보드 항목 (표시·비공개 설정 포함, 응모 장부도). 응모 장부는 q(전체 검색) > status(상태 칩, 쉼표) > view 순",
+    )
     @SuperOnly
     @GetMapping("/api/suto/owner/boards/{board}/items")
     fun getOwnerBoardItems(
         @PathVariable board: String,
         @RequestParam(required = false) month: YearMonth?,
-    ): ApiResponse<SutoBoardItemsResponse> = itemsResponse(boardService.getBoardItems(board, month, owner = true))
+        @RequestParam(required = false) view: String?,
+        @RequestParam(required = false) status: List<String>?,
+        @RequestParam(required = false) q: String?,
+    ): ApiResponse<SutoBoardItemsResponse> {
+        val query = SutoItemQuery(view = view, statuses = status.orEmpty(), q = q)
+        return itemsResponse(boardService.getBoardItems(board, month, owner = true, query))
+    }
+
+    @Operation(summary = "오너 보드 요약 (표시로 나눈 보기, 응모 장부 상태 칩까지)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/boards/{board}/summary")
+    fun getOwnerBoardSummary(
+        @PathVariable board: String,
+        @RequestParam(required = false) month: YearMonth?,
+    ): ApiResponse<SutoBoardSummaryResponse> =
+        ApiResponse.ok(boardService.getSummary(board, month, owner = true), ResponseMeta(clock.instant()))
 
     @Operation(summary = "항목 추가 (웹에서 넣은 항목은 자동 목록 교체에서 숨기지 않음)")
     @SuperOnly

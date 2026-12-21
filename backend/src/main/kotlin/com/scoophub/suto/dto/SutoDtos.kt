@@ -44,13 +44,36 @@ data class SutoOwnerBoardResponse(
     }
 }
 
-/** 보드 한 개 화면: 보드 정보, 설정(공개 조회면 공개 설정만), 항목 */
+/** 보드 한 개 화면: 보드 정보, 설정(공개 조회면 공개 설정만), 고른 보기의 항목 */
 data class SutoBoardItemsResponse(
     val board: String,
     val title: String,
     val updatedAt: Instant?,
     val settings: Map<String, JsonNode>,
+    @field:Schema(description = "적용한 보기. 장부를 status·q 로 조회하면 null", example = "todo")
+    val view: String?,
     val items: List<SutoItemResponse>,
+)
+
+/** 보드 요약: 보기 칩(첫째가 기본)과 건수, 요약 숫자. 건수는 보드 전체 기준 */
+data class SutoBoardSummaryResponse(
+    val views: List<SutoViewResponse>,
+    @field:Schema(description = "응모 장부 상태 칩(여러 개 골라 status= 로 조회). 다른 보드는 빈 목록")
+    val statuses: List<SutoViewResponse>,
+    val stats: List<SutoStatResponse>,
+)
+
+data class SutoViewResponse(
+    @field:Schema(description = "items 의 view 값", example = "todo")
+    val key: String,
+    val label: String,
+    val count: Int,
+)
+
+data class SutoStatResponse(
+    val label: String,
+    @field:Schema(description = "화면에 그대로 보이는 값", example = "1,234")
+    val value: String,
 )
 
 data class SutoItemResponse(
