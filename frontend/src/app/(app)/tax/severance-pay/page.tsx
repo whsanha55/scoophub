@@ -87,10 +87,10 @@ export default function SeverancePayPage() {
           {result ? (
             <>
               {/* Net severance hero */}
-              <Card className="border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/50">
+              <Card className="border-tone-green-fg/30 bg-tone-green">
                 <CardContent className="py-6">
                   <p className="text-sm text-muted-foreground mb-1">퇴직금 실수령액</p>
-                  <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+                  <p className="text-3xl font-bold text-tone-green-fg">
                     {result.netSeverancePay.toLocaleString("ko-KR")}원
                   </p>
                   <p className="text-sm text-muted-foreground mt-2">
@@ -131,7 +131,7 @@ export default function SeverancePayPage() {
               />
 
 
-              <Link href="/tax/bonus" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-4">
+              <Link href="/tax/bonus" className="text-sm text-tone-blue-fg hover:underline block mt-4">
                 성과급 실수령액도 계산해보세요 →
               </Link>
             </>

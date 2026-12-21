@@ -17,15 +17,15 @@ export default function TaxServiceComparison({
   const costs = calculateServiceCosts(refundAmount);
 
   return (
-    <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50">
+    <Card className="border-tone-blue-fg/30 bg-tone-blue">
       <CardContent className="py-4">
-        <p className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-3">
+        <p className="text-sm font-semibold text-tone-blue-fg mb-3">
           세금 신고 비용 참고
         </p>
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">환급 대행 서비스</span>
-            <span className="font-medium text-red-600 dark:text-red-400">
+            <span className="font-medium text-tone-pink-fg">
               약 {formatWon(costs.samjjeomsamm.typical)}원
             </span>
           </div>
@@ -49,7 +49,7 @@ export default function TaxServiceComparison({
           </div>
           <div className="border-t pt-2 flex justify-between">
             <span className="font-medium">직접 계산 + 홈택스 신고</span>
-            <span className="font-bold text-green-600 dark:text-green-400">0원</span>
+            <span className="font-bold text-tone-green-fg">0원</span>
           </div>
         </div>
         <p className="text-[10px] text-muted-foreground mt-3">

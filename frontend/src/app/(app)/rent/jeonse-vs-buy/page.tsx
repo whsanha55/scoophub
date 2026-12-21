@@ -68,8 +68,8 @@ export default function JeonseVsBuyPage() {
             );
           }
           const label = result.advantage === "jeonse" ? "전세 유지" : "매매";
-          const bg = result.advantage === "jeonse" ? "bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800" : "bg-emerald-50 dark:bg-emerald-950 border-emerald-200 dark:border-emerald-800";
-          const tc = result.advantage === "jeonse" ? "text-blue-700 dark:text-blue-300" : "text-emerald-700 dark:text-emerald-300";
+          const bg = result.advantage === "jeonse" ? "bg-tone-blue border-tone-blue-fg/30" : "bg-tone-green border-tone-green-fg/30";
+          const tc = result.advantage === "jeonse" ? "text-tone-blue-fg" : "text-tone-green-fg";
           return (
             <div className={`rounded-lg border p-4 text-center ${bg}`}>
               <p className={`text-2xl font-bold ${tc}`}>
@@ -141,13 +141,13 @@ export default function JeonseVsBuyPage() {
               <CardHeader className="pb-3"><CardTitle className="text-base">비용 비교 ({comparisonYears}년)</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="rounded-lg bg-blue-50 dark:bg-blue-950 p-4 text-center">
+                  <div className="rounded-lg bg-tone-blue p-4 text-center">
                     <p className="text-sm text-muted-foreground mb-1">전세 총비용</p>
-                    <p className="text-xl font-bold text-blue-700 dark:text-blue-300">{formatManwon(result.jeonseTotalCost)}</p>
+                    <p className="text-xl font-bold text-tone-blue-fg">{formatManwon(result.jeonseTotalCost)}</p>
                   </div>
-                  <div className="rounded-lg bg-emerald-50 p-4 text-center">
+                  <div className="rounded-lg bg-tone-green p-4 text-center">
                     <p className="text-sm text-muted-foreground mb-1">매매 순비용</p>
-                    <p className="text-xl font-bold text-emerald-700">{formatManwon(result.buyTotalCost - result.buyAssetAppreciation)}</p>
+                    <p className="text-xl font-bold text-tone-green-fg">{formatManwon(result.buyTotalCost - result.buyAssetAppreciation)}</p>
                     <p className="text-xs text-muted-foreground mt-1">
                       비용 {formatManwon(result.buyTotalCost)} - 시세차익 {formatManwon(result.buyAssetAppreciation)}
                     </p>
@@ -174,8 +174,8 @@ export default function JeonseVsBuyPage() {
                     <thead>
                       <tr className="border-b">
                         <th className="text-left py-2 font-medium">연도</th>
-                        <th className="text-right py-2 font-medium text-blue-600">전세</th>
-                        <th className="text-right py-2 font-medium text-emerald-600">매매</th>
+                        <th className="text-right py-2 font-medium text-tone-blue-fg">전세</th>
+                        <th className="text-right py-2 font-medium text-tone-green-fg">매매</th>
                       </tr>
                     </thead>
                     <tbody>

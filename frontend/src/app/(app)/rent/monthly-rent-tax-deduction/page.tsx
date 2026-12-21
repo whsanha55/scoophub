@@ -76,8 +76,8 @@ export default function TaxDeductionPage() {
 
           {result && (
             <div className="space-y-4">
-              <div className={`rounded-lg border p-4 text-center ${result.eligible ? "bg-emerald-50 border-emerald-200" : "bg-red-50 dark:bg-red-950 border-red-200"}`}>
-                <p className={`text-xl font-bold ${result.eligible ? "text-emerald-700" : "text-red-700"}`}>
+              <div className={`rounded-lg border p-4 text-center ${result.eligible ? "bg-tone-green border-tone-green-fg/30" : "bg-tone-pink border-tone-pink-fg/30"}`}>
+                <p className={`text-xl font-bold ${result.eligible ? "text-tone-green-fg" : "text-tone-pink-fg"}`}>
                   {result.eligible ? "✅ 공제 대상" : "❌ 공제 불가"}
                 </p>
               </div>
@@ -87,7 +87,7 @@ export default function TaxDeductionPage() {
                 <CardContent className="space-y-2">
                   {result.checks.map((check) => (
                     <div key={check.label} className="flex items-start gap-2">
-                      {check.passed ? <CircleCheck className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" /> : <CircleX className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />}
+                      {check.passed ? <CircleCheck className="w-4 h-4 text-tone-green-fg mt-0.5 shrink-0" /> : <CircleX className="w-4 h-4 text-tone-pink-fg mt-0.5 shrink-0" />}
                       <div>
                         <p className="text-sm font-medium">{check.label}</p>
                         <p className="text-xs text-muted-foreground">{check.detail}</p>
@@ -105,7 +105,7 @@ export default function TaxDeductionPage() {
                     <div className="flex justify-between"><span className="text-muted-foreground">공제 대상액 (연)</span><span>{formatNumber(result.annualDeductionBase)}만원</span></div>
                     <div className="flex justify-between text-lg font-semibold pt-2 border-t">
                       <span>예상 환급액 (연)</span>
-                      <span className="text-emerald-600">{formatNumber(Math.round(result.annualRefund * 10) / 10)}만원</span>
+                      <span className="text-tone-green-fg">{formatNumber(Math.round(result.annualRefund * 10) / 10)}만원</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>월 환산 절약액</span>

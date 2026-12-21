@@ -165,7 +165,7 @@ export default function CarTaxPage() {
               <CardContent>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">기본세</span><span>{formatKRW(result.baseTax)}</span></div>
-                  <div className="flex justify-between text-green-600 dark:text-green-400"><span>차령 경감 ({(result.ageDiscountRate * 100).toFixed(0)}%)</span><span>-{formatKRW(result.ageDiscountAmount)}</span></div>
+                  <div className="flex justify-between text-tone-green-fg"><span>차령 경감 ({(result.ageDiscountRate * 100).toFixed(0)}%)</span><span>-{formatKRW(result.ageDiscountAmount)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">경감 후</span><span>{formatKRW(result.adjustedTax)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">지방교육세 (30%)</span><span>{formatKRW(result.educationTax)}</span></div>
                   <hr />
@@ -191,7 +191,7 @@ export default function CarTaxPage() {
                     {result.prepayments.map((p) => (
                       <TableRow key={p.month}>
                         <TableCell>{p.month}월 연납</TableCell>
-                        <TableCell className="text-right text-green-600 dark:text-green-400">-{formatKRW(p.discountAmount)}</TableCell>
+                        <TableCell className="text-right text-tone-green-fg">-{formatKRW(p.discountAmount)}</TableCell>
                         <TableCell className="text-right font-medium">{formatKRW(p.payAmount)}</TableCell>
                       </TableRow>
                     ))}

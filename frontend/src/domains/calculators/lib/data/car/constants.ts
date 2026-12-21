@@ -160,8 +160,8 @@ export const DRIVER_AGE_LABELS: Record<DriverAge, string> = {
 };
 
 export const RISK_LEVEL_LABELS = {
-  safe: { label: "안전", color: "text-green-600", bg: "bg-green-50" },
-  caution: { label: "주의", color: "text-yellow-600", bg: "bg-yellow-50" },
-  danger: { label: "위험", color: "text-orange-600", bg: "bg-orange-50" },
-  car_poor: { label: "카푸어", color: "text-red-600", bg: "bg-red-50" },
+  safe: { label: "안전", color: "text-tone-green-fg", bg: "bg-tone-green" },
+  caution: { label: "주의", color: "text-tone-orange-fg", bg: "bg-tone-orange" },
+  danger: { label: "위험", color: "text-tone-orange-fg", bg: "bg-tone-orange" },
+  car_poor: { label: "카푸어", color: "text-tone-pink-fg", bg: "bg-tone-pink" },
 };

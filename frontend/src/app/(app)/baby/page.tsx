@@ -36,8 +36,8 @@ export default function BabyPage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8">
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 rounded-lg bg-pink-50">
-          <Baby className="h-5 w-5 text-pink-600" />
+        <div className="p-2 rounded-lg bg-tone-pink">
+          <Baby className="h-5 w-5 text-tone-pink-fg" />
         </div>
         <div>
           <h1 className="text-2xl font-bold">육아 계산기</h1>

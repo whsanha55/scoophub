@@ -40,15 +40,15 @@ export default function LoanLimitPage() {
   }, [annualIncome, existingMonthlyPayment, jeonseDeposit, loanType, loanRate, dsrLimit]);
 
   const dsrColor = (dsr: number) => {
-    if (dsr < 30) return "text-emerald-600 dark:text-emerald-400";
-    if (dsr < 40) return "text-amber-600";
-    return "text-red-600 dark:text-red-400";
+    if (dsr < 30) return "text-tone-green-fg";
+    if (dsr < 40) return "text-tone-orange-fg";
+    return "text-tone-pink-fg";
   };
 
   const dsrBgColor = (dsr: number) => {
-    if (dsr < 30) return "bg-emerald-500";
-    if (dsr < 40) return "bg-amber-500";
-    return "bg-red-500 dark:bg-red-600";
+    if (dsr < 30) return "bg-tone-green-fg";
+    if (dsr < 40) return "bg-tone-orange-fg";
+    return "bg-tone-pink-fg";
   };
 
   const limitingFactorLabel = (factor: "dsr" | "type_limit" | "deposit") => {
@@ -110,9 +110,9 @@ export default function LoanLimitPage() {
 
           {result && (
             <div className="space-y-4">
-              <div className="rounded-lg border bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800 p-4 text-center">
+              <div className="rounded-lg border bg-tone-blue border-tone-blue-fg/30 p-4 text-center">
                 <p className="text-sm text-muted-foreground mb-1">최대 대출 가능 금액</p>
-                <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{formatManwon(result.maxLoan)}</p>
+                <p className="text-2xl font-bold text-tone-blue-fg">{formatManwon(result.maxLoan)}</p>
                 <p className="text-xs text-muted-foreground mt-1">제한 요인: {limitingFactorLabel(result.limitingFactor)}</p>
               </div>
 

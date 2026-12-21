@@ -93,7 +93,7 @@ export default function TaxTipsPage() {
               </ul>
               <Link
                 href={tip.cta.href}
-                className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-sm text-tone-blue-fg hover:underline"
               >
                 {tip.cta.label}
               </Link>

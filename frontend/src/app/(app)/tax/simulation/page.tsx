@@ -220,7 +220,7 @@ export default function SimulationPage() {
                 {currentPoint.isRefund ? "예상 환급액" : "추가 납부액"}
               </p>
               <p
-                className={`text-xl font-bold ${currentPoint.isRefund ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                className={`text-xl font-bold ${currentPoint.isRefund ? "text-tone-green-fg" : "text-tone-pink-fg"}`}
                 aria-live="polite"
               >
                 {currentPoint.isRefund ? "+" : ""}
@@ -343,13 +343,13 @@ export default function SimulationPage() {
 
       {/* Bracket Alerts */}
       {bracketAlerts.length > 0 && (
-        <Card className="mb-6 border-amber-200 bg-amber-50/50">
+        <Card className="mb-6 border-tone-orange-fg/30 bg-tone-orange">
           <CardContent className="py-4">
             <h3 className="text-sm font-semibold mb-2">세율 구간 변동 알림</h3>
             <ul className="text-sm space-y-1">
               {bracketAlerts.map((alert, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <span className="text-amber-500 mt-0.5">!</span>
+                  <span className="text-tone-orange-fg mt-0.5">!</span>
                   <span>{alert}</span>
                 </li>
               ))}
@@ -361,7 +361,7 @@ export default function SimulationPage() {
 
       {/* CTA */}
       <div className="mt-6">
-        <Link href="/calculators" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
+        <Link href="/calculators" className="text-sm text-tone-blue-fg hover:underline">
           정확한 세금 계산하기 →
         </Link>
       </div>

@@ -192,7 +192,7 @@ export default function ComprehensiveIncomeTaxPage() {
 
               <TaxBracketChart taxableIncome={result.taxableIncome} />
 
-              <Link href="/tax/withholding-refund" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-4">
+              <Link href="/tax/withholding-refund" className="text-sm text-tone-blue-fg hover:underline block mt-4">
                 3.3% 환급 간편 계산하기 →
               </Link>
             </>

@@ -124,12 +124,12 @@ export default function PasswordPage() {
                   <div
                     className={`h-full transition-all ${
                       strength.score >= 80
-                        ? "bg-green-500"
+                        ? "bg-tone-green-fg"
                         : strength.score >= 60
-                          ? "bg-emerald-500"
+                          ? "bg-tone-green-fg"
                           : strength.score >= 40
-                            ? "bg-amber-500"
-                            : "bg-red-500"
+                            ? "bg-tone-orange-fg"
+                            : "bg-tone-pink-fg"
                     }`}
                     style={{ width: `${strength.score}%` }}
                   />
@@ -140,7 +140,7 @@ export default function PasswordPage() {
 
           <Link
             href="/tools"
-            className="text-sm text-blue-600 dark:text-blue-400 hover:underline block"
+            className="text-sm text-tone-blue-fg hover:underline block"
           >
             다른 생활 도구 →
           </Link>

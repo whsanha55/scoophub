@@ -192,7 +192,7 @@ export default function CompoundInterestPage() {
                     </div>
                     <div className="flex justify-between font-bold border-t pt-2">
                       <span>복리 이점</span>
-                      <span className="text-green-600 dark:text-green-400">
+                      <span className="text-tone-green-fg">
                         +{result.compoundAdvantage.toLocaleString("ko-KR")}원
                       </span>
                     </div>

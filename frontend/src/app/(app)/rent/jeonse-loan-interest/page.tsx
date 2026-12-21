@@ -91,12 +91,12 @@ export default function JeonseLoanInterestPage() {
               <CardHeader className="pb-3"><CardTitle className="text-base">계산 결과</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 {result.loanAmount === 0 ? (
-                  <p className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">대출이 필요 없습니다</p>
+                  <p className="text-lg font-semibold text-tone-green-fg">대출이 필요 없습니다</p>
                 ) : (
                   <div className="space-y-2">
                     <div className="flex justify-between"><span className="text-muted-foreground">대출금액</span><span className="font-medium">{formatNumber(result.loanAmount)}만원</span></div>
                     {result.extraCapitalNeeded > 0 && (
-                      <div className="flex justify-between text-amber-600"><span>추가 자기자본 필요</span><span className="font-medium">{formatNumber(result.extraCapitalNeeded)}만원</span></div>
+                      <div className="flex justify-between text-tone-orange-fg"><span>추가 자기자본 필요</span><span className="font-medium">{formatNumber(result.extraCapitalNeeded)}만원</span></div>
                     )}
                     <div className="flex justify-between"><span className="text-muted-foreground">월 이자</span><span className="font-semibold text-lg">{formatNumber(Math.round(result.monthlyInterest * 10) / 10)}만원</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">총 이자 ({period}년)</span><span className="font-medium">{formatNumber(Math.round(result.totalInterest))}만원</span></div>

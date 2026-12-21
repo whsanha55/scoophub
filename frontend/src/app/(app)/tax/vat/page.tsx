@@ -76,7 +76,7 @@ export default function VATPage() {
         <div className="w-full md:w-1/2 space-y-4" aria-live="polite">
           {result ? (
             <>
-              <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50">
+              <Card className="border-tone-blue-fg/30 bg-tone-blue">
                 <CardContent className="py-6">
                   <p className="text-sm text-muted-foreground mb-1">납부 부가세</p>
                   <p className="text-3xl font-bold">{result.vatPayable.toLocaleString("ko-KR")}원</p>
@@ -122,7 +122,7 @@ export default function VATPage() {
               )}
 
 
-              <Link href="/tax/simplified-vs-general" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block">
+              <Link href="/tax/simplified-vs-general" className="text-sm text-tone-blue-fg hover:underline block">
                 간이과세 vs 일반과세 상세 비교 →
               </Link>
             </>

@@ -80,9 +80,9 @@ export default function ConversionRatePage() {
           {result && (
             <div className="space-y-4">
               <div className={`rounded-lg border p-4 text-center ${
-                result.exceedsLegalLimit ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"
+                result.exceedsLegalLimit ? "bg-tone-orange border-tone-orange-fg/30" : "bg-tone-green border-tone-green-fg/30"
               }`}>
-                <p className={`text-lg font-bold ${result.exceedsLegalLimit ? "text-amber-700" : "text-emerald-700"}`}>
+                <p className={`text-lg font-bold ${result.exceedsLegalLimit ? "text-tone-orange-fg" : "text-tone-green-fg"}`}>
                   {result.exceedsLegalLimit ? "⚠️ 법정 상한 초과" : "✅ 적정 범위"}
                 </p>
               </div>
@@ -102,11 +102,11 @@ export default function ConversionRatePage() {
                   </div>
                   {result.exceedsLegalLimit && (
                     <>
-                      <div className="flex justify-between text-amber-600">
+                      <div className="flex justify-between text-tone-orange-fg">
                         <span>법정 기준 적정 금액</span>
                         <span>{formatNumber(Math.round(result.legalValue))}만원</span>
                       </div>
-                      <div className="flex justify-between text-red-600 font-medium">
+                      <div className="flex justify-between text-tone-pink-fg font-medium">
                         <span>초과분</span>
                         <span>{formatNumber(Math.round(result.excessAmount))}만원</span>
                       </div>

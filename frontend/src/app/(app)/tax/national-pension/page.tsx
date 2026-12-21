@@ -116,7 +116,7 @@ export default function PensionPage() {
                           <tr key={`early-${ep.years}`} className="border-b">
                             <td className="py-2 pr-2 text-muted-foreground">조기 {ep.years}년</td>
                             <td className="text-right py-2 px-2">{ep.age}세</td>
-                            <td className="text-right py-2 px-2 text-red-500">
+                            <td className="text-right py-2 px-2 text-tone-pink-fg">
                               -{(ep.reductionRate * 100).toFixed(0)}%
                             </td>
                             <td className="text-right py-2 pl-2">
@@ -126,11 +126,11 @@ export default function PensionPage() {
                         ))}
 
                         {/* Normal pension (highlighted) */}
-                        <tr className="border-b bg-green-50/50 dark:bg-green-950/50 font-bold">
+                        <tr className="border-b bg-tone-green font-bold">
                           <td className="py-2 pr-2">정상수령</td>
                           <td className="text-right py-2 px-2">{result.retirementAge}세</td>
                           <td className="text-right py-2 px-2">-</td>
-                          <td className="text-right py-2 pl-2 text-green-600 dark:text-green-400">
+                          <td className="text-right py-2 pl-2 text-tone-green-fg">
                             {result.normalMonthlyPension.toLocaleString("ko-KR")}원
                           </td>
                         </tr>
@@ -140,7 +140,7 @@ export default function PensionPage() {
                           <tr key={`delay-${dp.years}`} className="border-b last:border-b-0">
                             <td className="py-2 pr-2 text-muted-foreground">연기 {dp.years}년</td>
                             <td className="text-right py-2 px-2">{dp.age}세</td>
-                            <td className="text-right py-2 px-2 text-blue-500">
+                            <td className="text-right py-2 px-2 text-tone-blue-fg">
                               +{(dp.increaseRate * 100).toFixed(1)}%
                             </td>
                             <td className="text-right py-2 pl-2">

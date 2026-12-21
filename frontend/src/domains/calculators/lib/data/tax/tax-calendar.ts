@@ -169,9 +169,9 @@ export const CATEGORY_LABELS: Record<TaxEvent["category"], string> = {
 };
 
 export const CATEGORY_COLORS: Record<TaxEvent["category"], string> = {
-  income: "bg-blue-100 text-blue-800 border-blue-200",
-  vat: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  local: "bg-purple-100 text-purple-800 border-purple-200",
-  insurance: "bg-amber-100 text-amber-800 border-amber-200",
-  other: "bg-gray-100 text-gray-800 border-gray-200",
+  income: "bg-tone-blue text-tone-blue-fg border-tone-blue-fg/30",
+  vat: "bg-tone-green text-tone-green-fg border-tone-green-fg/30",
+  local: "bg-tone-purple text-tone-purple-fg border-tone-purple-fg/30",
+  insurance: "bg-tone-orange text-tone-orange-fg border-tone-orange-fg/30",
+  other: "bg-tone-gray text-tone-gray-fg border-tone-gray-fg/30",
 };

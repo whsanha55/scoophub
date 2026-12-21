@@ -172,7 +172,7 @@ export default function BmiPage() {
           </div>
           <p className="text-sm text-muted-foreground">
             현재 체중과의 차이 (BMI 22 기준):{" "}
-            <span className={result.weightDiff > 0 ? "text-orange-500 font-medium" : "text-green-500 font-medium"}>
+            <span className={result.weightDiff > 0 ? "text-tone-orange-fg font-medium" : "text-tone-green-fg font-medium"}>
               {result.weightDiff > 0 ? "+" : ""}{result.weightDiff.toFixed(1)} kg
             </span>
           </p>

@@ -98,7 +98,7 @@ export default function TaxIndexPage() {
     <div className="container mx-auto max-w-5xl px-4 py-8 md:py-12">
       <div className="mb-8">
         <div className="flex items-center gap-2 mb-3">
-          <Calculator className="h-6 w-6 text-blue-600" />
+          <Calculator className="h-6 w-6 text-tone-blue-fg" />
           <h1 className="text-2xl md:text-3xl font-bold">세금 계산기</h1>
         </div>
         <p className="text-muted-foreground">

@@ -240,8 +240,8 @@ function ResultBanner({ result, months }: { result: ComparisonResult; months: nu
   }
 
   const label = result.advantage === "jeonse" ? "전세" : "월세";
-  const bgColor = result.advantage === "jeonse" ? "bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800" : "bg-emerald-50 dark:bg-emerald-950 border-emerald-200 dark:border-emerald-800";
-  const textColor = result.advantage === "jeonse" ? "text-blue-700 dark:text-blue-300" : "text-emerald-700 dark:text-emerald-300";
+  const bgColor = result.advantage === "jeonse" ? "bg-tone-blue border-tone-blue-fg/30" : "bg-tone-green border-tone-green-fg/30";
+  const textColor = result.advantage === "jeonse" ? "text-tone-blue-fg" : "text-tone-green-fg";
 
   return (
     <div className={`rounded-lg border p-4 text-center ${bgColor}`} aria-live="polite">
@@ -275,8 +275,8 @@ function CostBreakdownTable({ result }: { result: ComparisonResult; months: numb
           <thead>
             <tr className="border-b">
               <th className="text-left py-2 font-medium">항목</th>
-              <th className="text-right py-2 font-medium text-blue-600 dark:text-blue-400">전세</th>
-              <th className="text-right py-2 font-medium text-emerald-600 dark:text-emerald-400">월세</th>
+              <th className="text-right py-2 font-medium text-tone-blue-fg">전세</th>
+              <th className="text-right py-2 font-medium text-tone-green-fg">월세</th>
             </tr>
           </thead>
           <tbody>
@@ -299,10 +299,10 @@ function CostBreakdownTable({ result }: { result: ComparisonResult; months: numb
           <tfoot>
             <tr className="font-semibold border-t-2">
               <td className="py-2">총비용</td>
-              <td className="py-2 text-right text-blue-600 dark:text-blue-400">
+              <td className="py-2 text-right text-tone-blue-fg">
                 {formatNumber(Math.round(jeonse.totalCost))}만
               </td>
-              <td className="py-2 text-right text-emerald-600 dark:text-emerald-400">
+              <td className="py-2 text-right text-tone-green-fg">
                 {formatNumber(Math.round(wolse.totalCost))}만
               </td>
             </tr>
@@ -345,7 +345,7 @@ function SimulationTable({ data }: { data: ReturnType<typeof generateSimulationD
                   <td className="py-1.5">{Math.round(row.monthlyRent)}만</td>
                   <td className="py-1.5 text-right">{formatNumber(Math.round(row.jeonseTotalCost))}만</td>
                   <td className="py-1.5 text-right">{formatNumber(Math.round(row.wolseTotalCost))}만</td>
-                  <td className={`py-1.5 text-right font-medium ${row.diff >= 0 ? "text-emerald-600" : "text-blue-600"}`}>
+                  <td className={`py-1.5 text-right font-medium ${row.diff >= 0 ? "text-tone-green-fg" : "text-tone-blue-fg"}`}>
                     {row.diff >= 0 ? "월세↓" : "전세↓"} {formatNumber(Math.abs(Math.round(row.diff)))}만
                   </td>
                 </tr>

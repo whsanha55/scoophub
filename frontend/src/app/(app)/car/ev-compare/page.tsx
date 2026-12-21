@@ -153,7 +153,7 @@ export default function EvComparePage() {
               <Card>
                 <CardContent className="pt-6 text-center">
                   <p className="text-xs text-muted-foreground">연간 절약액</p>
-                  <p className={`text-lg font-bold ${result.annualSaving > 0 ? "text-green-600" : "text-red-600"}`}>
+                  <p className={`text-lg font-bold ${result.annualSaving > 0 ? "text-tone-green-fg" : "text-tone-pink-fg"}`}>
                     {result.annualSaving > 0 ? "+" : ""}{formatKRW(result.annualSaving)}
                   </p>
                 </CardContent>
@@ -161,7 +161,7 @@ export default function EvComparePage() {
             </div>
 
             {result.breakEvenYear !== null && result.breakEvenYear > 0 && (
-              <div className="rounded-md bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 p-4 text-sm">
+              <div className="rounded-md bg-tone-blue border border-tone-blue-fg/30 p-4 text-sm">
                 전기차 전환 시 <strong>연 {formatKRW(result.annualSaving)}</strong> 절약,{" "}
                 <strong>{result.breakEvenYear}년차</strong>에 본전
               </div>

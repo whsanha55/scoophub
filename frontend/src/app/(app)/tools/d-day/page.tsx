@@ -52,10 +52,10 @@ export default function DDayPage() {
           </div>
 
           {targetDays !== null && (
-            <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/50">
+            <Card className="border-tone-orange-fg/30 bg-tone-orange">
               <CardContent className="py-6">
                 <p className="text-sm text-muted-foreground mb-1">디데이</p>
-                <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">
+                <p className="text-3xl font-bold text-tone-orange-fg">
                   {formatDDay(targetDays)}
                 </p>
                 <p className="text-sm text-muted-foreground mt-2">
@@ -121,7 +121,7 @@ export default function DDayPage() {
 
       <Link
         href="/tools"
-        className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-6"
+        className="text-sm text-tone-blue-fg hover:underline block mt-6"
       >
         다른 생활 도구 →
       </Link>

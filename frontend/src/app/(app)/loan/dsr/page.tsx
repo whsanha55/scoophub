@@ -56,15 +56,15 @@ export default function DSRPage() {
   };
 
   const getDSRColor = (dsr: number) => {
-    if (dsr <= 32) return "bg-green-500";
-    if (dsr <= 40) return "bg-yellow-500";
-    return "bg-red-500";
+    if (dsr <= 32) return "bg-tone-green-fg";
+    if (dsr <= 40) return "bg-tone-orange-fg";
+    return "bg-tone-pink-fg";
   };
   const getStatusInfo = () => {
     switch (result.status) {
-      case "safe": return { text: "안전", color: "text-green-600 dark:text-green-400" };
-      case "caution": return { text: "주의", color: "text-yellow-600 dark:text-yellow-400" };
-      case "over": return { text: "초과", color: "text-red-600 dark:text-red-400" };
+      case "safe": return { text: "안전", color: "text-tone-green-fg" };
+      case "caution": return { text: "주의", color: "text-tone-orange-fg" };
+      case "over": return { text: "초과", color: "text-tone-pink-fg" };
     }
   };
   const statusInfo = getStatusInfo();
@@ -152,14 +152,14 @@ export default function DSRPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-xl">기존 대출</CardTitle>
-                <button onClick={addExistingLoan} className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800">+ 대출 추가</button>
+                <button onClick={addExistingLoan} className="text-sm text-tone-blue-fg">+ 대출 추가</button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {existingLoans.length === 0 && <p className="text-sm text-muted-foreground">기존 대출이 없습니다.</p>}
               {existingLoans.map((loan, i) => (
                 <div key={i} className="p-4 border rounded-lg space-y-3 relative">
-                  <button onClick={() => removeExistingLoan(i)} className="absolute top-2 right-2 text-red-500 hover:text-red-700 text-sm">삭제</button>
+                  <button onClick={() => removeExistingLoan(i)} className="absolute top-2 right-2 text-tone-pink-fg text-sm">삭제</button>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <Label className="text-xs">대출 유형</Label>
@@ -199,13 +199,13 @@ export default function DSRPage() {
               </div>
               <div className="relative h-6 bg-muted rounded-full overflow-hidden mb-2">
                 <div className={`h-full ${getDSRColor(result.totalDSR)} transition-all`} style={{ width: `${Math.min(result.totalDSR / 60 * 100, 100)}%` }} />
-                <div className="absolute top-0 h-full border-r-2 border-red-600" style={{ left: `${40 / 60 * 100}%` }} />
-                <div className="absolute top-0 h-full border-r-2 border-red-800 border-dashed" style={{ left: `${50 / 60 * 100}%` }} />
+                <div className="absolute top-0 h-full border-r-2 border-tone-pink-fg" style={{ left: `${40 / 60 * 100}%` }} />
+                <div className="absolute top-0 h-full border-r-2 border-tone-pink-fg border-dashed" style={{ left: `${50 / 60 * 100}%` }} />
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>0%</span>
-                <span className="text-red-600">40% (은행)</span>
-                <span className="text-red-800">50% (비은행)</span>
+                <span className="text-tone-pink-fg">40% (은행)</span>
+                <span className="text-tone-pink-fg">50% (비은행)</span>
                 <span>60%</span>
               </div>
             </CardContent>
@@ -224,7 +224,7 @@ export default function DSRPage() {
           <Card>
             <CardHeader><CardTitle className="text-base">대출 가능 한도 (DSR 40% 기준)</CardTitle></CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{formatKRW(result.maxLoanAmount)}</p>
+              <p className="text-2xl font-bold text-tone-blue-fg">{formatKRW(result.maxLoanAmount)}</p>
             </CardContent>
           </Card>
 
@@ -234,22 +234,22 @@ export default function DSRPage() {
               <p className="text-xs text-muted-foreground">가산금리 +{result.stressDSR.addedRate}%p 적용 ({region === "capital" ? "수도권" : "비수도권"})</p>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm"><span>미적용 DSR</span><span className="font-medium">{result.totalDSR}%</span></div>
-                <div className="flex justify-between text-sm"><span>적용 DSR</span><span className="font-medium text-red-600">{result.stressDSR.totalDSRWithStress}%</span></div>
+                <div className="flex justify-between text-sm"><span>적용 DSR</span><span className="font-medium text-tone-pink-fg">{result.stressDSR.totalDSRWithStress}%</span></div>
                 <hr />
                 <div className="flex justify-between text-sm"><span>미적용 한도</span><span>{formatKRW(result.maxLoanAmount)}</span></div>
-                <div className="flex justify-between text-sm"><span>적용 한도</span><span className="text-red-600">{formatKRW(result.stressDSR.maxLoanWithStress)}</span></div>
-                <div className="flex justify-between text-sm font-semibold"><span>한도 감소</span><span className="text-red-600">-{formatKRW(result.stressDSR.limitReduction)}</span></div>
+                <div className="flex justify-between text-sm"><span>적용 한도</span><span className="text-tone-pink-fg">{formatKRW(result.stressDSR.maxLoanWithStress)}</span></div>
+                <div className="flex justify-between text-sm font-semibold"><span>한도 감소</span><span className="text-tone-pink-fg">-{formatKRW(result.stressDSR.limitReduction)}</span></div>
               </div>
             </CardContent>
           </Card>
 
           <div className="space-y-3">
-            <Link href="/loan/repayment-methods" className="block p-4 rounded-lg border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition">
-              <h3 className="font-semibold text-blue-600 dark:text-blue-400">상환 방식별 비교</h3>
+            <Link href="/loan/repayment-methods" className="block p-4 rounded-lg border hover:border-tone-blue-fg hover:bg-tone-blue transition">
+              <h3 className="font-semibold text-tone-blue-fg">상환 방식별 비교</h3>
               <p className="text-sm text-muted-foreground mt-1">원리금균등, 원금균등, 만기일시 상환방식별 월납입금과 총이자를 비교합니다.</p>
             </Link>
-            <Link href="/loan/refinance" className="block p-4 rounded-lg border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition">
-              <h3 className="font-semibold text-blue-600 dark:text-blue-400">대환대출 검토</h3>
+            <Link href="/loan/refinance" className="block p-4 rounded-lg border hover:border-tone-blue-fg hover:bg-tone-blue transition">
+              <h3 className="font-semibold text-tone-blue-fg">대환대출 검토</h3>
               <p className="text-sm text-muted-foreground mt-1">갈아타면 이득인지, 중도상환수수료 포함 총비용을 비교합니다.</p>
             </Link>
           </div>

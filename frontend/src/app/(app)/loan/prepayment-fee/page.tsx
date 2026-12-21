@@ -134,23 +134,23 @@ export default function PrepaymentFeePage() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">면제 비율</span>
-                <span className="text-green-600 dark:text-green-400 font-medium">
+                <span className="text-tone-green-fg font-medium">
                   {(result.exemptionRate * 100).toFixed(1)}%
                 </span>
               </div>
               <hr />
               <div className="flex justify-between text-lg font-bold">
                 <span>실제 수수료</span>
-                <span className={result.netFee === 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}>
+                <span className={result.netFee === 0 ? "text-tone-green-fg" : "text-tone-pink-fg"}>
                   {result.netFee === 0 ? "면제" : formatKRW(result.netFee)}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800 text-sm space-y-2">
+          <div className="p-4 bg-tone-blue rounded-lg border border-tone-blue-fg/30 text-sm space-y-2">
             <h3 className="font-semibold">수수료 면제 시점</h3>
-            <p className="text-blue-700 dark:text-blue-300">
+            <p className="text-tone-blue-fg">
               {result.remainingDays <= 0
                 ? "이미 면제"
                 : `${result.remainingDays}일 후 면제 (${(() => { const d = new Date(); d.setDate(d.getDate() + result.remainingDays); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })()})`}

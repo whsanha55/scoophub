@@ -56,10 +56,10 @@ export default function GuaranteeInsurancePage() {
               {(() => {
                 const cheapest = results.find((r) => r.totalFee === minFee)!;
                 return (
-                  <div className="rounded-lg border bg-emerald-50 border-emerald-200 p-4 text-center">
+                  <div className="rounded-lg border bg-tone-green border-tone-green-fg/30 p-4 text-center">
                     <p className="text-sm text-muted-foreground mb-1">최저 보증료</p>
-                    <p className="text-2xl font-bold text-emerald-700">{cheapest.insurer.label}</p>
-                    <p className="text-sm text-emerald-600 mt-1">
+                    <p className="text-2xl font-bold text-tone-green-fg">{cheapest.insurer.label}</p>
+                    <p className="text-sm text-tone-green-fg mt-1">
                       {guaranteePeriodYears}년 총 {formatNumber(Math.round(cheapest.totalFee))}만원
                     </p>
                   </div>
@@ -84,17 +84,17 @@ export default function GuaranteeInsurancePage() {
                         {results.map((r) => {
                           const isCheapest = r.totalFee === minFee;
                           return (
-                            <tr key={r.insurer.id} className={`border-b last:border-b-0 ${isCheapest ? "bg-emerald-50" : ""}`}>
+                            <tr key={r.insurer.id} className={`border-b last:border-b-0 ${isCheapest ? "bg-tone-green" : ""}`}>
                               <td className="py-3">
                                 <div className="flex items-center gap-2">
-                                  <span className={isCheapest ? "font-semibold text-emerald-700" : ""}>{r.insurer.label}</span>
-                                  {isCheapest && <span className="text-xs bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">최저가</span>}
+                                  <span className={isCheapest ? "font-semibold text-tone-green-fg" : ""}>{r.insurer.label}</span>
+                                  {isCheapest && <span className="text-xs bg-tone-green text-tone-green-fg px-1.5 py-0.5 rounded">최저가</span>}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-0.5">{r.insurer.features}</p>
                               </td>
                               <td className="text-right py-3">{r.insurer.defaultRate}%</td>
                               <td className="text-right py-3">{formatNumber(Math.round(r.annualFee))}만원</td>
-                              <td className={`text-right py-3 font-medium ${isCheapest ? "text-emerald-700" : ""}`}>
+                              <td className={`text-right py-3 font-medium ${isCheapest ? "text-tone-green-fg" : ""}`}>
                                 {formatNumber(Math.round(r.totalFee))}만원
                               </td>
                               <td className="text-right py-3 text-muted-foreground">

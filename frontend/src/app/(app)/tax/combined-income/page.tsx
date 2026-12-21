@@ -138,14 +138,14 @@ export default function CombinedIncomePage() {
 
                     <div className="text-muted-foreground">세금 차이</div>
                     <div className="text-center">-</div>
-                    <div className="text-center font-medium text-red-600 dark:text-red-400">
+                    <div className="text-center font-medium text-tone-pink-fg">
                       +{result.additionalBurden.toLocaleString()}원
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="border-amber-200 bg-amber-50/50">
+              <Card className="border-tone-orange-fg/30 bg-tone-orange">
                 <CardContent className="py-4">
                   <p className="text-sm text-muted-foreground">부업 실질 세부담률</p>
                   <p className="text-2xl font-bold">
@@ -157,9 +157,9 @@ export default function CombinedIncomePage() {
                 </CardContent>
               </Card>
 
-              <div className={`text-center py-4 rounded-lg ${result.isRefund ? "bg-green-50 dark:bg-green-950" : "bg-red-50 dark:bg-red-950"}`}>
+              <div className={`text-center py-4 rounded-lg ${result.isRefund ? "bg-tone-green" : "bg-tone-pink"}`}>
                 <p className="text-sm text-muted-foreground mb-1">{result.isRefund ? "예상 환급액" : "추가 납부액"}</p>
-                <p className={`text-3xl font-bold ${result.isRefund ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                <p className={`text-3xl font-bold ${result.isRefund ? "text-tone-green-fg" : "text-tone-pink-fg"}`}>
                   {result.isRefund ? "+" : ""}{result.refundOrPayment.toLocaleString("ko-KR")}원
                 </p>
               </div>
@@ -179,7 +179,7 @@ export default function CombinedIncomePage() {
 
 
               <div className="flex flex-col gap-2 mt-4">
-                <Link href="/tax/bonus" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">성과급 실수령액도 확인하기 →</Link>
+                <Link href="/tax/bonus" className="text-sm text-tone-blue-fg hover:underline">성과급 실수령액도 확인하기 →</Link>
               </div>
             </>
           ) : (

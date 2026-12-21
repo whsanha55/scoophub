@@ -106,7 +106,7 @@ export default function SocialInsurancePage() {
         <div className="w-full md:w-1/2 space-y-4" aria-live="polite">
           {result ? (
             <>
-              <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50">
+              <Card className="border-tone-blue-fg/30 bg-tone-blue">
                 <CardContent className="py-6">
                   <p className="text-sm text-muted-foreground mb-1">본인 부담 합계 (월)</p>
                   <p className="text-3xl font-bold">{result.totalEmployee.toLocaleString("ko-KR")}원</p>
