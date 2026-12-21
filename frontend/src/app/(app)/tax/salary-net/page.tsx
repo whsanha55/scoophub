@@ -69,10 +69,10 @@ export default function SalaryNetPage() {
         <div className="w-full md:w-1/2 space-y-4" aria-live="polite">
           {result ? (
             <>
-              <Card className="border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/50">
+              <Card className="border-tone-green-fg/30 bg-tone-green">
                 <CardContent className="py-6">
                   <p className="text-sm text-muted-foreground mb-1">월 실수령액</p>
-                  <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+                  <p className="text-3xl font-bold text-tone-green-fg">
                     {result.monthlyNet.toLocaleString("ko-KR")}원
                   </p>
                   <p className="text-sm text-muted-foreground mt-2">
@@ -118,7 +118,7 @@ export default function SalaryNetPage() {
 
               <Link
                 href="/tax"
-                className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-4"
+                className="text-sm text-tone-blue-fg hover:underline block mt-4"
               >
                 다른 세금 계산기 →
               </Link>

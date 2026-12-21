@@ -118,7 +118,7 @@ export default function RoulettePage() {
         <div className="w-full md:w-1/2 flex flex-col items-center gap-4">
           <div className="relative">
             <canvas ref={canvasRef} width={280} height={280} className="max-w-full" />
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 text-amber-600 text-2xl leading-none">
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 text-tone-orange-fg text-2xl leading-none">
               ▼
             </div>
           </div>
@@ -131,7 +131,7 @@ export default function RoulettePage() {
             {spinning ? "돌리는 중…" : "돌리기"}
           </button>
           {result && (
-            <p className="text-lg font-bold text-amber-600 dark:text-amber-400">
+            <p className="text-lg font-bold text-tone-orange-fg">
               결과: {result}
             </p>
           )}
@@ -183,7 +183,7 @@ export default function RoulettePage() {
 
       <Link
         href="/tools"
-        className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-6"
+        className="text-sm text-tone-blue-fg hover:underline block mt-6"
       >
         다른 생활 도구 →
       </Link>

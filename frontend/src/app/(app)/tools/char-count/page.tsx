@@ -62,7 +62,7 @@ export default function CharCountPage() {
 
           <Link
             href="/tools"
-            className="text-sm text-blue-600 dark:text-blue-400 hover:underline block"
+            className="text-sm text-tone-blue-fg hover:underline block"
           >
             다른 생활 도구 →
           </Link>

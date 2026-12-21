@@ -77,12 +77,12 @@ export default function ContractRenewalPage() {
 
           {result && (
             <div className="space-y-4">
-              <div className={`rounded-lg border p-4 text-center ${hasExcess ? "bg-red-50 dark:bg-red-950 border-red-200" : "bg-emerald-50 dark:bg-emerald-950 border-emerald-200"}`}>
-                <p className={`text-xl font-bold ${hasExcess ? "text-red-700" : "text-emerald-700"}`}>
+              <div className={`rounded-lg border p-4 text-center ${hasExcess ? "bg-tone-pink border-tone-pink-fg/30" : "bg-tone-green border-tone-green-fg/30"}`}>
+                <p className={`text-xl font-bold ${hasExcess ? "text-tone-pink-fg" : "text-tone-green-fg"}`}>
                   {hasExcess ? "5% 상한 초과" : "적정 범위 (5% 이내)"}
                 </p>
                 {hasExcess && result.savingsFromRenewal > 0 && (
-                  <p className="text-sm text-red-600 mt-1">갱신청구권 행사 시 2년간 {formatManwon(result.savingsFromRenewal)} 절약 가능</p>
+                  <p className="text-sm text-tone-pink-fg mt-1">갱신청구권 행사 시 2년간 {formatManwon(result.savingsFromRenewal)} 절약 가능</p>
                 )}
               </div>
 
@@ -92,7 +92,7 @@ export default function ContractRenewalPage() {
                   <div className="flex justify-between"><span className="text-muted-foreground">현재 보증금</span><span>{formatManwon(currentDeposit!)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">5% 상한 (최대)</span><span>{formatManwon(result.maxDeposit)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">요구 보증금</span><span>{formatManwon(requestedDeposit!)}</span></div>
-                  <div className={`border-t pt-2 flex justify-between font-medium ${result.depositExceeds ? "text-red-600" : "text-emerald-600"}`}>
+                  <div className={`border-t pt-2 flex justify-between font-medium ${result.depositExceeds ? "text-tone-pink-fg" : "text-tone-green-fg"}`}>
                     <span>{result.depositExceeds ? "초과분" : "판정"}</span>
                     <span>{result.depositExceeds ? `${formatManwon(result.depositExcess)} 초과` : "적정"}</span>
                   </div>
@@ -106,7 +106,7 @@ export default function ContractRenewalPage() {
                     <div className="flex justify-between"><span className="text-muted-foreground">현재 월세</span><span>{formatNumber(currentRent ?? 0)}만원</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">5% 상한 (최대)</span><span>{formatNumber(result.maxRent)}만원</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">요구 월세</span><span>{formatNumber(requestedRent ?? 0)}만원</span></div>
-                    <div className={`border-t pt-2 flex justify-between font-medium ${result.rentExceeds ? "text-red-600" : "text-emerald-600"}`}>
+                    <div className={`border-t pt-2 flex justify-between font-medium ${result.rentExceeds ? "text-tone-pink-fg" : "text-tone-green-fg"}`}>
                       <span>{result.rentExceeds ? "초과분" : "판정"}</span>
                       <span>{result.rentExceeds ? `${formatNumber(result.rentExcess)}만원 초과` : "적정"}</span>
                     </div>
@@ -119,7 +119,7 @@ export default function ContractRenewalPage() {
                 <CardContent className="space-y-3 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">현재 환산보증금</span><span>{formatManwon(result.currentConverted)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">요구 환산보증금</span><span>{formatManwon(result.requestedConverted)}</span></div>
-                  <div className={`border-t pt-2 flex justify-between font-medium ${result.convertedExceeds ? "text-red-600" : "text-emerald-600"}`}>
+                  <div className={`border-t pt-2 flex justify-between font-medium ${result.convertedExceeds ? "text-tone-pink-fg" : "text-tone-green-fg"}`}>
                     <span>{result.convertedExceeds ? "초과분" : "판정"}</span>
                     <span>{result.convertedExceeds ? `${formatManwon(result.convertedExcess)} 초과` : "적정"}</span>
                   </div>

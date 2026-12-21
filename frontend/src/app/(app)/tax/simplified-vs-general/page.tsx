@@ -96,8 +96,8 @@ export default function SimplifiedVsGeneralTaxPage() {
             <div
               className={`text-xs p-2 rounded border ${
                 isEligibleForSimplified
-                  ? "bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200"
-                  : "bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200"
+                  ? "bg-tone-green border-tone-green-fg/30 text-tone-green-fg"
+                  : "bg-tone-pink border-tone-pink-fg/30 text-tone-pink-fg"
               }`}
             >
               {isEligibleForSimplified
@@ -112,7 +112,7 @@ export default function SimplifiedVsGeneralTaxPage() {
           {result && simplifiedResult ? (
             <>
               {/* General VAT card */}
-              <Card className="border-orange-200 bg-orange-50/50">
+              <Card className="border-tone-orange-fg/30 bg-tone-orange">
                 <CardContent className="py-5">
                   <p className="text-sm font-semibold mb-3">일반과세자 부가세</p>
                   <div className="space-y-1.5 text-sm">
@@ -133,7 +133,7 @@ export default function SimplifiedVsGeneralTaxPage() {
               </Card>
 
               {/* Simplified VAT card */}
-              <Card className="border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/50">
+              <Card className="border-tone-green-fg/30 bg-tone-green">
                 <CardContent className="py-5">
                   <p className="text-sm font-semibold mb-3">간이과세자 부가세</p>
                   <div className="space-y-1.5 text-sm">
@@ -163,7 +163,7 @@ export default function SimplifiedVsGeneralTaxPage() {
                       <span className="font-medium">부가세 차이 (일반 - 간이)</span>
                       <span
                         className={`font-bold text-base ${
-                          difference > 0 ? "text-green-700 dark:text-green-300" : "text-red-600 dark:text-red-400"
+                          difference > 0 ? "text-tone-green-fg" : "text-tone-pink-fg"
                         }`}
                       >
                         {difference > 0 ? "+" : ""}
@@ -191,7 +191,7 @@ export default function SimplifiedVsGeneralTaxPage() {
       </div>
 
       {/* Info box */}
-      <div className="mt-8 p-4 rounded-lg bg-blue-50/50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800">
+      <div className="mt-8 p-4 rounded-lg bg-tone-blue border border-tone-blue-fg/30">
         <p className="text-sm font-semibold mb-2">간이과세 vs 일반과세 핵심 차이</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-muted-foreground">
           <div>

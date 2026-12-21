@@ -64,21 +64,21 @@ export default function RepaymentMethodsPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <h3 className="text-sm font-medium text-green-600 dark:text-green-400 mb-2">장점</h3>
+                <h3 className="text-sm font-medium text-tone-green-fg mb-2">장점</h3>
                 <ul className="space-y-1">
                   {method.pros.map((p) => (
                     <li key={p} className="text-sm flex items-start gap-2">
-                      <span className="text-green-500 mt-0.5">✓</span>{p}
+                      <span className="text-tone-green-fg mt-0.5">✓</span>{p}
                     </li>
                   ))}
                 </ul>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-red-600 dark:text-red-400 mb-2">단점</h3>
+                <h3 className="text-sm font-medium text-tone-pink-fg mb-2">단점</h3>
                 <ul className="space-y-1">
                   {method.cons.map((c) => (
                     <li key={c} className="text-sm flex items-start gap-2">
-                      <span className="text-red-500 mt-0.5">✗</span>{c}
+                      <span className="text-tone-pink-fg mt-0.5">✗</span>{c}
                     </li>
                   ))}
                 </ul>
@@ -105,13 +105,13 @@ export default function RepaymentMethodsPage() {
       {/* 링크 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Link href="/loan/dsr"
-          className="block p-4 rounded-lg border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition">
-          <h3 className="font-semibold text-blue-600 dark:text-blue-400">DSR 계산기</h3>
+          className="block p-4 rounded-lg border hover:border-tone-blue-fg hover:bg-tone-blue transition">
+          <h3 className="font-semibold text-tone-blue-fg">DSR 계산기</h3>
           <p className="text-sm text-muted-foreground mt-1">나의 총상환원리금 비율을 확인하세요.</p>
         </Link>
         <Link href="/loan/prepayment-fee"
-          className="block p-4 rounded-lg border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition">
-          <h3 className="font-semibold text-blue-600 dark:text-blue-400">중도상환수수료 계산</h3>
+          className="block p-4 rounded-lg border hover:border-tone-blue-fg hover:bg-tone-blue transition">
+          <h3 className="font-semibold text-tone-blue-fg">중도상환수수료 계산</h3>
           <p className="text-sm text-muted-foreground mt-1">조기 상환 시 수수료를 미리 확인하세요.</p>
         </Link>
       </div>

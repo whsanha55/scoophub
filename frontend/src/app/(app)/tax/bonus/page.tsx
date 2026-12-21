@@ -58,10 +58,10 @@ export default function PerformanceBonusPage() {
           {result ? (
             <>
               {/* Net bonus hero */}
-              <Card className="border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/50">
+              <Card className="border-tone-green-fg/30 bg-tone-green">
                 <CardContent className="py-6">
                   <p className="text-sm text-muted-foreground mb-1">성과급 실수령액</p>
-                  <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+                  <p className="text-3xl font-bold text-tone-green-fg">
                     {result.netBonus.toLocaleString("ko-KR")}원
                   </p>
                   <p className="text-sm text-muted-foreground mt-2">
@@ -100,7 +100,7 @@ export default function PerformanceBonusPage() {
                     </div>
                     <div className="flex justify-between border-t pt-2">
                       <span className="font-medium">차이</span>
-                      <span className="font-bold text-green-600 dark:text-green-400">
+                      <span className="font-bold text-tone-green-fg">
                         +{result.netBonus.toLocaleString("ko-KR")}원
                       </span>
                     </div>
@@ -109,7 +109,7 @@ export default function PerformanceBonusPage() {
               </Card>
 
 
-              <Link href="/tax/combined-income" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-4">
+              <Link href="/tax/combined-income" className="text-sm text-tone-blue-fg hover:underline block mt-4">
                 부업 소득도 있나요? →
               </Link>
             </>

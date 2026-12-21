@@ -35,7 +35,7 @@ function EventCard({ event, isCurrent }: { event: TaxEvent; isCurrent: boolean }
     <div
       className={`rounded-lg border p-4 transition-colors ${
         isCurrent
-          ? "border-blue-300 bg-blue-50/50 dark:bg-blue-950/50 ring-1 ring-blue-200"
+          ? "border-tone-blue-fg/30 bg-tone-blue ring-1 ring-tone-blue-fg/30"
           : "border-border bg-card"
       }`}
     >
@@ -96,11 +96,11 @@ export default function TaxCalendarPage() {
 
       {/* Current month highlight */}
       {TAX_CALENDAR.filter((e) => e.month === currentMonth).length > 0 && (
-        <div className="mb-6 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50 p-4">
-          <h2 className="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-1">
+        <div className="mb-6 rounded-lg border border-tone-blue-fg/30 bg-tone-blue p-4">
+          <h2 className="text-sm font-semibold text-tone-blue-fg mb-1">
             이번 달 ({MONTHS[currentMonth - 1]}) 일정
           </h2>
-          <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
+          <ul className="text-sm text-tone-blue-fg space-y-1">
             {TAX_CALENDAR.filter((e) => e.month === currentMonth).map((e, i) => (
               <li key={i}>• {e.title}</li>
             ))}
@@ -134,7 +134,7 @@ export default function TaxCalendarPage() {
                   selectedMonth === i + 1
                     ? "bg-foreground text-background border-foreground"
                     : i + 1 === currentMonth
-                      ? "border-blue-300 bg-blue-50 dark:bg-blue-950 hover:bg-blue-100 dark:hover:bg-blue-900"
+                      ? "border-tone-blue-fg/30 bg-tone-blue hover:bg-tone-blue/70"
                       : "border-border hover:bg-accent"
                 }`}
               >
@@ -178,12 +178,12 @@ export default function TaxCalendarPage() {
             <div key={group.month}>
               <h2
                 className={`text-lg font-bold mb-3 flex items-center gap-2 ${
-                  group.month === currentMonth ? "text-blue-700 dark:text-blue-300" : ""
+                  group.month === currentMonth ? "text-tone-blue-fg" : ""
                 }`}
               >
                 {group.label}
                 {group.month === currentMonth && (
-                  <span className="text-xs font-normal bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-normal bg-tone-blue text-tone-blue-fg px-2 py-0.5 rounded-full">
                     이번 달
                   </span>
                 )}

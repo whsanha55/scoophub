@@ -105,7 +105,7 @@ export default function LoanVsLeasePage() {
                   <p className="text-sm text-muted-foreground mb-1">할부</p>
                   <p className="text-xl font-bold">월 {formatKRW(result.loan.monthlyPayment)}</p>
                   <p className="text-sm text-muted-foreground mt-2">총 {formatKRW(result.loan.totalPayment)}</p>
-                  <p className="text-xs text-green-600 dark:text-green-400 mt-1">완납 후 소유권 본인</p>
+                  <p className="text-xs text-tone-green-fg mt-1">완납 후 소유권 본인</p>
                 </CardContent>
               </Card>
               <Card>
@@ -113,7 +113,7 @@ export default function LoanVsLeasePage() {
                   <p className="text-sm text-muted-foreground mb-1">리스</p>
                   <p className="text-xl font-bold">월 {formatKRW(result.lease.monthlyPayment)}</p>
                   <p className="text-sm text-muted-foreground mt-2">총 {formatKRW(result.lease.totalPayment)}</p>
-                  <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">소유권 리스사</p>
+                  <p className="text-xs text-tone-orange-fg mt-1">소유권 리스사</p>
                 </CardContent>
               </Card>
             </div>

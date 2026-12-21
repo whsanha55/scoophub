@@ -57,18 +57,18 @@ export default function ParentalLeavePage() {
             <div className="text-center py-4 mb-4 rounded-lg bg-primary/5">
               <p className="text-sm text-muted-foreground mb-1">본인 총 수령액</p>
               <p className="text-3xl font-bold text-primary">{(result.isEligibleForSixPlusSix ? selfSixPlusSixTotal : selfStandardTotal).toLocaleString()}만원</p>
-              {result.isEligibleForSixPlusSix && <p className="text-sm text-green-600 dark:text-green-400 mt-1">6+6 적용 시 +{(selfSixPlusSixTotal - selfStandardTotal).toLocaleString()}만원 추가</p>}
+              {result.isEligibleForSixPlusSix && <p className="text-sm text-tone-green-fg mt-1">6+6 적용 시 +{(selfSixPlusSixTotal - selfStandardTotal).toLocaleString()}만원 추가</p>}
             </div>
 
             {result.isEligibleForSixPlusSix && (
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div className="p-3 rounded-lg border bg-muted/30 text-center"><p className="text-xs text-muted-foreground mb-1">일반 급여</p><p className="text-lg font-semibold tabular-nums">{selfStandardTotal.toLocaleString()}만원</p></div>
-                <div className="p-3 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 text-center"><p className="text-xs text-green-700 dark:text-green-300 mb-1">6+6 적용</p><p className="text-lg font-semibold text-green-700 dark:text-green-300 tabular-nums">{selfSixPlusSixTotal.toLocaleString()}만원</p></div>
+                <div className="p-3 rounded-lg border border-tone-green-fg/30 bg-tone-green text-center"><p className="text-xs text-tone-green-fg mb-1">6+6 적용</p><p className="text-lg font-semibold text-tone-green-fg tabular-nums">{selfSixPlusSixTotal.toLocaleString()}만원</p></div>
               </div>
             )}
 
             {!result.isEligibleForSixPlusSix && spouseLeave && (
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 text-sm text-amber-800">6+6 부모육아휴직제는 자녀 18개월 이내 + 부모 모두 휴직 시 적용됩니다.</div>
+              <div className="bg-tone-orange border border-tone-orange-fg/30 rounded-lg p-3 mb-4 text-sm text-tone-orange-fg">6+6 부모육아휴직제는 자녀 18개월 이내 + 부모 모두 휴직 시 적용됩니다.</div>
             )}
 
             <div className="overflow-x-auto">
@@ -79,7 +79,7 @@ export default function ParentalLeavePage() {
                     <tr key={i} className="border-b last:border-0">
                       <td className="py-1.5">{i + 1}개월차</td>
                       <td className="py-1.5 text-right tabular-nums">{std.toLocaleString()}만원</td>
-                      {result.isEligibleForSixPlusSix && <td className="py-1.5 text-right tabular-nums text-green-700 dark:text-green-300">{result.selfSixPlusSix[i].toLocaleString()}만원</td>}
+                      {result.isEligibleForSixPlusSix && <td className="py-1.5 text-right tabular-nums text-tone-green-fg">{result.selfSixPlusSix[i].toLocaleString()}만원</td>}
                     </tr>
                   ))}
                 </tbody>

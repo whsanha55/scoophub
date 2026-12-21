@@ -41,8 +41,8 @@ export default function LoanPage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8">
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 rounded-lg bg-purple-50">
-          <Banknote className="h-5 w-5 text-purple-600" />
+        <div className="p-2 rounded-lg bg-tone-purple">
+          <Banknote className="h-5 w-5 text-tone-purple-fg" />
         </div>
         <div>
           <h1 className="text-2xl font-bold">대출 계산기</h1>

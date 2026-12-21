@@ -72,7 +72,7 @@ export default function ParentalAllowancePage() {
               <p className="text-sm text-muted-foreground mb-1">예상 총 수령액</p>
               <p className="text-3xl font-bold text-primary">{result.grandTotal.toLocaleString()}만원</p>
             </div>
-            {result.isDaycare && <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 text-sm text-amber-800">어린이집 이용 시 부모급여 대신 보육료가 지원됩니다.</div>}
+            {result.isDaycare && <div className="bg-tone-orange border border-tone-orange-fg/30 rounded-lg p-3 mb-4 text-sm text-tone-orange-fg">어린이집 이용 시 부모급여 대신 보육료가 지원됩니다.</div>}
             <div className="space-y-2">
               <div className="flex justify-between py-2 border-b"><div><p className="text-sm font-medium">0세 부모급여</p><p className="text-xs text-muted-foreground">월 {GOVERNMENT_BENEFITS.parentalAllowance.age0MonthlyAmount}만원 × {result.remaining0}개월</p></div><p className="text-sm font-semibold tabular-nums">{result.age0Amount.toLocaleString()}만원</p></div>
               <div className="flex justify-between py-2 border-b"><div><p className="text-sm font-medium">1세 부모급여</p><p className="text-xs text-muted-foreground">월 {GOVERNMENT_BENEFITS.parentalAllowance.age1MonthlyAmount}만원 × {result.remaining1}개월</p></div><p className="text-sm font-semibold tabular-nums">{result.age1Amount.toLocaleString()}만원</p></div>

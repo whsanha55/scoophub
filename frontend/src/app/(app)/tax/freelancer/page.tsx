@@ -238,19 +238,19 @@ export default function FreelancerTaxPage() {
               <div className="flex flex-col gap-2 mt-4">
                 <Link
                   href="/tax/income-tax"
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-sm text-tone-blue-fg hover:underline"
                 >
                   더 정밀하게 계산하기 →
                 </Link>
                 <Link
                   href="/tax/combined-income"
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-sm text-tone-blue-fg hover:underline"
                 >
                   직장+부업 소득이 있나요? →
                 </Link>
                 <Link
                   href="/tax/national-pension"
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-sm text-tone-blue-fg hover:underline"
                 >
                   이 소득으로 국민연금 수령액 확인 →
                 </Link>

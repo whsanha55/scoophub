@@ -134,9 +134,9 @@ export default function BusinessVsFreelancerPage() {
   }, [revenue]);
 
   const colors = [
-    "border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50",
-    "border-orange-200 bg-orange-50/50",
-    "border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/50",
+    "border-tone-blue-fg/30 bg-tone-blue",
+    "border-tone-orange-fg/30 bg-tone-orange",
+    "border-tone-green-fg/30 bg-tone-green",
   ];
 
   return (
@@ -199,7 +199,7 @@ export default function BusinessVsFreelancerPage() {
           </div>
 
 
-          <Link href="/tax/vat" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block">
+          <Link href="/tax/vat" className="text-sm text-tone-blue-fg hover:underline block">
             부가세 상세 계산하기 →
           </Link>
         </div>
@@ -218,7 +218,7 @@ export default function BusinessVsFreelancerPage() {
               <CardContent className="py-5">
                 <p className="font-semibold text-sm mb-3">{item.type}</p>
                 <div className="mb-3">
-                  <p className="text-xs font-medium text-green-700 dark:text-green-300 mb-1">장점</p>
+                  <p className="text-xs font-medium text-tone-green-fg mb-1">장점</p>
                   <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
                     {item.pros.map((p) => (
                       <li key={p}>{p}</li>
@@ -226,7 +226,7 @@ export default function BusinessVsFreelancerPage() {
                   </ul>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-red-600 dark:text-red-400 mb-1">단점</p>
+                  <p className="text-xs font-medium text-tone-pink-fg mb-1">단점</p>
                   <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
                     {item.cons.map((c) => (
                       <li key={c}>{c}</li>

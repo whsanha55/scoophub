@@ -27,7 +27,7 @@ export default function ExpenseRatioGuidePage() {
 
       {/* Explanation */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50">
+        <Card className="border-tone-blue-fg/30 bg-tone-blue">
           <CardContent className="py-4">
             <p className="text-sm font-semibold mb-1">단순경비율</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -37,7 +37,7 @@ export default function ExpenseRatioGuidePage() {
             </p>
           </CardContent>
         </Card>
-        <Card className="border-orange-200 bg-orange-50/50">
+        <Card className="border-tone-orange-fg/30 bg-tone-orange">
           <CardContent className="py-4">
             <p className="text-sm font-semibold mb-1">기준경비율</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -83,10 +83,10 @@ export default function ExpenseRatioGuidePage() {
                   <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{e.code}</td>
                   <td className="px-4 py-3 font-medium">{e.name}</td>
                   <td className="px-4 py-3 text-right">
-                    <span className="font-semibold text-blue-700 dark:text-blue-300">{e.simpleRate}%</span>
+                    <span className="font-semibold text-tone-blue-fg">{e.simpleRate}%</span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <span className="font-semibold text-orange-700">{e.standardRate}%</span>
+                    <span className="font-semibold text-tone-orange-fg">{e.standardRate}%</span>
                   </td>
                   <td className="px-4 py-3 text-right text-muted-foreground whitespace-nowrap">
                     {(e.threshold / 10_000).toLocaleString("ko-KR")}만원
@@ -110,7 +110,7 @@ export default function ExpenseRatioGuidePage() {
 
       {/* CTA */}
       <div className="mt-6">
-        <Link href="/calculators" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
+        <Link href="/calculators" className="text-sm text-tone-blue-fg hover:underline">
           내 업종 경비율로 바로 계산하기 →
         </Link>
       </div>

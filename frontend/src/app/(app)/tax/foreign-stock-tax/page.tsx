@@ -87,7 +87,7 @@ export default function StockTaxPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => removeTrade(i)}
-                      className="text-red-500 hover:text-red-600 h-7 px-2 text-xs"
+                      className="text-tone-pink-fg h-7 px-2 text-xs"
                     >
                       삭제
                     </Button>
@@ -137,10 +137,10 @@ export default function StockTaxPage() {
           {result ? (
             <>
               {/* Total tax hero */}
-              <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/50">
+              <Card className="border-tone-blue-fg/30 bg-tone-blue">
                 <CardContent className="py-6">
                   <p className="text-sm text-muted-foreground mb-1">총 납부세액</p>
-                  <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+                  <p className="text-3xl font-bold text-tone-blue-fg">
                     {result.totalTax.toLocaleString("ko-KR")}원
                   </p>
                   <p className="text-sm text-muted-foreground mt-2">
@@ -163,8 +163,8 @@ export default function StockTaxPage() {
                         <span
                           className={
                             t.gain >= 0
-                              ? "font-medium text-green-600 dark:text-green-400"
-                              : "font-medium text-red-500"
+                              ? "font-medium text-tone-green-fg"
+                              : "font-medium text-tone-pink-fg"
                           }
                         >
                           {t.gain >= 0 ? "+" : ""}
@@ -175,7 +175,7 @@ export default function StockTaxPage() {
                     <div className="flex justify-between border-t pt-2">
                       <span className="font-medium">손익통산 합계</span>
                       <span
-                        className={`font-bold ${result.totalGain >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}
+                        className={`font-bold ${result.totalGain >= 0 ? "text-tone-green-fg" : "text-tone-pink-fg"}`}
                       >
                         {result.totalGain >= 0 ? "+" : ""}
                         {result.totalGain.toLocaleString("ko-KR")}원
@@ -200,7 +200,7 @@ export default function StockTaxPage() {
               />
 
 
-              <Link href="/tax/income-tax" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-4">
+              <Link href="/tax/income-tax" className="text-sm text-tone-blue-fg hover:underline block mt-4">
                 종합소득세도 계산해보세요 →
               </Link>
             </>

@@ -75,7 +75,7 @@ export default function WithholdingRefundPage() {
           {result ? (
             <>
               {/* Hero refund card */}
-              <Card className={result.isRefund ? "border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/50" : "border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-950/50"}>
+              <Card className={result.isRefund ? "border-tone-green-fg/30 bg-tone-green" : "border-tone-pink-fg/30 bg-tone-pink"}>
                 <CardContent className="py-6 space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">원천징수액 (3.3%)</span>
@@ -89,7 +89,7 @@ export default function WithholdingRefundPage() {
                     <p className="text-sm text-muted-foreground mb-1">
                       {result.isRefund ? "예상 환급액" : "추가 납부액"}
                     </p>
-                    <p className={`text-3xl font-bold ${result.isRefund ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                    <p className={`text-3xl font-bold ${result.isRefund ? "text-tone-green-fg" : "text-tone-pink-fg"}`}>
                       {result.isRefund ? "+" : ""}{result.refundOrPayment.toLocaleString("ko-KR")}원
                     </p>
                   </div>
@@ -113,7 +113,7 @@ export default function WithholdingRefundPage() {
               />
 
 
-              <Link href="/calculators" className="text-sm text-blue-600 dark:text-blue-400 hover:underline block mt-4">
+              <Link href="/calculators" className="text-sm text-tone-blue-fg hover:underline block mt-4">
                 공제 항목까지 반영해서 정확하게 →
               </Link>
             </>

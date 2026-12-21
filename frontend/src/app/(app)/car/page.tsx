@@ -46,8 +46,8 @@ export default function CarPage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8">
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 rounded-lg bg-sky-50">
-          <Car className="h-5 w-5 text-sky-600" />
+        <div className="p-2 rounded-lg bg-tone-blue">
+          <Car className="h-5 w-5 text-tone-blue-fg" />
         </div>
         <div>
           <h1 className="text-2xl font-bold">자동차 계산기</h1>

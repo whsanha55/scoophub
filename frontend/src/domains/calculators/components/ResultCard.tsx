@@ -17,8 +17,8 @@ export default function ResultCard({
     isRefund === undefined
       ? "text-foreground"
       : isRefund
-        ? "text-green-600 dark:text-green-400"
-        : "text-red-600 dark:text-red-400";
+        ? "text-tone-green-fg"
+        : "text-tone-pink-fg";
 
   const prefix = isRefund === undefined ? "" : isRefund ? "+" : "";
   const formatted = `${prefix}${Math.round(Math.abs(amount)).toLocaleString("ko-KR")}원`;

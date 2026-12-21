@@ -51,11 +51,11 @@ export default function RefinancePage() {
   const verdictInfo = (() => {
     switch (result.verdict) {
       case "refinance":
-        return { text: "갈아타세요!", color: "text-green-600 dark:text-green-400", bg: "bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800" };
+        return { text: "갈아타세요!", color: "text-tone-green-fg", bg: "bg-tone-green border-tone-green-fg/30" };
       case "keep":
-        return { text: "유지하세요", color: "text-red-600 dark:text-red-400", bg: "bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800" };
+        return { text: "유지하세요", color: "text-tone-pink-fg", bg: "bg-tone-pink border-tone-pink-fg/30" };
       case "neutral":
-        return { text: "거의 차이 없음", color: "text-yellow-600 dark:text-yellow-400", bg: "bg-yellow-50 dark:bg-yellow-950 border-yellow-200 dark:border-yellow-800" };
+        return { text: "거의 차이 없음", color: "text-tone-orange-fg", bg: "bg-tone-orange border-tone-orange-fg/30" };
     }
   })();
 
@@ -195,7 +195,7 @@ export default function RefinancePage() {
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">중도상환수수료</span>
-              <span className="text-red-600 dark:text-red-400">+{formatKRW(result.prepaymentFee)}</span>
+              <span className="text-tone-pink-fg">+{formatKRW(result.prepaymentFee)}</span>
             </div>
             <hr />
             <div className="flex justify-between font-semibold">
@@ -209,13 +209,13 @@ export default function RefinancePage() {
       {/* 링크 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Link href="/loan/dsr"
-          className="block p-4 rounded-lg border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition">
-          <h3 className="font-semibold text-blue-600 dark:text-blue-400">DSR도 확인해보세요</h3>
+          className="block p-4 rounded-lg border hover:border-tone-blue-fg hover:bg-tone-blue transition">
+          <h3 className="font-semibold text-tone-blue-fg">DSR도 확인해보세요</h3>
           <p className="text-sm text-muted-foreground mt-1">대환대출 후 DSR 비율과 대출 한도를 확인합니다.</p>
         </Link>
         <Link href="/loan/prepayment-fee"
-          className="block p-4 rounded-lg border hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950 transition">
-          <h3 className="font-semibold text-blue-600 dark:text-blue-400">중도상환수수료 계산</h3>
+          className="block p-4 rounded-lg border hover:border-tone-blue-fg hover:bg-tone-blue transition">
+          <h3 className="font-semibold text-tone-blue-fg">중도상환수수료 계산</h3>
           <p className="text-sm text-muted-foreground mt-1">중도상환수수료와 면제 비율을 자세히 확인합니다.</p>
         </Link>
       </div>
