@@ -108,16 +108,7 @@ export function CrawlLogsPanel() {
                   <td className="px-3 py-2">{log.crawler}</td>
                   <td className="px-3 py-2">{log.crawler_detail}</td>
                   <td className="px-3 py-2">
-                    <Badge
-                      variant={
-                        log.status === "success" ? "default" : "destructive"
-                      }
-                      className={
-                        log.status === "success"
-                          ? "bg-green-500/15 text-green-600 dark:text-green-400"
-                          : ""
-                      }
-                    >
+                    <Badge variant={log.status === "success" ? "green" : "pink"}>
                       {log.status === "success" ? "성공" : "실패"}
                     </Badge>
                   </td>

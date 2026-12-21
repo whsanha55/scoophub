@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Cloud, Droplets, Wind, Thermometer, Sun, Eye } from "lucide-react";
+import type { Tone } from "@/lib/tone";
 import type { WeatherData } from "../types";
 
 interface WeatherWidgetProps {
@@ -19,12 +20,9 @@ function uvEmoji(grade: string): string {
   return grade;
 }
 
-function pmGrade(grade: string): "default" | "secondary" | "destructive" | "outline" {
-  const g = grade.toLowerCase();
-  if (g.includes("good")) return "secondary";
-  if (g.includes("moderate")) return "default";
-  return "destructive";
-}
+// 미세먼지 등급(서버 WeatherCrawler 의 값) → 태그 색. 모르는 값은 회색
+const PM_TONE: Record<string, Tone> = { 좋음: "green", 보통: "blue", 나쁨: "orange", 매우나쁨: "pink" };
+const pmGrade = (grade: string): Tone => PM_TONE[grade] ?? "gray";
 
 export function WeatherWidget({ weather, compact = false }: WeatherWidgetProps) {
   if (compact) {

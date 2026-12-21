@@ -264,7 +264,7 @@ export function NotifyPanel() {
                         {route.channel}
                       </Badge>
                     </span>
-                    <Badge variant={route.enabled ? "default" : "secondary"}>
+                    <Badge variant={route.enabled ? "green" : "gray"}>
                       {route.enabled ? "활성" : "비활성"}
                     </Badge>
                   </CardTitle>
@@ -299,7 +299,7 @@ export function NotifyPanel() {
                     <p
                       className={`text-xs ${
                         testResult.status === "success"
-                          ? "text-green-600 dark:text-green-400"
+                          ? "text-tone-green-fg"
                           : "text-destructive"
                       }`}
                     >
@@ -418,14 +418,7 @@ export function NotifyPanel() {
                 <CardContent className="space-y-2 text-sm pt-4">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2">
-                      <Badge
-                        variant={log.status === "error" ? "destructive" : "default"}
-                        className={
-                          log.status === "success"
-                            ? "bg-green-500/15 text-green-600 dark:text-green-400"
-                            : ""
-                        }
-                      >
+                      <Badge variant={log.status === "error" ? "pink" : "green"}>
                         {log.status}
                       </Badge>
                       {isTest && (

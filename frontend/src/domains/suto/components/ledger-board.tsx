@@ -13,7 +13,7 @@ import {
 import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
 import { ItemHistory } from "./item-history";
 import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
-import { Chips, ItemId, SelectBox } from "./parts";
+import { Chips, ItemId, SelectBox, Stats } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
@@ -35,7 +35,7 @@ const SEARCH_DELAY_MS = 300;
 
 // 응모 장부(오너 전용): 오너 할 일(서버 기본 보기)이 기본, 마감 가까운 순. 60건씩 더 보기.
 // 보기·상태 칩·검색은 누를 때 그 행만 서버에서 받고(건수는 요약 API), 플랫폼·기간·종류·정렬은 받은 행 안에서 거른다.
-// 위에서부터 검색·보기(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
+// 위에서부터 요약 숫자·검색·보기(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
 export function LedgerBoard({ items, summary, current, onQuery, settings, today, actions, onSetting, onVerdict }: BoardProps) {
   const rows = useMemo(() => items.map(toLedgerRow), [items]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
@@ -103,10 +103,11 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
         ...(f.when ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
       ];
-  const summaryText = summary?.stats.map((s) => `${s.label} ${s.value}`).join(" · ");
+  const stats = summary?.stats ?? [];
 
   return (
     <div className="space-y-3">
+      {stats.length > 0 && <Stats tiles={stats} />}
       <div className="flex items-center gap-2">
         <input
           type="search"
@@ -147,7 +148,6 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
           isOn={(k) => !q && !f.statuses.length && activeView === k}
           onToggle={pick}
         />
-        {summaryText && <span className="text-xs whitespace-nowrap text-muted-foreground">{summaryText}</span>}
       </div>
       {current === "todo" && !q && (
         <TodoBar groups={todoGroups(rows)} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
