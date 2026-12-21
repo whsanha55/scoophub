@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isHttps } from "../lib/board";
+import { TONE, isHttps, toneOf } from "../lib/board";
 import {
   DECISION_LABELS, IG_STEP, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
   LEDGER_WHEN, dday, decisionsFor, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView,
@@ -123,7 +124,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
             <div className={cn(q && "opacity-50")}>
               <Chips
                 label="상태"
-                options={(summary?.statuses ?? []).map((s) => ({ value: s.key, label: s.label, count: s.count }))}
+                options={(summary?.statuses ?? []).map((s) => ({ value: s.key, label: s.label, count: s.count, tone: TONE[s.label] }))}
                 isOn={(s) => !q && f.statuses.includes(s)}
                 onToggle={toggleStatus}
               />
@@ -142,7 +143,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
       <div className="flex items-center gap-x-4 gap-y-2 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&_[role=group]]:flex-nowrap max-md:[&_*]:shrink-0 max-md:[&_*]:whitespace-nowrap md:flex-wrap">
         <Chips
           label="보기"
-          options={views.map((v) => ({ value: v.key, label: v.label, count: v.count, strong: v.key === "wonask" && v.count > 0 }))} // 당첨 확인이 가장 급함
+          options={views.map((v) => ({ value: v.key, label: v.label, count: v.count, tone: TONE[v.label], strong: v.key === "wonask" && v.count > 0 }))} // 당첨 확인이 가장 급함
           isOn={(k) => !q && !f.statuses.length && activeView === k}
           onToggle={pick}
         />
@@ -212,6 +213,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   const [open, setOpen] = useState(false);
   const judged = r.owner.win === "당첨" || r.owner.win === "낙첨";
   const endD = dday(r.end, today);
+  const endSoon = endD === "오늘" || /^D-[1-3]$/.test(endD); // 마감 3일 안: 주황
   const resultD = dday(r.result, today);
   const late = overdue(r, today);
   const lateText = late && `발표일 ${late}일 지남${r.annEst ? "(마감+14일 추정)" : ""}`;
@@ -257,13 +259,13 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
           {canJudge(r) && <LedgerVerdict row={r} onVerdict={onVerdict} />}
         </td>
         <td className="max-md:col-start-2 max-md:row-start-1 max-md:block max-md:text-right">
-          <span className="inline-block rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">{r.status || "–"}</span>
+          <Badge variant={toneOf(r.status)}>{r.status || "–"}</Badge>
           {r.by && <span className="block text-xs text-muted-foreground">{r.by}</span>}
         </td>
         <td className="whitespace-nowrap font-mono text-xs max-md:hidden">{atText(r.at)}</td>
         <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
-          {mmdd(r.end)}
-          {endD && <div className={cn(endD === "오늘" || /^D-[1-3]$/.test(endD) ? "font-semibold text-destructive" : "text-muted-foreground")}>{endD}</div>}
+          {endSoon ? <Badge variant="orange" className="font-mono">{mmdd(r.end)}</Badge> : mmdd(r.end)}
+          {endD && <div className={cn(endSoon ? "font-semibold text-tone-orange-fg" : "text-muted-foreground")}>{endD}</div>}
         </td>
         <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
           {mmdd(r.result)}
@@ -313,7 +315,7 @@ function TodoBar({ groups, cat, onCat, onMark }: {
   if (!groups.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Chips label="종류" options={groups.map(([k, rs]) => ({ value: k, count: rs.length }))} isOn={(k) => cat === k} onToggle={onCat} />
+      <Chips label="종류" options={groups.map(([k, rs]) => ({ value: k, count: rs.length, tone: TONE[k] }))} isOn={(k) => cat === k} onToggle={onCat} />
       {left.length > 1 && (
         <span className="flex gap-1">
           {(["skip", "did"] as const).map((d) => (
@@ -444,7 +446,7 @@ function LedgerSettings({ now: nowValue, req: reqValue, onSetting }: { now: unkn
     <details className="relative">
       <summary className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-md border px-3 text-sm whitespace-nowrap hover:bg-muted [&::-webkit-details-marker]:hidden">
         ⚙<span className="max-sm:hidden"> 인스타 {ig.on ? "켜짐" : "꺼짐"}{next ? ` · ${next.replace("다음 묶음", "다음")}` : ""}</span>
-        {anyPending && <span className="size-2 rounded-full bg-amber-500" aria-label="반영 대기 있음" />}
+        {anyPending && <span className="size-2 rounded-full bg-tone-orange-fg" aria-label="반영 대기 있음" />}
       </summary>
     <section aria-label="설정 — 바꾸면 다음 회차에 반영" className="absolute right-0 z-20 mt-1 flex w-[min(36rem,calc(100vw-2rem))] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-popover p-3 text-sm shadow-lg">
       {LEDGER_SWITCHES.map(([key, label, tip]) => {
@@ -468,7 +470,7 @@ function LedgerSettings({ now: nowValue, req: reqValue, onSetting }: { now: unkn
               <span className={cn("absolute top-0.5 size-3 rounded-full bg-background transition-all", on ? "left-3.5" : "left-0.5")} />
             </span>
             {label}
-            <span className={cn("text-xs", pending ? "font-medium text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>{state}</span>
+            <span className={cn("text-xs", pending ? "font-medium text-tone-orange-fg" : "text-muted-foreground")}>{state}</span>
           </button>
         );
       })}
@@ -476,7 +478,7 @@ function LedgerSettings({ now: nowValue, req: reqValue, onSetting }: { now: unkn
         <Button size="sm" variant="outline" disabled={busy} onClick={() => shiftIg(-IG_STEP)} className="cursor-pointer">30분 당기기</Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => shiftIg(IG_STEP)} className="cursor-pointer">30분 미루기</Button>
         {pendingIg !== null && (
-          <span className="text-xs font-medium text-amber-600 dark:text-amber-400">다음 회차(정각)에 {igPendingText(pendingIg, at)}</span>
+          <span className="text-xs font-medium text-tone-orange-fg">다음 회차(정각)에 {igPendingText(pendingIg, at)}</span>
         )}
       </span>
       {error && <span className="text-xs text-destructive">{error}</span>}

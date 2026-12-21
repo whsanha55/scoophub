@@ -1,3 +1,4 @@
+import type { Tone } from "@/lib/tone";
 import type { SutoBoardId, SutoItem } from "../types";
 
 // 메모 편집기에 보이는 상태 버튼(백엔드 SutoOwnerService.STATUSES 와 같은 값). 청약 달력은 메모만.
@@ -13,6 +14,28 @@ export const BOARD_STATUSES: Record<SutoBoardId, string[]> = {
 export function statusesOf(board: string): string[] {
   return BOARD_STATUSES[board as SutoBoardId] ?? [];
 }
+
+// 상태 이름(DB 값 그대로) → 태그 색. 같은 이름은 어느 보드에서나 같은 색, 표에 없으면 회색(분류·지역 등).
+// 장부 상태(LEDGER_STATUSES)·확인 필요의 갈래(askKind)·표시(BOARD_STATUSES)·청약 날짜 칸, 그리고 뜻 있는 분류(무료)
+export const TONE: Record<string, Tone> = {
+  관심: "purple", 가볼래: "purple",
+  후보: "blue", 응모완료: "blue", "봇 신청": "blue", 신청함: "blue", 예약함: "blue", "접수 예정": "blue",
+  당첨: "green", 확정: "green", 다녀옴: "green", 무료: "green", "공공·무료": "green",
+  "오너 할 일": "orange", 넘김: "orange", 보류: "orange", "확인 필요": "orange", "당첨 확인": "orange", 의심: "orange", 미발표: "orange", "오늘 접수": "orange",
+  낙첨: "pink",
+  패스: "gray", 버림: "gray", "확인 불가": "gray", "지난 것": "gray",
+};
+export const toneOf = (s: string): Tone => TONE[s] ?? "gray";
+
+// 요약 타일(서버 stats 의 label) → 바탕색. 모르는 라벨은 회색
+const STAT_TONE: Record<string, Tone> = {
+  "응모 오늘": "blue", "7일": "blue", 전체: "gray",
+  "7일 안 신청 마감": "orange", "무료 행사": "green", "관심·신청": "purple",
+  "오늘 저녁 가능": "green", "7일 안 종료": "orange", 가볼래: "purple",
+  상품: "blue", 출발일: "blue", "최저 1인": "green",
+  "수도권 무순위 접수 예정": "blue", "일반분양 알림 대상": "purple", "공공 알림 대상": "purple",
+};
+export const statToneOf = (label: string): Tone => STAT_TONE[label] ?? "gray";
 
 // data 는 자동화가 쓴 JSON 이라 값마다 타입을 확인해 꺼낸다.
 export const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");

@@ -19,6 +19,13 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // 태그 색(globals.css --tone-*). 뜻은 lib/tone.ts
+        purple: "rounded-md bg-tone-purple text-tone-purple-fg",
+        blue: "rounded-md bg-tone-blue text-tone-blue-fg",
+        green: "rounded-md bg-tone-green text-tone-green-fg",
+        orange: "rounded-md bg-tone-orange text-tone-orange-fg",
+        pink: "rounded-md bg-tone-pink text-tone-pink-fg",
+        gray: "rounded-md bg-tone-gray text-tone-gray-fg",
       },
     },
     defaultVariants: {

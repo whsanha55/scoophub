@@ -46,6 +46,18 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --color-tone-purple: var(--tone-purple);
+  --color-tone-purple-fg: var(--tone-purple-fg);
+  --color-tone-blue: var(--tone-blue);
+  --color-tone-blue-fg: var(--tone-blue-fg);
+  --color-tone-green: var(--tone-green);
+  --color-tone-green-fg: var(--tone-green-fg);
+  --color-tone-orange: var(--tone-orange);
+  --color-tone-orange-fg: var(--tone-orange-fg);
+  --color-tone-pink: var(--tone-pink);
+  --color-tone-pink-fg: var(--tone-pink-fg);
+  --color-tone-gray: var(--tone-gray);
+  --color-tone-gray-fg: var(--tone-gray-fg);
 }
 
 :root {
@@ -81,6 +93,19 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* 태그 색: 옅은 바탕 + 진한 글자. 보라 관심 · 파랑 진행 중 · 초록 됨 · 주황 내가 볼 것 · 분홍 안 됨 · 회색 끝·제외 */
+  --tone-purple: #e6e0f5;
+  --tone-purple-fg: #3a2a99;
+  --tone-blue: #dcecfa;
+  --tone-blue-fg: #1a2a52;
+  --tone-green: #d9f3e1;
+  --tone-green-fg: #14532d;
+  --tone-orange: #ffe8d4;
+  --tone-orange-fg: #793400;
+  --tone-pink: #fde0ec;
+  --tone-pink-fg: #5c1235;
+  --tone-gray: #f0eeec;
+  --tone-gray-fg: #5d5b54;
 }
 
 .dark {
@@ -115,6 +140,18 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --tone-purple: #2d2748;
+  --tone-purple-fg: #c9bff5;
+  --tone-blue: #182a3f;
+  --tone-blue-fg: #a8cdf3;
+  --tone-green: #163222;
+  --tone-green-fg: #9fe0b5;
+  --tone-orange: #3b2614;
+  --tone-orange-fg: #ffc38a;
+  --tone-pink: #3e1a2a;
+  --tone-pink-fg: #f6a8c8;
+  --tone-gray: #2b2a28;
+  --tone-gray-fg: #c3bfb8;
 }
 
 @layer base {
