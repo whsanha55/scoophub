@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { TONE_CLASS, TONE_DOT, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
-import type { StubInfo } from "../lib/board";
+import { TONE, statToneOf, toneOf, type StubInfo } from "../lib/board";
 import type { SutoItem, SutoView } from "../types";
 
 // 보드 화면이 같이 쓰는 얇은 표시 부품. 필터 상태·조건식·정렬은 보드별 파일에 둔다.
@@ -32,6 +34,7 @@ export interface ChipOption {
   label?: string;
   count?: number;
   strong?: boolean; // 꺼져 있어도 눈에 띄게(급한 것)
+  tone?: Tone; // 상태와 같은 이름의 칩: 앞에 그 색 점
 }
 
 // 건수 달린 칩 묶음. 한 개 고르기·여러 개 켜고 끄기 모두 isOn/onToggle 로 보드가 정한다.
@@ -61,6 +64,8 @@ export function Chips({
             o.strong && !isOn(o.value) && "border-destructive font-semibold text-destructive",
           )}
         >
+          {/* 켜진 칩(검정 바탕)에서는 옅은 바탕색 점이 보인다 */}
+          {o.tone && <span aria-hidden className={cn("mr-1.5 inline-block size-[7px] rounded-full align-middle", isOn(o.value) ? TONE_CLASS[o.tone] : TONE_DOT[o.tone])} />}
           {o.label ?? o.value}
           {o.count !== undefined && <span className="ml-1 font-mono text-xs opacity-70">{o.count}</span>}
         </button>
@@ -83,7 +88,7 @@ export function ViewChips({ views, current, onView }: BoardViews) {
   return (
     <Chips
       label="보기"
-      options={views.map((v) => ({ value: v.key, label: v.label, count: v.count }))}
+      options={views.map((v) => ({ value: v.key, label: v.label, count: v.count, tone: TONE[v.label] }))}
       isOn={(k) => k === current}
       onToggle={onView}
     />
@@ -97,15 +102,16 @@ export interface StatTile {
   onClick?: () => void;
 }
 
-// 요약 숫자 타일. onClick 이 있으면 누를 수 있다(장부 프리셋).
+// 요약 숫자 타일. 라벨마다 색 바탕(statToneOf). onClick 이 있으면 누를 수 있다(장부 프리셋).
 export function Stats({ tiles }: { tiles: StatTile[] }) {
   return (
-    <div className="flex flex-wrap gap-x-6 gap-y-3">
+    <div className="flex flex-wrap gap-3">
       {tiles.map((t) => {
+        const tone = TONE_CLASS[statToneOf(t.label)];
         const body = (
           <>
-            <b className="font-mono text-2xl font-semibold tabular-nums">{t.value}</b>
-            <span className="text-xs text-muted-foreground">{t.label}</span>
+            <b className="font-mono text-2xl font-semibold text-foreground tabular-nums">{t.value}</b>
+            <span className="text-xs">{t.label}</span>
           </>
         );
         return t.onClick ? (
@@ -115,14 +121,15 @@ export function Stats({ tiles }: { tiles: StatTile[] }) {
             aria-pressed={t.pressed}
             onClick={t.onClick}
             className={cn(
-              "grid cursor-pointer justify-items-start rounded-md border px-3 py-1.5 text-left transition-colors duration-200",
-              t.pressed ? "border-foreground bg-muted" : "hover:bg-muted",
+              "grid cursor-pointer justify-items-start rounded-md border-2 px-3 py-1.5 text-left transition-colors duration-200",
+              tone,
+              t.pressed ? "border-foreground" : "border-transparent hover:border-foreground/30",
             )}
           >
             {body}
           </button>
         ) : (
-          <div key={t.label} className="grid">{body}</div>
+          <div key={t.label} className={cn("grid rounded-md px-3 py-1.5", tone)}>{body}</div>
         );
       })}
     </div>
@@ -145,7 +152,7 @@ export function Fields({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
-// 왼쪽 날짜 칸이 있는 카드(청약·데이트). stub 이 없으면 본문만.
+// 왼쪽 날짜 칸이 있는 카드(청약·데이트). stub 이 없으면 본문만. 임박(hot)은 주황.
 export function RowCard({ stub, dim, children }: { stub?: StubInfo; dim?: boolean; children: ReactNode }) {
   return (
     <Card size="sm" className={cn("grid gap-0 py-0", stub && "grid-cols-[78px_minmax(0,1fr)] sm:grid-cols-[100px_minmax(0,1fr)]", dim && "opacity-60")}>
@@ -153,7 +160,7 @@ export function RowCard({ stub, dim, children }: { stub?: StubInfo; dim?: boolea
         <div
           className={cn(
             "flex flex-col items-center justify-center gap-0.5 border-r px-1.5 py-3 text-center",
-            stub.hot ? "bg-primary text-primary-foreground" : "bg-muted",
+            stub.hot ? TONE_CLASS.orange : "bg-muted",
           )}
         >
           <b className="font-mono text-base font-semibold whitespace-nowrap sm:text-lg">{stub.big}</b>
@@ -166,11 +173,12 @@ export function RowCard({ stub, dim, children }: { stub?: StubInfo; dim?: boolea
   );
 }
 
+// 카드 태그. 상태(내 표시)·무료는 그 색, 분류·지역 같은 나머지는 회색(toneOf)
 export function Tags({ tags }: { tags: (string | false | null | undefined)[] }) {
   return (
     <div className="flex flex-wrap gap-1">
-      {tags.filter(Boolean).map((t, i) => (
-        <span key={`${i}-${t}`} className="rounded-full bg-muted px-2 py-0.5 text-xs whitespace-nowrap">{t}</span>
+      {tags.filter((t): t is string => !!t).map((t, i) => (
+        <Badge key={`${i}-${t}`} variant={toneOf(t)}>{t}</Badge>
       ))}
     </div>
   );

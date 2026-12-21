@@ -107,8 +107,9 @@ export function dateStub(r: DateRow, today: string): StubInfo {
   const a = r.applyEnd;
   const s = r.visitStart;
   const e = r.visitEnd;
+  // 신청 마감이 7일 안(요약 "7일 안 신청 마감"과 같게 오늘 포함 7일)이면 주황
   if (a && a >= today) {
-    return { big: dn(a), small: "신청 마감", sub: formatDay(a) + (r.applyTime ? ` ${r.applyTime}` : ""), hot: (daysBetween(today, a) ?? 99) <= 3 };
+    return { big: dn(a), small: "신청 마감", sub: formatDay(a) + (r.applyTime ? ` ${r.applyTime}` : ""), hot: (daysBetween(today, a) ?? 99) <= 6 };
   }
   if (a && !s && !e) return { big: "마감", small: "신청 끝남", sub: formatDay(a) };
   if (s && s > today) return { big: dn(s), small: "시작", sub: formatDay(s) };

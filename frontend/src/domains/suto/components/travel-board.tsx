@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { formatDay, formatMan, formatWon, isHttps, markOf, nextMonths } from "../lib/board";
+import { formatDay, formatMan, formatWon, isHttps, markOf, nextMonths, toneOf } from "../lib/board";
 import {
   TRAVEL_DEFAULT, TRAVEL_KINDS, TRAVEL_LEAVES, TRAVEL_SORTS, avgOf, baseKey, baseOf, basePrice,
   discountOf, groupTravel, travelView, type TravelBase, type TravelFilter, type TravelView,
@@ -107,7 +108,7 @@ function ProductCard({ product: p, base, avg, owner, onMark }: {
           <p className="flex flex-wrap items-center gap-x-2 text-sm">
             <b>{p.nation && p.nation !== p.dest ? `${p.nation} · ${p.dest}` : p.dest}</b>
             <span className="text-muted-foreground">{p.src}</span>
-            {p.kind && <span className="rounded-full bg-muted px-2 text-xs">{p.kind}</span>}
+            {p.kind && <Badge variant="gray">{p.kind}</Badge>}
             {off !== null && off > 0 && <span className="text-xs font-semibold text-primary">기준보다 {off}%↓</span>}
           </p>
           {isHttps(p.best.item.url)
@@ -129,7 +130,7 @@ function ProductCard({ product: p, base, avg, owner, onMark }: {
           const chip = (
             <>
               {formatDay(d.dep)} <b>{formatMan(d.price1)}</b> <span className="text-muted-foreground">연차{d.leave ?? "?"}</span>
-              {owner && markOf(d.item) && <span className="ml-1 rounded bg-muted px-1 text-xs">{markOf(d.item)}</span>}
+              {owner && markOf(d.item) && <Badge variant={toneOf(markOf(d.item))} className="ml-1">{markOf(d.item)}</Badge>}
             </>
           );
           const cls = cn("rounded-md border px-2 py-1 text-sm", d === p.best && "border-primary font-semibold");

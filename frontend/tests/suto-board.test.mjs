@@ -3,7 +3,7 @@ import { test } from "node:test";
 import "./helpers/alias-hooks.mjs";
 
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
-const { formatDay, formatPeriod, nextMonths, statusesOf } = await import("../src/domains/suto/lib/board.ts");
+const { BOARD_STATUSES, TONE, formatDay, formatPeriod, nextMonths, statToneOf, statusesOf, toneOf } = await import("../src/domains/suto/lib/board.ts");
 const housing = await import("../src/domains/suto/lib/housing.ts");
 const line2 = await import("../src/domains/suto/lib/line2.ts");
 const date = await import("../src/domains/suto/lib/date.ts");
@@ -33,6 +33,20 @@ test("상태값은 보드마다 다르고 모르는 보드는 없음", () => {
   assert.deepEqual(statusesOf("line2"), ["가볼래", "다녀옴", "패스"]);
   assert.deepEqual(statusesOf("housing"), []);
   assert.deepEqual(statusesOf("nope"), []);
+});
+
+test("태그 색: 장부 상태·확인 필요 갈래·보드 표시는 모두 표에 있고, 모르는 값은 회색", () => {
+  const all = [...ledger.LEDGER_STATUSES, "당첨 확인", "의심", "미발표", ...Object.values(BOARD_STATUSES).flat()];
+  assert.deepEqual(all.filter((s) => !(s in TONE)), []);
+  assert.equal(toneOf("당첨"), "green");
+  assert.equal(toneOf("낙첨"), "pink");
+  assert.equal(toneOf("넘김"), "orange");
+  assert.equal(toneOf("관심"), "purple");
+  assert.equal(toneOf("후보"), "blue");
+  assert.equal(toneOf("패스"), "gray");
+  assert.equal(toneOf("전시"), "gray");
+  assert.equal(statToneOf("7일 안 신청 마감"), "orange");
+  assert.equal(statToneOf("새 숫자"), "gray");
 });
 
 test("청약: 무순위 기본은 수도권, 접수 날짜 칸은 D-n·접수 중·오늘 마감·공고", () => {
@@ -105,6 +119,7 @@ test("데이트: 마감순은 신청 마감 → 방문 시작 → 방문 끝, �
   ].map(date.toDateRow);
   assert.deepEqual(date.dateView(rows, date.DATE_DEFAULT, TODAY).map((r) => r.item.id), [3, 2, 1, 5]);
   assert.deepEqual(date.dateStub(rows[1], TODAY), { big: "D-7", small: "신청 마감", sub: "12/25(금)", hot: false });
+  assert.equal(date.dateStub(date.toDateRow(item({ data: { applyEnd: "2026-12-24" } })), TODAY).hot, true); // D-6 = 7일 안
   assert.deepEqual(date.dateStub(rows[0], TODAY), { big: "진행 중", small: "끝", sub: "12/31(목)" });
   assert.deepEqual(date.dateStub(date.toDateRow(item({})), TODAY), { big: "상시" });
 });
