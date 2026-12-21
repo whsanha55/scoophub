@@ -12,7 +12,7 @@ export const LINE2_AREAS: [string, boolean][] = [
 ];
 export type Line2Tab = "all" | "tonight" | "weekend" | "leave";
 export const LINE2_TABS: [Line2Tab, string][] = [["all", "전체"], ["tonight", "오늘 저녁"], ["weekend", "이번 주말"], ["leave", "연차각"]];
-export const LINE2_KINDS = ["전체", "팝업", "먹거리", "전시", "공연", "축제·시즌", "마켓", "기타"];
+export const LINE2_KINDS = ["전체", "팝업", "먹거리", "새 가게", "전시", "공연", "축제·시즌", "마켓", "기타"];
 export const LINE2_LEVELS = ["상", "상·중", "전체"];
 export const LINE2_STATUSES = ["가볼래", "다녀옴", "패스"];
 export const LINE2_SORTS: [string, string][] = [["g", "상 먼저"], ["e", "끝나는 순"], ["n", "새로 들어온 순"], ["a", "역 순서"]];
