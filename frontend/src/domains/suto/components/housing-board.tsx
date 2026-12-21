@@ -9,7 +9,7 @@ import {
 } from "../lib/housing";
 import type { SutoItem } from "../types";
 import { OwnerTools, PlainCard, type OwnerActions } from "./item-card";
-import { Check, Chips, Empty, ExtLink, Fields, RowCard, Stats, Tags } from "./parts";
+import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Stats, Tags } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
@@ -137,7 +137,7 @@ function HousingCard({ row: r, owner, today, actions }: { row: HousingRow; owner
   return (
     <RowCard stub={housingStub(r, today)}>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h3 className="text-base font-bold">{r.item.title}</h3>
+        <h3 className="text-base font-bold">{owner && <ItemId item={r.item} />}{r.item.title}</h3>
         <Tags tags={[r.region, r.type, r.cap && "분양가상한제", owner && r.ok && "알림 대상"]} />
       </div>
       <Fields

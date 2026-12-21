@@ -12,7 +12,7 @@ import {
 import type { SutoItem, SutoVerdictInput } from "../types";
 import { ItemHistory } from "./item-history";
 import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
-import { Chips, SelectBox } from "./parts";
+import { Chips, ItemId, SelectBox } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
@@ -151,6 +151,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
         <table className="w-full text-sm max-md:block">
           <thead className="bg-muted text-left max-md:hidden">
             <tr className="[&>th]:px-2 [&>th]:py-2 [&>th]:whitespace-nowrap">
+              <th>#</th>
               <th>{sortHead("title", "이벤트")}</th>
               <th>플랫폼</th>
               <th>{sortHead("value", "경품 · 당첨자 · 추정 가치")}</th>
@@ -164,7 +165,7 @@ export function LedgerBoard({ items, settings, today, actions, onSetting, onVerd
           <tbody className="max-md:block">
             {view.length === 0 && (
               <tr className="max-md:block">
-                <td colSpan={8} className="p-8 text-center text-muted-foreground max-md:block">
+                <td colSpan={9} className="p-8 text-center text-muted-foreground max-md:block">
                   {rows.length
                     ? <>{applied.map(([l]) => l).join(" · ")} 조건에 맞는 응모가 없어요. <Button size="sm" variant="link" onClick={reset} className="cursor-pointer">모두 해제</Button></>
                     : "아직 기록이 없어요. 첫 동기화 뒤에 채워집니다."}
@@ -201,6 +202,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   return (
     <>
       <tr className={cn("border-t align-top [&>td]:px-2 [&>td]:py-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0", open ? "max-md:rounded-t-lg" : "max-md:mb-2 max-md:rounded-lg")}>
+        <td className="max-md:col-span-2"><ItemId item={r.item} /></td>
         <td className="max-md:block md:min-w-44">
           <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
           <div className="text-xs text-muted-foreground">
@@ -258,7 +260,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
       </tr>
       {open && (
         <tr className="border-t max-md:mb-2 max-md:block max-md:rounded-b-lg max-md:border max-md:border-t-0">
-          <td colSpan={8} className="bg-muted/40 px-6 pt-4 pb-2 max-md:block max-md:rounded-b-lg max-md:px-3">
+          <td colSpan={9} className="bg-muted/40 px-6 pt-4 pb-2 max-md:block max-md:rounded-b-lg max-md:px-3">
             <ItemHistory item={r.item} />
           </td>
         </tr>

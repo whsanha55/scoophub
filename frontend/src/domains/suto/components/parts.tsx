@@ -1,11 +1,31 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { StubInfo } from "../lib/board";
+import type { SutoItem } from "../types";
 
 // 보드 화면이 같이 쓰는 얇은 표시 부품. 필터 상태·조건식·정렬은 보드별 파일에 둔다.
+
+// 오너 전용 항목 번호(suto_item.id). 누르면 "[suto #N] 제목" 을 복사해 클로드에 붙여넣는다(suto-event 가 sdb.py item N 으로 조회).
+export function ItemId({ item }: { item: SutoItem }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      title="클로드에 붙여넣을 한 줄 복사"
+      onClick={async () => {
+        await navigator.clipboard.writeText(`[suto #${item.id}] ${item.title || item.ext_key}`);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1200);
+      }}
+      className="mr-1.5 cursor-pointer font-mono text-xs font-normal text-muted-foreground hover:text-foreground"
+    >
+      {copied ? "복사됨" : `#${item.id}`}
+    </button>
+  );
+}
 
 export interface ChipOption {
   value: string;

@@ -10,7 +10,7 @@ import {
 } from "../lib/line2";
 import type { SutoItem } from "../types";
 import { OwnerTools, type OnSetting, type OwnerActions } from "./item-card";
-import { Check, Chips, Empty, ExtLink, Fields, RowCard, Search, SelectBox, Stats, Tags } from "./parts";
+import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Search, SelectBox, Stats, Tags } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
@@ -137,7 +137,7 @@ function Line2Card({ row: r, owner, upto, today, actions }: { row: Line2Row; own
           r.wkEve && "평일 저녁", r.wkend && "주말", r.leave && "연차각", owner && status, r.site,
         ]}
       />
-      <h3 className="text-base font-bold">{r.title}</h3>
+      <h3 className="text-base font-bold">{owner && <ItemId item={r.item} />}{r.title}</h3>
       {r.sum && <p className="text-sm">{r.sum}</p>}
       {r.pick && <p className="text-sm font-medium text-primary">{r.pick}</p>}
       <Fields

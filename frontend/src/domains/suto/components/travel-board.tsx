@@ -10,7 +10,7 @@ import {
 import type { SutoItem, SutoMarkInput } from "../types";
 import { PlainCard, type OwnerActions } from "./item-card";
 import { MarkEditor } from "./mark-editor";
-import { Chips, Empty, RowCard, SelectBox, Stats } from "./parts";
+import { Chips, Empty, ItemId, RowCard, SelectBox, Stats } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
@@ -151,7 +151,7 @@ function ProductCard({ product: p, base, avg, owner, onMark }: {
           {p.ds.map((d) => (
             <li key={d.item.id} className="space-y-1">
               <p className="text-xs text-muted-foreground">
-                {formatDay(d.dep)} ~ {formatDay(d.ret)} · 연차 {d.leave ?? "?"}일 · {formatWon(d.price1)}
+                {owner && <ItemId item={d.item} />}{formatDay(d.dep)} ~ {formatDay(d.ret)} · 연차 {d.leave ?? "?"}일 · {formatWon(d.price1)}
                 {avgOfDep(d.days) !== undefined && ` · 평균 ${formatMan(avgOfDep(d.days) ?? 0)}`}
                 {d.seats !== null && ` · 잔여 ${d.seats}석`}
               </p>
