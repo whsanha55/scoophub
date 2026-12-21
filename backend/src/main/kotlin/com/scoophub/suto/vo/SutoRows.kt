@@ -81,3 +81,6 @@ data class SutoItemPatch(
     val endDate: LocalDate?,
     val dataPatch: String?,
 )
+
+/** 보드 항목 조회 조건. statuses·q 는 응모 장부만 쓴다 */
+data class SutoItemQuery(val view: String? = null, val statuses: List<String> = emptyList(), val q: String? = null)
