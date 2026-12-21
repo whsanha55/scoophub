@@ -102,7 +102,7 @@ export function SchedulesPanel() {
                     <span>{s.crawler}</span>
                     <Badge variant="outline" className="text-xs">{s.job_id}</Badge>
                   </span>
-                  <Badge variant={s.is_active ? "default" : "secondary"}>
+                  <Badge variant={s.is_active ? "green" : "gray"}>
                     {s.is_active ? "활성" : "비활성"}
                   </Badge>
                 </CardTitle>
