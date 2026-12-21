@@ -11,7 +11,7 @@ import {
 } from "../lib/date";
 import type { SutoItem } from "../types";
 import { OwnerTools, type OnSetting, type OwnerActions } from "./item-card";
-import { Check, Chips, Empty, ExtLink, Fields, RowCard, Search, SelectBox, Stats, Tags } from "./parts";
+import { Check, Chips, Empty, ExtLink, Fields, ItemId, RowCard, Search, SelectBox, Stats, Tags } from "./parts";
 
 interface BoardProps {
   items: SutoItem[];
@@ -111,7 +111,7 @@ function DateCard({ row: r, owner, today, actions }: { row: DateRow; owner: bool
           r.unverified && "미확인", owner && status,
         ]}
       />
-      <h3 className="text-base font-bold">{r.title}</h3>
+      <h3 className="text-base font-bold">{owner && <ItemId item={r.item} />}{r.title}</h3>
       {r.benefit && <p className={cn("text-sm", r.free && "font-medium text-primary")}>{r.benefit}</p>}
       <Fields
         rows={[

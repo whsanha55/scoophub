@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatPeriod, isHttps } from "../lib/board";
 import type { SutoItem, SutoMarkInput } from "../types";
 import { MarkEditor } from "./mark-editor";
-import { ExtLink, RowCard, Tags } from "./parts";
+import { ExtLink, ItemId, RowCard, Tags } from "./parts";
 
 export interface OwnerActions {
   onMark: (id: number, input: SutoMarkInput) => Promise<string | null>;
@@ -49,6 +49,7 @@ export function PlainCard({ board, item, owner, actions }: { board: string; item
   return (
     <RowCard>
       <h3 className="font-semibold">
+        {owner && <ItemId item={item} />}
         {isHttps(item.url) ? <ExtLink href={item.url}>{item.title || item.ext_key}</ExtLink> : item.title || item.ext_key}
       </h3>
       <Tags tags={[formatPeriod(item.start_date, item.end_date), item.category, item.area]} />
