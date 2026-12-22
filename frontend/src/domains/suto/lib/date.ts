@@ -137,11 +137,16 @@ export const DATE_DEFAULT: DateFilter = {
   rush: false, noReview: false, walkin: false, hideGone: true, q: "",
 };
 
-// date-board.html:215-217. 내 상태는 서버 보기(view)로 이미 걸러져 온다 — 패스 보기면 지난 것 숨김이 패스를 가리지 않게.
+// 지금 보기에서 숨기지 않은 행. 분류·지역·테마 칩 건수도 이것으로 센다.
+// 내 상태는 서버 보기(view)로 이미 걸러져 온다 — 패스 보기면 지난 것 숨김이 패스를 가리지 않게.
 // 표시 안 함 보기에서는 방금 표시를 고른 카드를 바로 뺀다(메모만 적은 것은 남는다)
+export const dateShown = (rows: DateRow[], hideGone: boolean, today: string, view = ""): DateRow[] =>
+  rows.filter((r) => (view !== "unmarked" || !markOf(r.item)) && (!hideGone || view === "패스" || !dateGone(r, today)));
+
+// date-board.html:215-217
 export function dateView(rows: DateRow[], f: DateFilter, today: string, view = ""): DateRow[] {
   const q = f.q.trim().toLowerCase();
-  const v = rows.filter((r) => {
+  const v = dateShown(rows, f.hideGone, today, view).filter((r) => {
     return (f.cat === "전체" || r.cat === f.cat)
       && (f.region === "전체 지역" || r.region === f.region)
       && (f.theme === "전체 테마" || r.themes.includes(f.theme))
@@ -150,8 +155,6 @@ export function dateView(rows: DateRow[], f: DateFilter, today: string, view = "
       && (!f.noReview || !r.review)
       && (!f.walkin || r.walkin)
       && (!f.rush || !!r.rush)
-      && (view !== "unmarked" || !markOf(r.item))
-      && (!f.hideGone || view === "패스" || !dateGone(r, today))
       && (!q || [r.title, r.place, r.trip, r.src, r.region, r.how, r.when, r.duty, r.benefit, r.site, r.item.mark?.memo ?? ""]
         .join(" ").toLowerCase().includes(q));
   });

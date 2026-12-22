@@ -72,6 +72,30 @@ class SutoViewsTest {
     }
 
     @Test
+    fun `데이트 보기 건수는 지난 것·패스를 뺀 수도 세고, 패스 보기는 그대로 센다`() {
+        // given
+        val items = listOf(
+            item(),
+            item(data = """{"applyEnd": "2026-12-17"}"""),
+            item(data = """{"applyEnd": "2026-12-17"}""", mark = "관심"),
+            item(data = """{"applyEnd": "2026-12-17"}""", mark = "신청함"),
+            item(mark = "패스"),
+        )
+
+        // when
+        val views = SutoViews.countViews(SutoViews.viewsOf("date", owner = true, friday), items) {
+            SutoViews.isGone("date", it, friday)
+        }.associate { it.key to (it.count to it.liveCount) }
+
+        // then
+        assertThat(views).containsEntry("unmarked", 2 to 1)
+            .containsEntry("관심", 1 to 0)
+            .containsEntry("신청함", 1 to 1)
+            .containsEntry("패스", 1 to 1)
+            .containsEntry("all", 5 to 2)
+    }
+
+    @Test
     fun `2호선 오늘 저녁은 평일이면 평일 저녁, 주말이면 주말에 여는 곳이고 하 등급과 패스는 뺀다`() {
         // given
         val items = listOf(

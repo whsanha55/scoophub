@@ -50,6 +50,7 @@ export interface SutoView {
   key: string;
   label: string;
   count: number;
+  live_count: number; // 지난 것·패스를 뺀 건수(데이트만 count 와 다르다)
 }
 
 // 보드 요약: 보기 칩(첫째가 기본), 장부 상태 칩, 요약 숫자(값은 화면에 그대로)
