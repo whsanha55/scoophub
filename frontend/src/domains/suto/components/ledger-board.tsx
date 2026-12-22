@@ -254,7 +254,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
             </>
           )}
           {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
-          {r.what && <p className="line-clamp-2 text-xs" title={r.what}>{r.what}</p>}
+          {r.what && <p className="text-xs wrap-anywhere">{r.what}</p>}
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
           {canJudge(r) && <LedgerVerdict row={r} onVerdict={onVerdict} />}
         </td>
