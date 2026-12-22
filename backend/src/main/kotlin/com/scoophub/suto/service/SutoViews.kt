@@ -64,9 +64,21 @@ object SutoViews {
     }
 
     /** 기타(어느 칸에도 안 드는 항목)는 있을 때만 칩으로 보인다 */
-    fun countViews(views: List<SutoView>, items: List<SutoItemResponse>): List<SutoViewResponse> = views
-        .map { view -> SutoViewResponse(view.key, view.label, items.count(view.matches)) }
+    fun countViews(
+        views: List<SutoView>,
+        items: List<SutoItemResponse>,
+        isGone: (SutoItemResponse) -> Boolean = { false },
+    ): List<SutoViewResponse> = views
+        .map { view ->
+            val matched = items.filter(view.matches)
+            val live = if (view.key == PASS) matched.size else matched.count { !isGone(it) }
+            SutoViewResponse(view.key, view.label, matched.size, live)
+        }
         .filter { it.key != ETC || it.count > 0 }
+
+    /** 화면이 기본으로 숨기는 항목(데이트의 지난 것·패스). 다른 보드는 없다 */
+    fun isGone(board: String, item: SutoItemResponse, today: LocalDate): Boolean =
+        board == DATE && isDateGone(item, today.toString())
 
     /** 마감 지난 후보·버림과 오너가 버린 건(다시 볼 대상이 아님)은 장부에서 숨긴다 */
     fun isLedgerVisible(item: SutoItemResponse, today: LocalDate): Boolean {

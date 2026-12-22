@@ -68,6 +68,8 @@ data class SutoViewResponse(
     val key: String,
     val label: String,
     val count: Int,
+    @field:Schema(description = "지난 것·패스를 뺀 건수(데이트만 다르다). 패스 보기는 count 와 같다")
+    val liveCount: Int = count,
 )
 
 data class SutoStatResponse(

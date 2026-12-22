@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { formatDay, isHttps, markOf, naverMap, str } from "../lib/board";
 import {
   AVAIL_OPTIONS, DATE_CATS, DATE_COSTS, DATE_DEFAULT, DATE_MINS, DATE_REGIONS, DATE_SORTS, DATE_THEMES, WEEKDAYS,
-  availLabel, availOf, availSummary, availToSave, dateGone, dateStub, dateView, toDateRow, wonText,
+  availLabel, availOf, availSummary, availToSave, dateGone, dateShown, dateStub, dateView, toDateRow, wonText,
   type Avail, type DateFilter, type DateRow,
 } from "../lib/date";
 import type { SutoItem } from "../types";
@@ -29,6 +29,7 @@ export function DateBoard({ items, views, stats, settings, owner, today, actions
   const rows = useMemo(() => items.map(toDateRow), [items]);
   const [f, setF] = useState<DateFilter>(DATE_DEFAULT);
   const set = (patch: Partial<DateFilter>) => setF((prev) => ({ ...prev, ...patch }));
+  const shown = dateShown(rows, f.hideGone, today, views.loaded);
   const view = dateView(rows, f, today, views.loaded);
 
   return (
@@ -36,22 +37,22 @@ export function DateBoard({ items, views, stats, settings, owner, today, actions
       <Stats tiles={stats} />
       {owner && <AvailEditor avail={availOf(settings.avail)} today={today} onSetting={onSetting} />}
       <div className="space-y-2">
-        <ViewChips {...views} />
+        <ViewChips {...views} views={f.hideGone ? views.views.map((v) => ({ ...v, count: v.live_count })) : views.views} />
         <Chips
           label="분류"
-          options={DATE_CATS.map((c) => ({ value: c, count: c === "전체" ? rows.length : rows.filter((r) => r.cat === c).length }))}
+          options={DATE_CATS.map((c) => ({ value: c, count: c === "전체" ? shown.length : shown.filter((r) => r.cat === c).length }))}
           isOn={(v) => f.cat === v}
           onToggle={(v) => set({ cat: v })}
         />
         <Chips
           label="지역"
-          options={DATE_REGIONS.map((c) => ({ value: c, count: c === "전체 지역" ? rows.length : rows.filter((r) => r.region === c).length }))}
+          options={DATE_REGIONS.map((c) => ({ value: c, count: c === "전체 지역" ? shown.length : shown.filter((r) => r.region === c).length }))}
           isOn={(v) => f.region === v}
           onToggle={(v) => set({ region: v })}
         />
         <Chips
           label="테마"
-          options={DATE_THEMES.map((c) => ({ value: c, count: c === "전체 테마" ? rows.length : rows.filter((r) => r.themes.includes(c)).length }))}
+          options={DATE_THEMES.map((c) => ({ value: c, count: c === "전체 테마" ? shown.length : shown.filter((r) => r.themes.includes(c)).length }))}
           isOn={(v) => f.theme === v}
           onToggle={(v) => set({ theme: v })}
         />

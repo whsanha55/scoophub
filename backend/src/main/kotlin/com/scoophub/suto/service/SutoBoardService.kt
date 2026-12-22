@@ -64,7 +64,9 @@ class SutoBoardService(
         val items = loadBoard(board, month, owner).items
         val today = today()
         return SutoBoardSummaryResponse(
-            views = SutoViews.countViews(SutoViews.viewsOf(board, owner, today), items),
+            views = SutoViews.countViews(SutoViews.viewsOf(board, owner, today), items) {
+                SutoViews.isGone(board, it, today)
+            },
             statuses = if (board == SutoViews.LEDGER) SutoViews.ledgerStatuses(items) else emptyList(),
             stats = SutoViews.statsOf(board, items, owner, today),
         )

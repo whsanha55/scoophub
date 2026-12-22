@@ -118,6 +118,11 @@ test("데이트: 마감순은 신청 마감 → 방문 시작 → 방문 끝, �
     item({ id: 6, data: { applyEnd: "2026-12-20" }, mark: mark("패스") }),
   ].map(date.toDateRow);
   assert.deepEqual(date.dateView(rows, date.DATE_DEFAULT, TODAY).map((r) => r.item.id), [3, 2, 1, 5]);
+  // 칩 건수도 같은 행으로 센다. 숨김을 끄면 전부, 패스 보기는 패스를 가리지 않는다
+  const shown = (hideGone, view) => date.dateShown(rows, hideGone, TODAY, view).map((r) => r.item.id);
+  assert.deepEqual(shown(true), [1, 2, 3, 5]);
+  assert.deepEqual(shown(false), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(shown(true, "패스"), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(date.dateStub(rows[1], TODAY), { big: "D-7", small: "신청 마감", sub: "12/25(금)", hot: false });
   assert.equal(date.dateStub(date.toDateRow(item({ data: { applyEnd: "2026-12-24" } })), TODAY).hot, true); // D-6 = 7일 안
   assert.deepEqual(date.dateStub(rows[0], TODAY), { big: "진행 중", small: "끝", sub: "12/31(목)" });

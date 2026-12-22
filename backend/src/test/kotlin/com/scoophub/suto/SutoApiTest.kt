@@ -271,7 +271,7 @@ class SutoApiTest @Autowired constructor(
     fun `데이트는 표시 안 한 것이 기본 보기이고 공개 조회는 전체 하나다`() {
         // given
         fixtures.saveItem("date", "plain")
-        fixtures.saveMark(fixtures.saveItem("date", "liked"), "관심")
+        fixtures.saveMark(fixtures.saveItem("date", "liked", data = """{"visitEnd": "2020-01-01"}"""), "관심")
 
         // when / then
         mockMvc.get("/api/suto/owner/boards/date/items") { header("Authorization", superBearer) }.andExpect {
@@ -285,6 +285,8 @@ class SutoApiTest @Autowired constructor(
         mockMvc.get("/api/suto/owner/boards/date/summary") { header("Authorization", superBearer) }.andExpect {
             jsonPath("$.data.views[0].key") { value("unmarked") }
             jsonPath("$.data.views[0].count") { value(1) }
+            jsonPath("$.data.views[?(@.key == 'all')].count") { value(contains(2)) }
+            jsonPath("$.data.views[?(@.key == 'all')].live_count") { value(contains(1)) }
             jsonPath("$.data.stats[?(@.label == '관심·신청')].value") { value(contains("1")) }
         }
         mockMvc.get("/api/suto/boards/date/summary").andExpect {
