@@ -195,7 +195,7 @@ export function useSutoBoard(board: string, month: string, query: SutoItemQuery,
   const saveSetting = (settingKey: string, value: unknown) => run(() => putSetting(settingKey, value));
 
   // 보기·월이 바뀌면 새 응답이 올 때까지 직전 목록을 그대로 보인다(보드 필터가 풀리지 않게).
-  // 표시를 바꾼 항목은 다음 조회 때 보기에서 빠진다(누르자마자 사라지지 않게).
+  // 표시를 바꾼 항목은 다음 조회 때 보기에서 빠진다(누르자마자 사라지지 않게). 데이트의 표시 안 함 보기만 dateView 가 바로 뺀다.
   const current = state.key === url;
   return {
     data: state.data,
