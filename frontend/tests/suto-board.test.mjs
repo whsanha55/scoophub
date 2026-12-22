@@ -124,6 +124,18 @@ test("데이트: 마감순은 신청 마감 → 방문 시작 → 방문 끝, �
   assert.deepEqual(date.dateStub(date.toDateRow(item({})), TODAY), { big: "상시" });
 });
 
+test("데이트: 표시 안 함 보기는 표시를 고르면 바로 빼고 메모만 있으면 남긴다", () => {
+  const rows = [
+    item({ id: 1 }),
+    item({ id: 2, mark: mark(null, { memo: "토요일" }) }),
+    ...["관심", "봇 신청", "신청함", "확정", "다녀옴", "패스"].map((s, i) => item({ id: 3 + i, mark: mark(s) })),
+  ].map(date.toDateRow);
+  const ids = (view, f = {}) => date.dateView(rows, { ...date.DATE_DEFAULT, ...f }, TODAY, view).map((r) => r.item.id);
+  assert.deepEqual(ids("unmarked"), [1, 2]);
+  assert.deepEqual(ids("unmarked", { hideGone: false }), [1, 2]);
+  assert.deepEqual(ids("all"), [1, 2, 3, 4, 5, 6, 7]);
+});
+
 test("여행: 상품을 묶어 최저가 출발을 대표로, 가격순 기본, 연차로 거른다(패스 출발은 서버 보기가 뺀다)", () => {
   const dep = (id, key, dep, price1, leave) =>
     item({ id, ext_key: `${key}|${dep}`, start_date: dep, category: "에어텔", area: "오사카", data: { price1, leave, days: 3, nation: "일본" } });

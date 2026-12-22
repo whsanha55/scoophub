@@ -137,7 +137,8 @@ export const DATE_DEFAULT: DateFilter = {
   rush: false, noReview: false, walkin: false, hideGone: true, q: "",
 };
 
-// date-board.html:215-217. 내 상태는 서버 보기(view)로 이미 걸러져 온다 — 패스 보기면 지난 것 숨김이 패스를 가리지 않게
+// date-board.html:215-217. 내 상태는 서버 보기(view)로 이미 걸러져 온다 — 패스 보기면 지난 것 숨김이 패스를 가리지 않게.
+// 표시 안 함 보기에서는 방금 표시를 고른 카드를 바로 뺀다(메모만 적은 것은 남는다)
 export function dateView(rows: DateRow[], f: DateFilter, today: string, view = ""): DateRow[] {
   const q = f.q.trim().toLowerCase();
   const v = rows.filter((r) => {
@@ -149,6 +150,7 @@ export function dateView(rows: DateRow[], f: DateFilter, today: string, view = "
       && (!f.noReview || !r.review)
       && (!f.walkin || r.walkin)
       && (!f.rush || !!r.rush)
+      && (view !== "unmarked" || !markOf(r.item))
       && (!f.hideGone || view === "패스" || !dateGone(r, today))
       && (!q || [r.title, r.place, r.trip, r.src, r.region, r.how, r.when, r.duty, r.benefit, r.site, r.item.mark?.memo ?? ""]
         .join(" ").toLowerCase().includes(q));
