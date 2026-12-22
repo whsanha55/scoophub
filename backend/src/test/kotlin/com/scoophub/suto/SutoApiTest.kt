@@ -236,11 +236,14 @@ class SutoApiTest @Autowired constructor(
 
     @Test
     fun `응모 장부 요약은 보기·상태 칩 건수와 응모 수를 장부 전체로 센다`() {
-        // given: 마감 지난 넘김은 할 일이 아니고, 마감 지난 후보는 장부에서 숨는다
+        // given: 마감 지난 넘김은 할 일이 아니고, 마감 지난 후보·버림과 오너가 버린 건은 장부에서 숨는다
         val yesterday = today.minusDays(1)
         fixtures.saveItem("suto", "todo", data = """{"status": "넘김", "end": "${today.plusDays(1)}"}""")
         fixtures.saveItem("suto", "late", data = """{"status": "넘김", "end": "$yesterday"}""")
         fixtures.saveItem("suto", "cand", data = """{"status": "후보", "end": "$yesterday"}""")
+        fixtures.saveItem("suto", "drop", data = """{"status": "버림", "end": "$today", "what": "버림(앱 설치 필요)"}""")
+        fixtures.saveItem("suto", "drop-late", data = """{"status": "버림", "end": "$yesterday"}""")
+        fixtures.saveItem("suto", "drop-owner", data = """{"status": "버림", "end": "$today", "what": "버림(오너 안 함)"}""")
         fixtures.saveItem(
             "suto",
             "ask",
@@ -254,7 +257,10 @@ class SutoApiTest @Autowired constructor(
             jsonPath("$.data.views[0].count") { value(1) }
             jsonPath("$.data.views[?(@.key == 'wonask')].count") { value(contains(1)) }
             jsonPath("$.data.views[?(@.key == 'cand')].count") { value(contains(0)) }
+            jsonPath("$.data.views[?(@.key == 'drop')].count") { value(contains(1)) }
+            jsonPath("$.data.views[?(@.key == 'all')].count") { value(contains(4)) }
             jsonPath("$.data.views[?(@.key == 'etc')]") { isEmpty() }
+            jsonPath("$.data.statuses[?(@.key == '버림')].count") { value(contains(1)) }
             jsonPath("$.data.statuses[?(@.key == '넘김')].count") { value(contains(2)) }
             jsonPath("$.data.stats[*].label") { value(contains("응모 오늘", "7일", "전체")) }
             jsonPath("$.data.stats[*].value") { value(contains("1", "2", "2")) }

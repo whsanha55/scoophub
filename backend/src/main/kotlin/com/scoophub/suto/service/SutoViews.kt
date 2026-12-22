@@ -32,8 +32,8 @@ object SutoViews {
 
     private val LEDGER_STATUSES = listOf("후보", "응모완료", "넘김", "보류", "확인 필요", "당첨", "낙첨", "확인 불가", "버림")
 
-    // 버림은 수집기가 DB 에 안 올려 칩에서 뺀다
-    private val LEDGER_CHIP_STATUSES = LEDGER_STATUSES - "버림"
+    // 버림은 전체 보기에 섞지 않고 버림 보기·상태 칩으로만 본다
+    private const val DROPPED = "버림"
 
     // 응모한 건(발표 결과와 상관없이)
     private val DONE = listOf("응모완료", "확인 필요", "당첨", "낙첨", "확인 불가")
@@ -68,15 +68,17 @@ object SutoViews {
         .map { view -> SutoViewResponse(view.key, view.label, items.count(view.matches)) }
         .filter { it.key != ETC || it.count > 0 }
 
-    /** 마감 지난 후보는 장부에서 숨긴다 */
+    /** 마감 지난 후보·버림과 오너가 버린 건(다시 볼 대상이 아님)은 장부에서 숨긴다 */
     fun isLedgerVisible(item: SutoItemResponse, today: LocalDate): Boolean {
+        val status = item.data.str("status")
         val end = item.data.str("end")
-        return !(item.data.str("status") == "후보" && end.isNotEmpty() && end < today.toString())
+        val isOver = status in listOf("후보", DROPPED) && end.isNotEmpty() && end < today.toString()
+        return !isOver && !(status == DROPPED && "오너" in item.data.str("what"))
     }
 
     /** 응모 장부 상태 칩 건수(여러 개 골라 status= 로 조회) */
     fun ledgerStatuses(items: List<SutoItemResponse>): List<SutoViewResponse> =
-        LEDGER_CHIP_STATUSES.map { s -> SutoViewResponse(s, s, items.count { it.data.str("status") == s }) }
+        LEDGER_STATUSES.map { s -> SutoViewResponse(s, s, items.count { it.data.str("status") == s }) }
 
     fun hasLedgerStatus(item: SutoItemResponse, statuses: List<String>): Boolean = item.data.str("status") in statuses
 
@@ -118,7 +120,8 @@ object SutoViews {
             SutoView("win", "당첨") { status(it) == "당첨" },
             SutoView("lost", "낙첨") { status(it) == "낙첨" },
             SutoView("cand", "후보") { status(it) == "후보" },
-            SutoView(ALL, "전체") { status(it) in LEDGER_CHIP_STATUSES },
+            SutoView("drop", DROPPED) { status(it) == DROPPED },
+            SutoView(ALL, "전체") { status(it) in LEDGER_STATUSES && status(it) != DROPPED },
             SutoView(ETC, "기타") { status(it) !in LEDGER_STATUSES },
         )
     }
