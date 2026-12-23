@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { countBy, formatDay, isHttps, naverMap } from "../lib/board";
 import {
   HOUSING_HEADINGS, HOUSING_TABS, areaText, eok, housingDefault, housingPass, housingStub, pubKind, rangeOf,
-  regionMatch, regionOptions, toHousingRow, type HousingFilter, type HousingRow, type HousingTab,
+  regionMatch, regionOptions, supplyText, toHousingRow, type HousingFilter, type HousingRow, type HousingTab,
 } from "../lib/housing";
 import type { SutoItem } from "../types";
 import { OwnerTools, PlainCard, type OwnerActions } from "./item-card";
@@ -153,12 +153,22 @@ function HousingCard({ row: r, owner, today, actions }: { row: HousingRow; owner
         rows={[
           ["접수", when],
           ["위치", r.addr && <>{r.addr}{mapQuery && <> <ExtLink href={naverMap(mapQuery)}>네이버 지도</ExtLink></>}</>],
-          ["공급", [r.units && `${r.units}세대`, r.builder].filter(Boolean).join(" · ")],
+          ["공급", [supplyText(r), r.builder].filter(Boolean).join(" · ")],
           ["전용면적", areaText(r)],
           ["분양가", prices],
+          ["전세금·보증금", r.rent],
           ["발표 · 계약", [r.result && `발표 ${formatDay(r.result)}`, r.contract && `계약 ${formatDay(r.contract)}`].filter(Boolean).join(" · ")],
         ]}
       />
+      {r.lines.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">공고문 요약</summary>
+          <ul className="mt-1 list-disc space-y-1 pl-5 break-words">
+            {r.lines.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <p className="mt-1 text-xs text-muted-foreground">자동 요약입니다. (p.N)은 공고문 쪽 번호이니 신청 전 원문을 확인하세요.</p>
+        </details>
+      )}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {isHttps(r.item.url) && <ExtLink href={r.item.url}>{sourceLabel}</ExtLink>}
         {isHttps(r.pdf) && <ExtLink href={r.pdf}>모집공고문</ExtLink>}
