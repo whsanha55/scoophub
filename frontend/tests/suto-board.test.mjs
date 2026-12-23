@@ -64,6 +64,20 @@ test("청약: 무순위 기본은 수도권, 접수 날짜 칸은 D-n·접수 �
   assert.equal(housing.eok("44,831"), "4.48억");
 });
 
+test("청약: 공고문에서 읽은 전세금·요약, 예비입주자 모집은 단지 전체 세대수와 구분해 보인다", () => {
+  const [a, b, c] = [
+    item({ id: 1, category: "pub", data: { units: 823, rent: "전세금 2.55억 ~ 13.88억 (p.11)", lines: ["자격 (p.14)", 3] } }),
+    item({ id: 2, category: "pub", data: { units: 1024, wait: 228 } }),
+    item({ id: 3, category: "pub" }),
+  ].map(housing.toHousingRow);
+  assert.equal(housing.supplyText(a), "823세대");
+  assert.equal(a.rent, "전세금 2.55억 ~ 13.88억 (p.11)");
+  assert.deepEqual(a.lines, ["자격 (p.14)"]);
+  assert.equal(housing.supplyText(b), "예비입주자 228명 모집 (단지 전체 1024세대)");
+  assert.equal(housing.supplyText(c), "");
+  assert.deepEqual([c.rent, c.lines], ["", []]);
+});
+
 test("청약: 알림 기준만은 ok 로 거른다(공개 조회에는 ok 가 없어 오너만 쓴다)", () => {
   const [a, b] = [item({ id: 1, category: "sale", data: { ok: true } }), item({ id: 2, category: "sale" })].map(housing.toHousingRow);
   const f = { ...housing.housingDefault("sale"), ok: true };

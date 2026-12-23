@@ -1,5 +1,5 @@
 import type { SutoItem } from "../types";
-import { daysBetween, formatDay, num, str, type StubInfo } from "./board";
+import { daysBetween, formatDay, num, str, strList, type StubInfo } from "./board";
 
 // 청약 달력 — 아티팩트 ipo-board.html 을 옮김. 컬럼 매핑은 suto-event boards/housing.json
 // (sec→category, region→area, name→title, start→start_date, end→end_date).
@@ -33,6 +33,9 @@ export interface HousingRow {
   contract: string;
   addr: string;
   units: string;
+  wait: number | null; // 예비입주자만 뽑는 공고의 모집 인원(units 는 단지 전체 세대수)
+  rent: string; // 전세금·보증금 범위(공고문에서 읽은 글)
+  lines: string[]; // 공고문 요약
   prices: HousingPrice[];
   pdf: string;
   amin: number | null;
@@ -60,6 +63,9 @@ export function toHousingRow(item: SutoItem): HousingRow {
     contract: str(d.contract),
     addr: str(d.addr),
     units: str(d.units),
+    wait: num(d.wait),
+    rent: str(d.rent),
+    lines: strList(d.lines),
     prices: prices.flatMap((p) =>
       p && typeof p === "object" ? [{ type: str(p.type), price: str(p.price), movein: str(p.movein) }] : [],
     ),
@@ -99,6 +105,12 @@ export function areaText(row: HousingRow): string {
   if (row.amax === null) return "";
   const r = (v: number) => String(Number(v.toFixed(1)));
   return `${row.amin === null || row.amin === row.amax ? "" : `${r(row.amin)} ~ `}${r(row.amax)}㎡`;
+}
+
+export function supplyText(row: HousingRow): string {
+  const units = row.units && `${row.units}세대`;
+  if (row.wait === null) return units;
+  return `예비입주자 ${row.wait}명 모집${units && ` (단지 전체 ${units})`}`;
 }
 
 export interface HousingFilter {
