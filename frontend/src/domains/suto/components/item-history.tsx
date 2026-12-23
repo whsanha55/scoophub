@@ -52,7 +52,7 @@ export function ItemHistory({ item }: { item: SutoItem }) {
                     {c.after && <span className="font-semibold">{c.after}</span>}
                   </p>
                   {c.long && (
-                    <p className="mt-1 line-clamp-2 rounded-md border bg-background px-2 py-1.5 text-xs md:ml-[78px]" title={c.long}>{c.long}</p>
+                    <p className="mt-1 rounded-md border bg-background px-2 py-1.5 text-xs wrap-anywhere md:ml-[78px]">{c.long}</p>
                   )}
                 </div>
               ))}
