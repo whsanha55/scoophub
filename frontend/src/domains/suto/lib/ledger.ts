@@ -23,8 +23,13 @@ const DECISIONS: [Decision, string][] = [["did", "내가 했어요"], ["skip", "
 const CAND_DECISIONS: [Decision, string][] = [["skip", "제외"]];
 const REDO_DECISIONS: [Decision, string][] = [["did", "내가 했어요"], ["bot", "봇이 해 줘"], ["skip", "안 볼래요"]];
 
+// 플랫폼 빠른 필터(전체 / 인스타 / 인스타 외). 선택 상자와 같은 값(LedgerFilter.platform) 하나를 쓴다
+export const INSTA = "인스타그램";
+export const NOT_INSTA = "인스타 외"; // 유튜브·블로그·홈페이지 등과 빈 값
+
 export interface LedgerRow {
   item: SutoItem;
+  order: number | null; // 봇이 몇 번째로 응모할지(후보만, withBotOrder)
   wrId: string;
   title: string;
   host: string;
@@ -58,6 +63,7 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
   const o = obj(d.owner);
   return {
     item,
+    order: null,
     wrId: item.ext_key,
     title: item.title,
     host: str(d.host),
@@ -83,6 +89,13 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
     owner: { win: str(o.win), why: str(o.why), due: str(o.due), at: str(o.at) },
     synced: !o.at || o.at === obj(d.led).sync,
   };
+}
+
+// 설정 suto/order(봇이 처리할 순서의 ext_key 배열)에서 후보의 순번. 순서 규칙은 자동화에만 둔다(docs/suto-contract.md)
+export function withBotOrder(rows: LedgerRow[], order: unknown): LedgerRow[] {
+  if (!Array.isArray(order)) return rows;
+  const ranks = new Map(order.map((id, i) => [String(id), i + 1]));
+  return rows.map((r) => (r.status === "후보" ? { ...r, order: ranks.get(r.wrId) ?? null } : r));
 }
 
 // 오너 판정(당첨·낙첨·미정)은 응모한 건에만 — 미정은 봇 판정으로 되돌림
@@ -131,20 +144,20 @@ export function overdue(r: LedgerRow, today: string): number | null {
   return n !== null && n > 0 ? n : null;
 }
 
-export type LedgerSortKey = "title" | "value" | "status" | "at" | "end" | "result" | "ann";
+export type LedgerSortKey = "order" | "title" | "value" | "status" | "at" | "end" | "result" | "ann";
 
 // 보기를 고를 때의 정렬. 없으면 응모일 최신순
 export const LEDGER_VIEW_SORTS: Record<string, [LedgerSortKey, 1 | -1]> = {
   todo: ["end", 1], // 마감 가까운 순
   unseen: ["ann", 1], // 오래된 것(발표일이 이른 것) 먼저
-  cand: ["value", -1], // 봇이 처리하는 순서(가치 큰 순)에 가깝게
+  cand: ["order", 1], // 봇이 응모하는 순서
 };
 export const LEDGER_SORT: [LedgerSortKey, 1 | -1] = ["at", -1];
 
 export interface LedgerFilter {
   statuses: string[]; // 상태 칩(서버 조회). 비면 보기로 조회
   cat: string; // 오너 할 일 종류를 누르면 그 종류만(ledger.html:314)
-  platform: string;
+  platform: string; // 플랫폼 하나 또는 NOT_INSTA
   when: string;
   q: string; // 서버 검색(상태·기간 상관없이 전체에서)
   sortKey: LedgerSortKey;
@@ -162,7 +175,7 @@ function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
   if (!LEDGER_STATUSES.includes(r.status)) return false;
   if (f.q.trim()) return true;
   if (f.cat && catOf(r) !== f.cat) return false;
-  if (f.platform && r.platform !== f.platform) return false;
+  if (f.platform === NOT_INSTA ? r.platform === INSTA : f.platform && r.platform !== f.platform) return false;
   const a = atDay(r);
   const w = f.when;
   if (w === "a1" && a !== t) return false;
@@ -176,16 +189,21 @@ function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
   return true;
 }
 
+// 실제로 쓰는 정렬: 봇 순서를 아는 행이 없으면(설정 없음) 가치 큰 순
+export const ledgerSortOf = (rows: LedgerRow[], f: LedgerFilter): [LedgerSortKey, 1 | -1] =>
+  f.sortKey === "order" && !rows.some((r) => r.order !== null) ? ["value", -1] : [f.sortKey, f.sortDir];
+
 // ledger.html:338-341 정렬: 빈 값은 방향과 상관없이 뒤로, 같으면 나중에 들어온 것 먼저
 export function ledgerView(rows: LedgerRow[], f: LedgerFilter, today: string): LedgerRow[] {
-  const val = (r: LedgerRow): string | number => r[f.sortKey] ?? "";
+  const [sortKey, sortDir] = ledgerSortOf(rows, f);
+  const val = (r: LedgerRow): string | number => r[sortKey] ?? "";
   return rows.filter((r) => pass(r, f, today)).sort((a, b) => {
     const x = val(a);
     const y = val(b);
     if (x === y) return b.item.id - a.item.id;
     if (x === "") return 1;
     if (y === "") return -1;
-    return (x > y ? 1 : -1) * f.sortDir;
+    return (x > y ? 1 : -1) * sortDir;
   });
 }
 

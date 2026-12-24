@@ -32,6 +32,7 @@
 | 설정 `<board>/fields` | sdb(쓸 때마다 `boards/<board>.json`) | 없음(화면은 안 씀) |
 | 설정 `suto/req`(장부 스위치 요청) | 웹 | sdb `get suto req`(run.py settings) |
 | 설정 `suto/now`(스위치 현재값·`ig_next` 등) | sdb `setting suto now --no-history` | 웹 |
+| 설정 `suto/order`(후보를 봇이 응모할 순서의 `ext_key` 배열, 앞이 먼저) | sdb `setting suto order --no-history`(run.py ledger) | 웹(후보 정렬·순번. 순서 규칙은 해석하지 않음) |
 | 설정 `suto/state.*`(자동화 상태, 이력 안 남김) | sdb `state-set` | sdb `state`. 웹은 해석하지 않음 |
 | 설정 `date/avail`(오너 가능 일정) | 웹 | sdb `get date avail`(데이트 봇 신청) |
 | 설정 `line2/seen_upto`(여기까지 봤어요) | 웹 | 웹 |

@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TONE, isHttps, toneOf } from "../lib/board";
 import {
-  DECISION_LABELS, IG_STEP, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
-  LEDGER_WHEN, dday, decisionsFor, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerView,
-  switchState, sutoUrl, todoGroups, toLedgerRow, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
+  DECISION_LABELS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
+  LEDGER_WHEN, dday, decisionsFor, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
+  switchState, sutoUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
 import { ItemHistory } from "./item-history";
@@ -35,9 +35,9 @@ const SEARCH_DELAY_MS = 300;
 
 // 응모 장부(오너 전용): 오너 할 일(서버 기본 보기)이 기본, 마감 가까운 순. 60건씩 더 보기.
 // 보기·상태 칩·검색은 누를 때 그 행만 서버에서 받고(건수는 요약 API), 플랫폼·기간·종류·정렬은 받은 행 안에서 거른다.
-// 위에서부터 요약 숫자·검색·보기(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
+// 위에서부터 요약 숫자·검색·보기·플랫폼(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
 export function LedgerBoard({ items, summary, current, onQuery, settings, today, actions, onSetting, onVerdict }: BoardProps) {
-  const rows = useMemo(() => items.map(toLedgerRow), [items]);
+  const rows = useMemo(() => withBotOrder(items.map(toLedgerRow), settings.order), [items, settings.order]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
   const [viewKey, setViewKey] = useState(""); // 누른 보기("" = 서버 기본 보기)
   const [typed, setTyped] = useState(""); // 검색 입력. 멈추면 f.q 로 옮겨 서버에 묻는다
@@ -70,7 +70,12 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
   const view = ledgerView(rows, f, today);
   // 상태가 없는 항목(웹에서 직접 넣은 항목 등)은 기타 보기로 받아 표 아래 단순 카드로 보인다
   const others = rows.filter((r) => !LEDGER_STATUSES.includes(r.status));
-  const platforms = [...new Set(rows.map((r) => r.platform).filter(Boolean))].sort();
+  // 고른 플랫폼이 이 보기에 없어도 선택 상자가 "전체"로 보이지 않게 넣어 둔다
+  const platforms = [...new Set([INSTA, f.platform, ...rows.map((r) => r.platform)])].filter((p) => p && p !== NOT_INSTA).sort();
+  const anyPlatform = ledgerView(rows, { ...f, platform: "" }, today);
+  const instaCount = anyPlatform.filter((r) => r.platform === INSTA).length;
+  const [sortKey, sortDir] = ledgerSortOf(rows, f);
+  const hasOrder = rows.some((r) => r.order !== null);
 
   // 보기 칩: 그 보기를 받고 그 보기의 정렬로, 켜진 것을 다시 누르면 기본 보기로
   const pick = (key: string) => {
@@ -84,11 +89,16 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
     setTyped("");
     set({ cat: "", q: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] });
   };
+  // 검색 중에는 다른 조건을 안 쓰니, 플랫폼을 고르면 검색을 푼다(보기·상태 칩과 같게)
+  const setPlatform = (platform: string) => {
+    setTyped("");
+    set({ q: "", platform });
+  };
   const sortBy = (k: LedgerSortKey) =>
-    set({ sortKey: k, sortDir: f.sortKey === k ? (f.sortDir === 1 ? -1 : 1) : k === "title" || k === "status" ? 1 : -1 });
+    set({ sortKey: k, sortDir: sortKey === k ? (sortDir === 1 ? -1 : 1) : k === "order" || k === "title" || k === "status" ? 1 : -1 });
   const sortHead = (k: LedgerSortKey, label: string) => (
     <button type="button" onClick={() => sortBy(k)} className="cursor-pointer font-semibold hover:underline" aria-label={`${label} 기준 정렬`}>
-      {label}{f.sortKey === k ? (f.sortDir === 1 ? " ↑" : " ↓") : ""}
+      {label}{sortKey === k ? (sortDir === 1 ? " ↑" : " ↓") : ""}
     </button>
   );
 
@@ -98,7 +108,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
     : [
         ...(f.statuses.length
           ? [[`상태=${f.statuses.join("·")}`, () => set({ statuses: [] })] as [string, () => void]]
-          : viewKey ? [[`보기=${views.find((v) => v.key === viewKey)?.label ?? viewKey}`, reset] as [string, () => void]] : []),
+          : viewKey ? [[`보기=${views.find((v) => v.key === viewKey)?.label ?? viewKey}`, () => pick(viewKey)] as [string, () => void]] : []),
         ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
         ...(f.when ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
@@ -134,7 +144,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <SelectBox label="플랫폼" value={f.platform} options={[["", "플랫폼 전체"], ...platforms.map((p): [string, string] => [p, p])]} onChange={(platform) => set({ platform })} />
+              <SelectBox label="플랫폼" value={f.platform} options={[["", "플랫폼 전체"], [NOT_INSTA, NOT_INSTA], ...platforms.map((p): [string, string] => [p, p])]} onChange={setPlatform} />
               <SelectBox label="기간" value={f.when} options={LEDGER_WHEN} onChange={(when) => set({ when })} />
             </div>
           </div>
@@ -149,8 +159,21 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
           onToggle={pick}
         />
       </div>
+      <div className="max-md:[&_button]:min-h-10">
+        <Chips
+          label="플랫폼"
+          options={[
+            { value: "", label: "전체", count: q ? undefined : anyPlatform.length },
+            { value: INSTA, label: "인스타", count: q ? undefined : instaCount },
+            { value: NOT_INSTA, count: q ? undefined : anyPlatform.length - instaCount },
+          ]}
+          isOn={(p) => !q && f.platform === p}
+          onToggle={setPlatform}
+        />
+      </div>
+      {/* 일괄 결정이 플랫폼·기간으로 가려진 건까지 처리하지 않게, 보이는 행으로만 묶는다 */}
       {current === "todo" && !q && (
-        <TodoBar groups={todoGroups(rows)} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
+        <TodoBar groups={todoGroups(ledgerView(rows, { ...f, cat: "" }, today))} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {applied.length > 0 && <span className="text-muted-foreground">적용 중</span>}
@@ -162,13 +185,14 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
         ))}
         <span className="tabular-nums"><b>{view.length.toLocaleString("ko-KR")}</b>건 <span className="text-muted-foreground">/ {rows.length.toLocaleString("ko-KR")}</span></span>
         {applied.length > 0 && <Button size="sm" variant="link" onClick={reset} className="cursor-pointer">모두 해제</Button>}
+        {hasOrder && sortKey !== "order" && <Button size="sm" variant="outline" onClick={() => sortBy("order")} className="cursor-pointer max-md:h-9">봇 순서로 정렬</Button>}
       </div>
       {/* 표의 최소 폭이 바깥(사이드바 옆 본문)을 밀어 페이지가 넘치지 않게, 폭 계산에서 빼고 이 안에서만 가로 스크롤한다 */}
       <div className="md:overflow-x-auto md:rounded-lg md:border md:[contain:inline-size]">
         <table className="w-full text-sm max-md:block">
           <thead className="bg-muted text-left max-md:hidden">
             <tr className="[&>th]:px-2 [&>th]:py-2 [&>th]:whitespace-nowrap">
-              <th>#</th>
+              <th>{hasOrder ? sortHead("order", "봇 순서") : "#"}</th>
               <th>{sortHead("title", "이벤트")}</th>
               <th>플랫폼</th>
               <th>{sortHead("value", "경품 · 당첨자 · 추정 가치")}</th>
@@ -220,7 +244,10 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   return (
     <>
       <tr className={cn("border-t align-top [&>td]:px-2 [&>td]:py-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:border max-md:bg-card max-md:p-3 max-md:[&>td]:p-0", open ? "max-md:rounded-t-lg" : "max-md:mb-2 max-md:rounded-lg")}>
-        <td className="max-md:col-span-2"><ItemId item={r.item} /></td>
+        <td className="max-md:col-span-2">
+          <ItemId item={r.item} />
+          {r.order !== null && <span className="text-xs whitespace-nowrap tabular-nums md:block">봇 {r.order}번째</span>}
+        </td>
         <td className="max-md:block md:min-w-44">
           <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
           <div className="text-xs text-muted-foreground">
