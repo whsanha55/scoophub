@@ -12,6 +12,7 @@ import {
   Calculator,
   Activity,
   CalendarDays,
+  MessageSquareQuote,
 } from "lucide-react";
 import {
   Sidebar,
@@ -39,6 +40,7 @@ const navItems = [
   { title: "사는곳", href: "/where-to-live", icon: Home },
   { title: "날씨", href: "/weather", icon: Cloud },
   { title: "이벤트 보드", href: "/suto", icon: CalendarDays },
+  { title: "Toneforge", href: "/toneforge", icon: MessageSquareQuote },
   { title: "게임", href: "/game", icon: Gamepad2 },
   { title: "계산기", href: "/calculators", icon: Calculator },
   { title: "시스템 관리", href: "/system", icon: Wrench },
@@ -46,13 +48,14 @@ const navItems = [
 
 function AppSidebar() {
   const pathname = usePathname();
-  // 비로그인(user=null)은 '시스템 관리'를 숨김. '핫딜'은 개인 추천 피드라, '사는곳'은 관리자 전용 개인 도구라
+  // 비로그인(user=null)은 '시스템 관리'를 숨김. '핫딜'은 개인 추천 피드라, '사는곳'·'Toneforge'는 관리자 전용 개인 도구라
   // 관리자에게만 노출.
   const { user } = useAuth();
   const visibleNavItems = navItems.filter((item) => {
     if (item.href === "/system") return Boolean(user);
     if (item.href === "/hotdeal") return Boolean(user?.is_super);
     if (item.href === "/where-to-live") return Boolean(user?.is_super);
+    if (item.href === "/toneforge") return Boolean(user?.is_super);
     return true;
   });
 
