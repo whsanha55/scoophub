@@ -227,6 +227,31 @@ test("미발표 행의 발표일 N일 지남: 오늘 − 발표일, 발표일이
   assert.deepEqual(ledger.ledgerView(unseen, { ...ledger.LEDGER_DEFAULT, sortKey, sortDir }, TODAY).map((r) => r.item.id), [0, 1, 2, 4]);
 });
 
+test("장부 후보: 봇 순서(설정 order)대로, 목록에 없는 후보는 맨 뒤. 설정이 없거나 배열이 아니면 가치 큰 순", () => {
+  const rows = [["a", 100], ["b", 300], ["c", null], ["d", 200]]
+    .map(([ext_key, value], i) => ledger.toLedgerRow(item({ id: i, ext_key, data: { status: "후보", value } })));
+  const [sortKey, sortDir] = ledger.LEDGER_VIEW_SORTS.cand;
+  const keys = (order, dir = sortDir) =>
+    ledger.ledgerView(ledger.withBotOrder(rows, order), { ...ledger.LEDGER_DEFAULT, sortKey, sortDir: dir }, TODAY).map((r) => r.wrId);
+  assert.deepEqual(keys(["c", "gone", "a", "d"]), ["c", "a", "d", "b"]);
+  assert.deepEqual(keys(["c", "gone", "a", "d"], -1), ["d", "a", "c", "b"]);
+  for (const none of [undefined, null, {}, "a", []]) assert.deepEqual(keys(none), ["b", "d", "a", "c"]);
+  // 순번은 목록의 위치 그대로, 후보에만
+  assert.deepEqual(ledger.withBotOrder(rows, ["c", "gone", "a"]).map((r) => r.order), [3, null, 1, null]);
+  const done = ledger.toLedgerRow(item({ ext_key: "a", data: { status: "응모완료" } }));
+  assert.equal(ledger.withBotOrder([done], ["a"])[0].order, null);
+});
+
+test("장부 플랫폼 필터: 인스타 / 인스타 외(빈 값 포함) / 플랫폼 하나", () => {
+  const rows = ["인스타그램", "유튜브", "", "네이버 블로그"]
+    .map((platform, i) => ledger.toLedgerRow(item({ id: i, data: { status: "응모완료", platform } })));
+  const ids = (platform) => ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, platform }, TODAY).map((r) => r.item.id).sort();
+  assert.deepEqual(ids(""), [0, 1, 2, 3]);
+  assert.deepEqual(ids(ledger.INSTA), [0]);
+  assert.deepEqual(ids(ledger.NOT_INSTA), [1, 2, 3]);
+  assert.deepEqual(ids("유튜브"), [1]);
+});
+
 test("장부 검색: 서버가 찾아 온 행은 할 일 종류·기간·플랫폼과 상관없이 다 보인다", () => {
   const rows = [
     { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" },
