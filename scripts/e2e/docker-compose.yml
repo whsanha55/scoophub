@@ -21,7 +21,7 @@ services:
       retries: 30
 
   stub:
-    image: wiremock/wiremock:3.13.1
+    image: wiremock/wiremock:3.13.3
     # JDK HttpClient 의 평문 HTTP/2 업그레이드(h2c)가 WireMock 과 맞지 않아 끈다. 운영 외부 API 는 HTTPS 다
     command: ["--disable-banner", "--disable-http2-plain"]
     ports:
