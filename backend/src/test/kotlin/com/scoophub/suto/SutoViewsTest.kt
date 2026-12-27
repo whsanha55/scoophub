@@ -44,6 +44,21 @@ class SutoViewsTest {
         SutoViews.statsOf(board, items, owner = true, today).associate { it.label to it.value }
 
     @Test
+    fun `장부 폰 대기는 오너 할 일이 아니고 전체 보기와 상태 칩에 나온다`() {
+        // given
+        val items = listOf("넘김", "보류", "폰 대기").map { item(data = """{"status": "$it"}""") }
+
+        // when
+        val ledgerViews = SutoViews.viewsOf("suto", owner = true, friday)
+        val views = SutoViews.countViews(ledgerViews, items).associate { it.key to it.count }
+        val statuses = SutoViews.ledgerStatuses(items).associate { it.key to it.count }
+
+        // then
+        assertThat(views).contains(entry("todo", 2), entry("all", 3)).doesNotContainKey("etc")
+        assertThat(statuses).contains(entry("폰 대기", 1))
+    }
+
+    @Test
     fun `데이트 7일 안 신청 마감은 오늘부터 6일 뒤까지, 패스는 뺀다`() {
         // given
         val items = listOf(
