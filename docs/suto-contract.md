@@ -40,6 +40,8 @@
 | 설정 `travel/base`(공개) | 이관 때 들어간 값. 지금 쓰는 코드 없음 | 웹 |
 | `suto_item_history`·`suto_setting_history` | 트리거만(V58·V61). `history_skip_keys` 키는 안 남김(suto: `win.look`·`win.seen`·`led`) | 웹(항목 이력) |
 
+장부 상태 "폰 대기"는 서브폰 스위치(`suto/req`·`suto/now` 의 `phone_off`)가 꺼져 봇이 못 끝낸 건입니다. 오너 할 일에는 안 넣고, 스위치를 켜면 봇이 이어서 합니다. `phone_off` 는 연결이 끊기면 봇도 끄지만(이유는 `suto/now` 의 `phone_why`), 켜는 것은 오너만 합니다.
+
 장부 상태 "확인 필요"는 화면이 `data.win.state` 로만 나눠 보여 줍니다(상태 값은 그대로): `당첨 확인 요청` → 보기 "당첨 확인", `의심` → "의심", 그 밖(`확인 필요` — 발표를 못 찾음) → "미발표".
 
 ## 참고

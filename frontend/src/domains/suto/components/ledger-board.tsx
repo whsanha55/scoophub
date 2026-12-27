@@ -357,7 +357,7 @@ function TodoBar({ groups, cat, onCat, onMark }: {
   );
 }
 
-// ledger.html:368-379 결정 버튼: 대상 행(넘김·보류·후보·다시 볼 버림)에만. 고르면 다음 회차가 처리할 요청(대기)이 된다.
+// ledger.html:368-379 결정 버튼: 대상 행(넘김·보류·폰 대기·후보·다시 볼 버림)에만. 고르면 다음 회차가 처리할 요청(대기)이 된다.
 function LedgerDecision({ row: r, today, onMark }: { row: LedgerRow; today: string; onMark: OwnerActions["onMark"] }) {
   const decisions = decisionsFor(r, today);
   const mark = r.item.mark;
@@ -472,16 +472,17 @@ function LedgerSettings({ now: nowValue, req: reqValue, onSetting }: { now: unkn
   return (
     <details className="relative">
       <summary className="flex h-10 cursor-pointer list-none items-center gap-1 rounded-md border px-3 text-sm whitespace-nowrap hover:bg-muted [&::-webkit-details-marker]:hidden">
-        ⚙<span className="max-sm:hidden"> 인스타 {ig.on ? "켜짐" : "꺼짐"}{next ? ` · ${next.replace("다음 묶음", "다음")}` : ""}</span>
+        ⚙<span className="max-sm:hidden"> 인스타 {ig.on ? "켜짐" : "꺼짐"}{next ? ` · ${next.replace("다음 묶음", "다음")}` : ""}{switchState("phone_off", now, req).on ? "" : " · 서브폰 꺼짐"}</span>
         {anyPending && <span className="size-2 rounded-full bg-tone-orange-fg" aria-label="반영 대기 있음" />}
       </summary>
     <section aria-label="설정 — 바꾸면 다음 회차에 반영" className="absolute right-0 z-20 mt-1 flex w-[min(36rem,calc(100vw-2rem))] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-popover p-3 text-sm shadow-lg">
       {LEDGER_SWITCHES.map(([key, label, tip]) => {
         const { on, pending } = switchState(key, now, req);
-        const why = typeof now.ig_why === "string" && now.ig_why ? ` · ${now.ig_why}` : "";
+        const off = key === "ig_paused" ? now.ig_why : key === "phone_off" ? now.phone_why : null; // 꺼진 이유
+        const why = typeof off === "string" && off ? ` · ${off}` : "";
         const state = pending
           ? `다음 회차에 ${on ? "켜져요" : "꺼져요"}`
-          : on ? `켜짐${key === "ig_paused" ? igNextText(now, at) : ""}` : `꺼짐${key === "ig_paused" ? why : ""}`;
+          : on ? `켜짐${key === "ig_paused" ? igNextText(now, at) : ""}` : `꺼짐${why}`;
         return (
           <button
             key={key}

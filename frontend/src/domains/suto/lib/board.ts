@@ -21,7 +21,7 @@ export const TONE: Record<string, Tone> = {
   관심: "purple", 가볼래: "purple",
   후보: "blue", 응모완료: "blue", "봇 신청": "blue", 신청함: "blue", 예약함: "blue", "접수 예정": "blue",
   당첨: "green", 확정: "green", 다녀옴: "green", 무료: "green", "공공·무료": "green",
-  "오너 할 일": "orange", 넘김: "orange", 보류: "orange", "확인 필요": "orange", "당첨 확인": "orange", 의심: "orange", 미발표: "orange", "오늘 접수": "orange",
+  "오너 할 일": "orange", 넘김: "orange", 보류: "orange", "폰 대기": "blue", "확인 필요": "orange", "당첨 확인": "orange", 의심: "orange", 미발표: "orange", "오늘 접수": "orange",
   낙첨: "pink",
   패스: "gray", 버림: "gray", "확인 불가": "gray", "지난 것": "gray",
 };

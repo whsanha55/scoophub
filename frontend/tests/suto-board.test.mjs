@@ -178,10 +178,11 @@ test("장부: 처음 정렬은 오너 할 일 보기의 마감 가까운 순(마
   assert.equal(ledger.sutoUrl(rows[0]), "https://www.suto.co.kr/cpevent/1");
 });
 
-test("장부: 결정 버튼은 넘김·보류·후보·다시 볼 버림에만, 후보는 제외 하나", () => {
+test("장부: 결정 버튼은 넘김·보류·폰 대기·후보·다시 볼 버림에만, 후보는 제외 하나", () => {
   const row = (status, extra = {}, m = null) => ledger.toLedgerRow(item({ data: { status, ...extra }, mark: m }));
   const keys = (r) => ledger.decisionsFor(r, TODAY)?.map(([k, label]) => `${k}:${label}`) ?? null;
   assert.deepEqual(keys(row("넘김")), ["did:내가 했어요", "skip:안 할래요", "bot:봇이 해 줘"]);
+  assert.deepEqual(keys(row("폰 대기")), ["did:내가 했어요", "skip:안 할래요"]);
   assert.deepEqual(keys(row("후보")), ["skip:제외"]);
   assert.deepEqual(keys(row("버림", { end: "2026-12-30", what: "봇 규칙" })), ["did:내가 했어요", "bot:봇이 해 줘", "skip:안 볼래요"]);
   assert.equal(keys(row("버림", { end: "2026-12-30", what: "오너가 버림" })), null);
@@ -294,6 +295,10 @@ test("장부 스위치: 반영 안 된 요청이면 요청값으로 '다음 회�
   assert.deepEqual(ledger.switchState("tag_off", now, { tag_off: { v: true, at: "t2" } }), { on: false, pending: true });
   assert.deepEqual(ledger.switchState("tag_off", now, { tag_off: { v: true, at: "t1" } }), { on: true, pending: false });
   assert.deepEqual(ledger.switchState("ig_paused", now, { ig_paused: { v: false, at: "t3" } }), { on: true, pending: false });
+  // 연결이 끊겨 저절로 꺼진 서브폰: 옛 요청(반영됨)은 무시하고 꺼짐, 새로 켜면 반영 대기
+  const cut = { phone_off: true, applied: { phone_off: "p1" } };
+  assert.deepEqual(ledger.switchState("phone_off", cut, { phone_off: { v: false, at: "p1" } }), { on: false, pending: false });
+  assert.deepEqual(ledger.switchState("phone_off", cut, { phone_off: { v: false, at: "p2" } }), { on: true, pending: true });
 });
 
 test("장부 다음 인스타 묶음: 30분씩 쌓이고, 지난 시각이면 지금부터, 지났으면 '곧'", () => {

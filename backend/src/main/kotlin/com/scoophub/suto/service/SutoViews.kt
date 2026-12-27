@@ -30,7 +30,7 @@ object SutoViews {
     private const val ETC = "etc"
     private const val PASS = "패스"
 
-    private val LEDGER_STATUSES = listOf("후보", "응모완료", "넘김", "보류", "확인 필요", "당첨", "낙첨", "확인 불가", "버림")
+    private val LEDGER_STATUSES = listOf("후보", "응모완료", "넘김", "보류", "폰 대기", "확인 필요", "당첨", "낙첨", "확인 불가", "버림")
 
     // 버림은 전체 보기에 섞지 않고 버림 보기·상태 칩으로만 본다
     private const val DROPPED = "버림"

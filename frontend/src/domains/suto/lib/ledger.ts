@@ -5,7 +5,7 @@ import { addDays, daysBetween, num, str } from "./board";
 // (id→ext_key, link→url, type→category). 마감·발표 날짜는 data 에 있다.
 
 // 보기·상태 칩·검색은 서버가 거른다(SutoViews.kt). 여기는 받은 행 안의 2차 필터·정렬·표시만.
-export const LEDGER_STATUSES = ["후보", "응모완료", "넘김", "보류", "확인 필요", "당첨", "낙첨", "확인 불가", "버림"];
+export const LEDGER_STATUSES = ["후보", "응모완료", "넘김", "보류", "폰 대기", "확인 필요", "당첨", "낙첨", "확인 불가", "버림"];
 const DONE = ["응모완료", "확인 필요", "당첨", "낙첨", "확인 불가"]; // 응모한 건(발표 결과와 상관없이)
 export const LEDGER_PAGE = 60;
 
@@ -213,6 +213,7 @@ export function decisionsFor(r: LedgerRow, today: string): [Decision, string][] 
   if (r.status === "후보") return CAND_DECISIONS;
   if (r.status === "버림") return isRedo(r, today) || decided ? REDO_DECISIONS : null;
   if (r.status === "넘김" || r.status === "보류") return DECISIONS;
+  if (r.status === "폰 대기") return DECISIONS.slice(0, 2); // 서브폰을 켜면 봇이 알아서 이어서 하니 "봇이 해 줘"는 없음
   return null;
 }
 
@@ -223,6 +224,7 @@ export type LedgerNow = Record<string, unknown> & { applied?: Record<string, str
 export const LEDGER_SWITCHES: [key: string, label: string, tip: string][] = [
   ["tag_off", "친구 태그", "끄면: 친구 태그가 필수인 이벤트는 봇이 응모하지 않고 '오너 할 일'(디스코드 카드 + 슈투 임시저장)로 넘겨요. 주최 계정 태그나 태그가 필요 없는 이벤트는 그대로 응모해요. 켜면 다시 지인 1명을 태그해 응모해요. 디스코드에 '태그 꺼'/'태그 켜'라고 써도 돼요."],
   ["ig_paused", "인스타 응모", ""],
+  ["phone_off", "서브폰", "끄면: 문자 인증·카톡·인스타 앱이 필요한 응모는 '폰 대기'로 두고 문자·카톡 확인도 쉬어요. 켜면 폰 대기 건을 이어서 응모해요. 폰 연결이 끊기면 저절로 꺼지고, 다시 꽂아도 직접 켜야 해요."],
 ];
 export const IG_STEP = 1800; // 30분
 
