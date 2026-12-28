@@ -122,7 +122,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
         <input
           type="search"
           value={typed}
-          placeholder="검색 — 상태·기간 상관없이 전체에서"
+          placeholder="검색(글자·#번호) — 상태·기간 상관없이 전체에서"
           aria-label="검색"
           onChange={(e) => setTyped(e.target.value)}
           className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
