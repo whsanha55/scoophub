@@ -42,6 +42,7 @@
 | 설정 `travel/avg`(공개) | sdb `setting travel avg --public` | 웹 |
 | 설정 `travel/base`(공개) | 이관 때 들어간 값. 지금 쓰는 코드 없음 | 웹 |
 | `suto_item_history`·`suto_setting_history` | 트리거만(V58·V61). `history_skip_keys` 키는 안 남김(suto: `win.look`·`win.seen`·`led`) | 웹(항목 이력) |
+| `suto_phone_notice`(서브폰 알림 기록, V64. 보드가 아님) | sdb `phone-put`·`phone-done`(suto-event phone.py. 넣기·상태만, 지우지 않음) | sdb `phone-todo`, 웹 `/suto/phone`(오너만, 조회만) |
 
 장부 상태 "폰 대기"는 서브폰 스위치(`suto/req`·`suto/now` 의 `phone_off`)가 꺼져 봇이 못 끝낸 건입니다. 오너 할 일에는 안 넣고, 스위치를 켜면 봇이 이어서 합니다. `phone_off` 는 연결이 끊기면 봇도 끄지만(이유는 `suto/now` 의 `phone_why`), 켜는 것은 오너만 합니다.
 

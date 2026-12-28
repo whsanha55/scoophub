@@ -18,7 +18,7 @@ import type {
 // 오너 API 가 401(로그인 만료)·403 이면 서버 문구 대신 이 안내를 보인다.
 export const LOGIN_REQUIRED = "오너 로그인 후 볼 수 있습니다";
 
-async function request<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
+export async function request<T>(url: string, init: RequestInit | undefined, fallback: string): Promise<T> {
   const res = await fetch(url, init);
   if (res.status === 401 || res.status === 403) throw new Error(LOGIN_REQUIRED);
   const body = (await res.json().catch(() => null)) as
@@ -89,7 +89,7 @@ interface SummaryState {
   error: string | null;
 }
 
-const queryString = (params: Record<string, string | undefined>) => {
+export const queryString = (params: Record<string, string | undefined>) => {
   const entries = Object.entries(params).filter((e): e is [string, string] => !!e[1]);
   return entries.length ? `?${new URLSearchParams(entries)}` : "";
 };
