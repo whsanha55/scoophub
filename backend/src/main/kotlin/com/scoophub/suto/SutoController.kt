@@ -82,7 +82,8 @@ class SutoController(
     }
 
     @Operation(
-        summary = "오너 보드 항목 (표시·비공개 설정 포함, 응모 장부도). 응모 장부는 q(전체 검색) > status(상태 칩, 쉼표) > view 순",
+        summary = "오너 보드 항목 (표시·비공개 설정 포함, 응모 장부도). " +
+            "응모 장부는 q(전체 검색, 항목 번호도) > status(상태 칩, 쉼표) > view 순",
     )
     @SuperOnly
     @GetMapping("/api/suto/owner/boards/{board}/items")

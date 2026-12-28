@@ -44,6 +44,9 @@ object SutoViews {
     private const val LINE2_LEVELS = "상·중"
     private val MAN = BigDecimal(10_000)
 
+    // 항목 번호 검색어: "757801", "#757801", 화면의 번호를 눌러 복사한 "[suto #757801] 제목"
+    private val ITEM_ID = Regex("""#?(\d+)|\[suto #(\d+)].*""")
+
     /** 공개 조회는 표시가 없어 표시로 나누는 보드는 '전체' 하나다 */
     fun viewsOf(board: String, owner: Boolean, today: LocalDate): List<SutoView> {
         val t = today.toString()
@@ -94,9 +97,11 @@ object SutoViews {
 
     fun hasLedgerStatus(item: SutoItemResponse, statuses: List<String>): Boolean = item.data.str("status") in statuses
 
-    /** 장부 검색: 상태·기간과 상관없이 상태가 있는 행 전체에서 */
+    /** 장부 검색: 상태·기간과 상관없이 상태가 있는 행 전체에서. 항목 번호는 정확히 같을 때만, 상태가 없는 행도 찾는다 */
     fun isLedgerFound(item: SutoItemResponse, q: String): Boolean {
         val needle = q.trim().lowercase()
+        val id = ITEM_ID.matchEntire(needle)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+        if (id == item.id.toString()) return true
         val text = listOf(item.title, item.data.str("host"), item.data.str("prize"), item.data.str("what"))
         return item.data.str("status") in LEDGER_STATUSES && text.joinToString(" ").lowercase().contains(needle)
     }

@@ -19,6 +19,7 @@ class SutoViewsTest {
 
     private fun item(
         extKey: String = "k",
+        id: Long = 1,
         category: String? = null,
         area: String? = null,
         start: String? = null,
@@ -26,7 +27,7 @@ class SutoViewsTest {
         data: String = "{}",
         mark: String? = null,
     ) = SutoItemResponse(
-        id = 1,
+        id = id,
         extKey = extKey,
         isManual = false,
         title = extKey,
@@ -56,6 +57,43 @@ class SutoViewsTest {
         // then
         assertThat(views).contains(entry("todo", 2), entry("all", 3)).doesNotContainKey("etc")
         assertThat(statuses).contains(entry("폰 대기", 1))
+    }
+
+    @Test
+    fun `장부 검색은 항목 번호를 숫자·#숫자·복사한 글로 찾고 상태가 없는 행도 나온다`() {
+        // given
+        val items = listOf(
+            item(id = 757801, data = """{"status": "낙첨"}"""),
+            item(id = 757802, data = """{"status": "낙첨"}"""),
+            item(id = 757803),
+        )
+        val search = { q: String -> items.filter { SutoViews.isLedgerFound(it, q) }.map { it.id } }
+
+        // when / then
+        listOf("757801", "#757801", " #757801 ", "[suto #757801]", "[suto #757801] 커피 이벤트").forEach {
+            assertThat(search(it)).describedAs(it).containsExactly(757801L)
+        }
+        assertThat(search("#757803")).containsExactly(757803L)
+    }
+
+    @Test
+    fun `장부 검색은 번호 일부로는 찾지 않고 글자 검색은 그대로 한다`() {
+        // given
+        val items = listOf(
+            item(id = 757801, extKey = "커피 이벤트", data = """{"status": "넘김"}"""),
+            item(id = 2, data = """{"status": "낙첨", "prize": "상품권 7578원"}"""),
+            item(id = 3, data = """{"status": "후보", "host": "Coffee 757801"}"""),
+            item(id = 4, extKey = "커피 상태 없음"),
+        )
+        val search = { q: String -> items.filter { SutoViews.isLedgerFound(it, q) }.map { it.id } }
+
+        // when / then
+        assertThat(search("7578")).containsExactly(2L, 3L)
+        assertThat(search("#7578")).isEmpty()
+        assertThat(search("7578011")).isEmpty()
+        assertThat(search("757801")).containsExactly(757801L, 3L)
+        assertThat(search("커피")).containsExactly(757801L)
+        assertThat(search("coffee")).containsExactly(3L)
     }
 
     @Test
