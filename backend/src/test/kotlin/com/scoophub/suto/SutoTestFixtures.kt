@@ -14,6 +14,7 @@ class SutoTestFixtures(private val jdbcClient: JdbcClient) {
             "suto_item",
             "suto_board_error",
             "suto_board_setting",
+            "suto_phone_notice",
         ).forEach { jdbcClient.sql("DELETE FROM $it").update() }
         jdbcClient.sql(
             "UPDATE suto_board SET hidden = FALSE, updated_at = NULL, is_public = (board <> 'suto')",
@@ -56,6 +57,21 @@ class SutoTestFixtures(private val jdbcClient: JdbcClient) {
             "INSERT INTO suto_board_setting (board, key, value, is_public) VALUES (:board, :key, CAST(:value AS jsonb), :isPublic)",
         ).param("board", board).param("key", key).param("value", value).param("isPublic", isPublic).update()
     }
+
+    fun savePhoneNotice(key: String, app: String, body: String, receivedAt: String, state: String = "대기"): Long =
+        jdbcClient.sql(
+            """
+            INSERT INTO suto_phone_notice (notice_key, app, sender, body, received_at, state)
+            VALUES (:key, :app, '보낸이', :body, CAST(:receivedAt AS timestamptz), :state)
+            RETURNING id
+            """,
+        ).param("key", key)
+            .param("app", app)
+            .param("body", body)
+            .param("receivedAt", receivedAt)
+            .param("state", state)
+            .query(Long::class.java)
+            .single()
 
     fun historyOf(itemId: Long): List<Map<String, Any?>> = jdbcClient.sql(
         "SELECT before::text AS before, after::text AS after, changed_by FROM suto_item_history WHERE item_id = :id ORDER BY id",

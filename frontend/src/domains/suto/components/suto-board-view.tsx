@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -14,6 +12,7 @@ import { DateBoard } from "./date-board";
 import { HousingBoard } from "./housing-board";
 import { LedgerBoard } from "./ledger-board";
 import { Line2Board } from "./line2-board";
+import { SutoNav } from "./suto-nav";
 import { TravelBoard } from "./travel-board";
 
 const LEDGER = "suto";
@@ -70,23 +69,7 @@ export function SutoBoardView({ board }: { board: string }) {
 
   return (
     <div className="space-y-4">
-      <nav aria-label="보드 바로가기" className="flex gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none] md:flex-wrap">
-        {boards.map((b) => (
-          <Link
-            key={b.board}
-            href={`/suto/${b.board}`}
-            aria-current={b.board === board ? "page" : undefined}
-            className={cn(
-              "shrink-0 cursor-pointer rounded-full border px-3 py-1 text-sm whitespace-nowrap transition-colors duration-200",
-              b.board === board ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-              b.hidden && "opacity-60",
-            )}
-          >
-            {b.title}
-            {owner && (b.error_count ?? 0) > 0 && <Badge variant="destructive" className="ml-1">{b.error_count}</Badge>}
-          </Link>
-        ))}
-      </nav>
+      <SutoNav current={board} boards={boards} owner={owner} />
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-bold">{view.data?.title ?? (board === LEDGER ? "응모 장부" : "보드")}</h1>

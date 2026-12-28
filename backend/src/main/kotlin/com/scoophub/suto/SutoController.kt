@@ -14,11 +14,13 @@ import com.scoophub.suto.dto.SutoItemResponse
 import com.scoophub.suto.dto.SutoMarkRequest
 import com.scoophub.suto.dto.SutoMarkResponse
 import com.scoophub.suto.dto.SutoOwnerBoardResponse
+import com.scoophub.suto.dto.SutoPhoneNoticeResponse
 import com.scoophub.suto.dto.SutoSettingRequest
 import com.scoophub.suto.dto.SutoSettingResponse
 import com.scoophub.suto.dto.SutoVerdictRequest
 import com.scoophub.suto.service.SutoBoardService
 import com.scoophub.suto.service.SutoOwnerService
+import com.scoophub.suto.service.SutoPhoneService
 import com.scoophub.suto.vo.SutoItemQuery
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -43,6 +45,7 @@ import java.time.YearMonth
 class SutoController(
     private val boardService: SutoBoardService,
     private val ownerService: SutoOwnerService,
+    private val phoneService: SutoPhoneService,
     private val clock: Clock,
 ) {
 
@@ -166,6 +169,18 @@ class SutoController(
     fun getErrors(@PathVariable board: String): ApiResponse<List<SutoErrorResponse>> {
         val errors = boardService.findErrors(board)
         return ApiResponse.ok(errors, ResponseMeta(clock.instant(), total = errors.size))
+    }
+
+    @Operation(summary = "서브폰 알림 기록 (받은 시각 최신부터 50건씩, before = 앞 쪽의 마지막 id, q 는 앱·보낸 사람·방·본문)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/phone-notices")
+    fun getPhoneNotices(
+        @RequestParam(required = false) state: String?,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) before: Long?,
+    ): ApiResponse<List<SutoPhoneNoticeResponse>> {
+        val notices = phoneService.findNotices(state, q, before)
+        return ApiResponse.ok(notices, ResponseMeta(clock.instant(), returned = notices.size))
     }
 
     private fun itemsResponse(body: SutoBoardItemsResponse) =

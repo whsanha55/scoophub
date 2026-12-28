@@ -5,6 +5,7 @@ import com.scoophub.suto.vo.SutoErrorRow
 import com.scoophub.suto.vo.SutoHistoryRow
 import com.scoophub.suto.vo.SutoItemRow
 import com.scoophub.suto.vo.SutoMarkRow
+import com.scoophub.suto.vo.SutoPhoneNoticeRow
 import com.scoophub.suto.vo.SutoSettingRow
 import io.swagger.v3.oas.annotations.media.Schema
 import tools.jackson.databind.JsonNode
@@ -178,6 +179,35 @@ data class SutoHistoryResponse(
 data class SutoErrorResponse(val id: Long, val source: String, val message: String, val occurredAt: Instant) {
     companion object {
         fun from(row: SutoErrorRow) = SutoErrorResponse(row.id, row.source, row.message, row.occurredAt)
+    }
+}
+
+data class SutoPhoneNoticeResponse(
+    val id: Long,
+    @field:Schema(description = "문자 | MMS | 카톡 | 인스타, 그 밖은 패키지 이름", example = "문자")
+    val app: String,
+    @field:Schema(description = "보낸 사람·번호. 앱 알림은 제목")
+    val sender: String,
+    @field:Schema(description = "카톡 단체방 이름(없으면 빈 글)")
+    val room: String,
+    val body: String,
+    val receivedAt: Instant,
+    @field:Schema(description = "대기(아직 안 정함) | 보냄(디스코드) | 안 보냄", example = "보냄")
+    val state: String,
+    @field:Schema(description = "보냄·안 보냄으로 정한 이유")
+    val reason: String,
+) {
+    companion object {
+        fun from(row: SutoPhoneNoticeRow) = SutoPhoneNoticeResponse(
+            id = row.id,
+            app = row.app,
+            sender = row.sender,
+            room = row.room,
+            body = row.body,
+            receivedAt = row.receivedAt,
+            state = row.state,
+            reason = row.reason,
+        )
     }
 }
 

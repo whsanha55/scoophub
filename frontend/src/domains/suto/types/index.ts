@@ -93,3 +93,15 @@ export interface SutoMarkInput {
   memo?: string;
   data?: Record<string, unknown>; // 기존 data 에 합친다(데이트 calReq 등)
 }
+
+// 서브폰 알림 기록 한 줄(오너 전용). 앱을 모르면 app 은 패키지 이름
+export interface SutoPhoneNotice {
+  id: number;
+  app: string;
+  sender: string;
+  room: string;
+  body: string;
+  received_at: string;
+  state: "대기" | "보냄" | "안 보냄"; // 디스코드로 보냈는지. 대기 = 자동화가 아직 안 정함
+  reason: string;
+}
