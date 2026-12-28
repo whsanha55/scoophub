@@ -8,7 +8,7 @@ import { TONE, isHttps, toneOf } from "../lib/board";
 import {
   DECISION_LABELS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
   LEDGER_WHEN, dday, decisionsFor, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
-  switchState, sutoUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
+  switchState, titleUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
 import { ItemHistory } from "./item-history";
@@ -240,6 +240,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   const endSoon = endD === "오늘" || /^D-[1-3]$/.test(endD); // 마감 3일 안: 주황
   const resultD = dday(r.result, today);
   const late = overdue(r, today);
+  const href = titleUrl(r);
   const lateText = late && `발표일 ${late}일 지남${r.annEst ? "(마감+14일 추정)" : ""}`;
   return (
     <>
@@ -249,11 +250,14 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
           {r.order !== null && <span className="text-xs whitespace-nowrap tabular-nums md:block">봇 {r.order}번째</span>}
         </td>
         <td className="max-md:block md:min-w-44">
-          <a href={sutoUrl(r)} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
+          {href
+            ? <a href={href} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium hover:underline">{r.title || r.wrId}</a>
+            : <span className="font-medium">{r.title || r.wrId}</span>}
           <div className="text-xs text-muted-foreground">
             {r.host}
             {isHttps(r.link) && <> · <a href={r.link} target="_blank" rel="noopener noreferrer" className="cursor-pointer text-primary hover:underline">응모 페이지 ↗</a></>}
           </div>
+          <div className="text-xs text-muted-foreground">수집: {r.src}</div>
           <Button size="xs" variant="outline" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1.5 cursor-pointer">
             {open ? "변경 이력 접기" : "변경 이력"}
           </Button>
@@ -282,6 +286,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
           )}
           {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
           {r.what && <p className="text-xs wrap-anywhere">{r.what}</p>}
+          {r.announce && <p className="text-xs wrap-anywhere text-muted-foreground">발표 방법{r.status === "후보" && "(응모 때 확인)"}: {r.announce}</p>}
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
           {canJudge(r) && <LedgerVerdict row={r} onVerdict={onVerdict} />}
         </td>

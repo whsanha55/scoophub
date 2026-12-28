@@ -27,6 +27,8 @@ const REDO_DECISIONS: [Decision, string][] = [["did", "내가 했어요"], ["bot
 export const INSTA = "인스타그램";
 export const NOT_INSTA = "인스타 외"; // 유튜브·블로그·홈페이지 등과 빈 값
 
+export const SUTO_SRC = "슈투";
+
 export interface LedgerRow {
   item: SutoItem;
   order: number | null; // 봇이 몇 번째로 응모할지(후보만, withBotOrder)
@@ -35,6 +37,8 @@ export interface LedgerRow {
   host: string;
   platform: string;
   link: string;
+  src: string; // 수집한 곳. data.src 가 없으면 슈투
+  announce: string; // 발표하는 곳·방법(data.ann). 후보는 수집 초안, 응모한 건은 봇이 원문에서 확인한 것
   task: string;
   what: string;
   prize: string;
@@ -53,7 +57,7 @@ export interface LedgerRow {
   ann: string; // 발표일 — 없으면 마감일+14일 추정(suto-event wins.py 와 같게)
   annEst: boolean;
   owner: { win: string; why: string; due: string; at: string };
-  synced: boolean; // 오너 판정을 자동화가 슈투 응모함에 반영했는지(data.led.sync)
+  synced: boolean; // 오너 판정을 자동화가 슈투 응모함에 반영했는지(data.led.sync). 슈투 밖에서 모은 건은 응모함이 없어 늘 true
 }
 
 export function toLedgerRow(item: SutoItem): LedgerRow {
@@ -69,6 +73,8 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
     host: str(d.host),
     platform: str(d.platform),
     link: item.url ?? "",
+    src: str(d.src) || SUTO_SRC,
+    announce: str(d.ann),
     task: str(d.task),
     what: str(d.what),
     prize: str(d.prize),
@@ -87,7 +93,7 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
     ann: str(d.result) || (str(d.end) && addDays(str(d.end), 14)),
     annEst: !str(d.result) && !!str(d.end),
     owner: { win: str(o.win), why: str(o.why), due: str(o.due), at: str(o.at) },
-    synced: !o.at || o.at === obj(d.led).sync,
+    synced: !!str(d.src) || !o.at || o.at === obj(d.led).sync,
   };
 }
 
@@ -102,8 +108,9 @@ export function withBotOrder(rows: LedgerRow[], order: unknown): LedgerRow[] {
 export const VERDICTS = ["당첨", "낙첨", "미정"] as const;
 export const canJudge = (r: LedgerRow): boolean => DONE.includes(r.status);
 
-// ledger.html:346 슈투 글 링크(원래 주소는 일부 행에만 있어 글 번호로 만든다)
-export const sutoUrl = (r: LedgerRow): string => `https://www.suto.co.kr/cpevent/${encodeURIComponent(r.wrId)}`;
+// ledger.html:346 제목 링크. 슈투에서 모은 건은 슈투 글(원래 주소는 일부 행에만 있어 글 번호로 만든다), 그 밖은 원래 주소. 열 주소가 없으면 ""
+export const titleUrl = (r: LedgerRow): string =>
+  r.src === SUTO_SRC ? `https://www.suto.co.kr/cpevent/${encodeURIComponent(r.wrId)}` : /^https?:\/\//.test(r.link) ? r.link : "";
 
 // ledger.html:214 봇 규칙으로 버린 마감 전 건 — 오너가 다시 볼 대상
 export const isRedo = (r: LedgerRow, today: string): boolean =>

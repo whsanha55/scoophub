@@ -175,7 +175,16 @@ test("장부: 처음 정렬은 오너 할 일 보기의 마감 가까운 순(마
   const rows = [row(1, "넘김", "2026-12-30"), row(2, "넘김", "2026-12-20"), row(3, "보류", ""), row(4, "", "2026-12-19")].map(ledger.toLedgerRow);
   assert.deepEqual(ledger.ledgerView(rows, ledger.LEDGER_DEFAULT, TODAY).map((r) => r.item.id), [2, 1, 3]);
   assert.deepEqual(ledger.LEDGER_VIEW_SORTS.todo, [ledger.LEDGER_DEFAULT.sortKey, ledger.LEDGER_DEFAULT.sortDir]);
-  assert.equal(ledger.sutoUrl(rows[0]), "https://www.suto.co.kr/cpevent/1");
+});
+
+test("장부: 제목은 슈투에서 모은 건만 슈투 글로, 그 밖은 원래 주소로 열고 수집한 곳·발표 방법을 읽는다", () => {
+  const row = (url, data) => ledger.toLedgerRow(item({ ext_key: "1", url, data: { status: "후보", ...data } }));
+  const suto = row("https://a.kr/1", {});
+  assert.deepEqual([suto.src, suto.announce, ledger.titleUrl(suto)], ["슈투", "", "https://www.suto.co.kr/cpevent/1"]);
+  const other = row("https://a.kr/1", { src: "한푼줍줍", ann: "2027-01-08 고정 댓글" });
+  assert.deepEqual([other.src, other.announce, ledger.titleUrl(other)], ["한푼줍줍", "2027-01-08 고정 댓글", "https://a.kr/1"]);
+  assert.equal(ledger.titleUrl(row(null, { src: "한푼줍줍" })), "");
+  assert.equal(ledger.titleUrl(row("javascript:alert(1)", { src: "한푼줍줍" })), "");
 });
 
 test("장부: 결정 버튼은 넘김·보류·폰 대기·후보·다시 볼 버림에만, 후보는 제외 하나", () => {
@@ -199,6 +208,7 @@ test("장부: 오너 판정은 응모한 행에만, 반영 여부는 data.led.sy
   assert.equal(row({ status: "당첨", owner: o }).synced, false);
   assert.equal(row({ status: "당첨", owner: o, led: { sync: o.at } }).synced, true);
   assert.equal(row({ status: "응모완료" }).synced, true);
+  assert.equal(row({ status: "당첨", owner: o, src: "한푼줍줍" }).synced, true); // 슈투 응모함이 없는 건
   assert.deepEqual(row({ status: "당첨", owner: o, win: { state: "당첨", due: "12/20" } }).owner, o);
   assert.equal(row({ status: "당첨", win: { state: "당첨", due: "12/20" } }).winDue, "12/20");
 });

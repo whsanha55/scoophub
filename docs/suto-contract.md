@@ -20,6 +20,8 @@
 | `suto_board_error` | sdb(`--error`·`error`·쓰기 실패) | 웹(오너) |
 | `suto_item` 행·공통 컬럼(title·url·category·area·날짜·`removed_at`) | sdb `replace`·`merge`·`hide`, 웹 삭제(`removed_at`) | 웹 · sdb `dump`·`todo` |
 | `suto_item.data` 수집 필드(보드마다 `boards/<board>.json` fields) | sdb | 웹 |
+| `data.src`(응모 장부, 수집한 곳. 없으면 슈투) | sdb `merge`(run.py ledger) | 웹(표시, 제목 링크를 슈투 글로 할지 원래 주소로 할지) |
+| `data.ann`(응모 장부, 발표하는 곳·방법. 응모 전에는 수집 초안, 응모한 뒤에는 원문에서 확인한 것) | sdb `merge`(run.py ledger) | 웹(표시만) |
 | `data.led`(응모 장부 원본: 한 일·남긴 글·처리 주체·`box`·`sync` 등) | sdb `merge --keep-hidden`(run.py `led_write`) | sdb `led`. 웹은 해석하지 않고 `led.sync` 만 오너 판정 반영 대기 표시에 씀(보드 항목 API 는 `led` 에서 `sync` 만 내림) |
 | `data.win`(당첨 후보 판정) | sdb `merge`(wins.py·run.py). 웹 판정 "미정"이 지움 | 웹 · sdb `led` |
 | `data.owner`(오너 판정 `{win, why, due, at}`) | 웹 `PUT …/items/{id}/verdict`(이때 `data.status` 도 바꿈). 예외: sdb `merge`(run.py ledger)가 오너가 슈투 응모함에서 칸을 옮긴 것을 볼 때만 옮겨 적음(칸 3 → 당첨, 칸 2 → 미정, why "슈투 응모함에서 …으로 옮김", 더 나중 판정이 이김, suto-event #35). 오너가 대화에서 직접 당첨이라고 한 건은 sdb `merge`(wins.py `confirm`, suto-event `suto-prize-won` 스킬)가 화면과 같은 모양으로 `data.owner`·`data.status` 를 씀(오너 2026-12-22). 봇이 스스로 판정을 정해 쓰지는 않음 | sdb `led`(run.py 가 슈투 응모함 칸을 맞춤) |
