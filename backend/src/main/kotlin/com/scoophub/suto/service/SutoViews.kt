@@ -37,6 +37,9 @@ object SutoViews {
 
     // 응모한 건(발표 결과와 상관없이)
     private val DONE = listOf("응모완료", "확인 필요", "당첨", "낙첨", "확인 불가")
+
+    // 발표일이 없으면 마감 + 14일로 추정(화면 ledger.ts 의 ann 과 같게)
+    private const val RESULT_EST_DAYS = 14L
     private val HOUSING_SECS = listOf("apt" to "무순위 청약", "sale" to "일반분양", "pub" to "공공")
     private val METRO = listOf("서울", "경기", "인천")
     private const val WEEK_DAYS = 6L
@@ -51,7 +54,7 @@ object SutoViews {
     fun viewsOf(board: String, owner: Boolean, today: LocalDate): List<SutoView> {
         val t = today.toString()
         return when (board) {
-            LEDGER -> ledgerViews(t)
+            LEDGER -> ledgerViews(t, today.minusDays(RESULT_EST_DAYS).toString())
 
             DATE -> markViews(owner, listOf(unmarked()), listOf("관심", "봇 신청", "신청함", "확정", "다녀옴", PASS))
 
@@ -120,7 +123,7 @@ object SutoViews {
         else -> emptyList()
     }
 
-    private fun ledgerViews(today: String): List<SutoView> {
+    private fun ledgerViews(today: String, estEnd: String): List<SutoView> {
         val status = { item: SutoItemResponse -> item.data.str("status") }
         val ask = { key: String, label: String ->
             SutoView(key, label) { status(it) == "확인 필요" && askKind(it) == label }
@@ -133,7 +136,10 @@ object SutoViews {
             SutoView("rtoday", "오늘 발표") { status(it) in DONE && it.data.str("result") == today },
             ask("wonask", "당첨 확인"),
             ask("suspect", "의심"),
-            ask("unseen", "미발표"),
+            SutoView("unseen", "미발표") {
+                (status(it) == "확인 필요" && askKind(it) == "미발표") ||
+                    (status(it) == "응모완료" && isResultOver(it, today, estEnd))
+            },
             SutoView("win", "당첨") { status(it) == "당첨" },
             SutoView("lost", "낙첨") { status(it) == "낙첨" },
             SutoView("cand", "후보") { status(it) == "후보" },
@@ -148,6 +154,14 @@ object SutoViews {
         "당첨 확인 요청" -> "당첨 확인"
         "의심" -> "의심"
         else -> "미발표"
+    }
+
+    // 봇 판정 없이 발표일(없으면 추정일)이 지났나. 추정일이 오늘보다 앞 = 마감이 estEnd(오늘 - 14일)보다 앞
+    private fun isResultOver(item: SutoItemResponse, today: String, estEnd: String): Boolean {
+        val result = item.data.str("result")
+        val end = item.data.str("end")
+        val isOver = if (result.isNotEmpty()) result < today else end.isNotEmpty() && end < estEnd
+        return isOver && item.data.path("win").str("state").isEmpty()
     }
 
     private fun markViews(owner: Boolean, first: List<SutoView>, statuses: List<String>): List<SutoView> {
