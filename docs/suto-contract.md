@@ -22,6 +22,7 @@
 | `suto_item.data` 수집 필드(보드마다 `boards/<board>.json` fields) | sdb | 웹 |
 | `data.src`(응모 장부, 수집한 곳. 없으면 슈투) | sdb `merge`(run.py ledger) | 웹(표시, 제목 링크를 슈투 글로 할지 원래 주소로 할지) |
 | `data.ann`(응모 장부, 발표하는 곳·방법. 응모 전에는 수집 초안, 응모한 뒤에는 원문에서 확인한 것) | sdb `merge`(run.py ledger) | 웹(표시만) |
+| `data.how`(응모 장부, 당첨을 어떻게 알게 되는지. `개별 · 수단`·`공개 · 곳`·`모름`, 수단이 여럿이면 `, ` 로 이음. 없으면 모름) | sdb `merge`(run.py ledger) | 웹(발표 구분 배지, "당첨 대기" 보기의 구분 칩. 분류 규칙은 자동화에만 둠) |
 | `data.led`(응모 장부 원본: 한 일·남긴 글·처리 주체·`box`·`sync` 등) | sdb `merge --keep-hidden`(run.py `led_write`) | sdb `led`. 웹은 해석하지 않고 `led.sync` 만 오너 판정 반영 대기 표시에 씀(보드 항목 API 는 `led` 에서 `sync` 만 내림) |
 | `data.win`(당첨 후보 판정) | sdb `merge`(wins.py·run.py). 웹 판정 "미정"이 지움 | 웹 · sdb `led` |
 | `data.owner`(오너 판정 `{win, why, due, at}`) | 웹 `PUT …/items/{id}/verdict`(이때 `data.status` 도 바꿈). 예외: sdb `merge`(run.py ledger)가 오너가 슈투 응모함에서 칸을 옮긴 것을 볼 때만 옮겨 적음(칸 3 → 당첨, 칸 2 → 미정, why "슈투 응모함에서 …으로 옮김", 더 나중 판정이 이김, suto-event #35). 오너가 대화에서 직접 당첨이라고 한 건은 sdb `merge`(wins.py `confirm`, suto-event `suto-prize-won` 스킬)가 화면과 같은 모양으로 `data.owner`·`data.status` 를 씀(오너 2026-12-22). 봇이 스스로 판정을 정해 쓰지는 않음 | sdb `led`(run.py 가 슈투 응모함 칸을 맞춤) |
@@ -45,6 +46,8 @@
 장부 상태 "폰 대기"는 서브폰 스위치(`suto/req`·`suto/now` 의 `phone_off`)가 꺼져 봇이 못 끝낸 건입니다. 오너 할 일에는 안 넣고, 스위치를 켜면 봇이 이어서 합니다. `phone_off` 는 연결이 끊기면 봇도 끄지만(이유는 `suto/now` 의 `phone_why`), 켜는 것은 오너만 합니다.
 
 장부 상태 "확인 필요"는 화면이 `data.win.state` 로만 나눠 보여 줍니다(상태 값은 그대로): `당첨 확인 요청` → 보기 "당첨 확인", `의심` → "의심", 그 밖(`확인 필요` — 발표를 못 찾음) → "미발표". 보기 "미발표"에는 `응모완료` 중 `data.win.state` 가 없고 발표일(`data.result`, 없으면 마감+14일 추정)이 오늘(KST)보다 앞인 건도 나옵니다.
+
+보기 "당첨 대기"는 `응모완료` 중 `data.win.state` 가 없거나 `DM 발표`(개별 연락 발표라 봇이 찾지 않는 건)인 것입니다. 발표일이 지난 건은 "미발표"에도 함께 나옵니다.
 
 ## 참고
 

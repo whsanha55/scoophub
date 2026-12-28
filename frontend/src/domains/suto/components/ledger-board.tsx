@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TONE, isHttps, toneOf } from "../lib/board";
 import {
-  DECISION_LABELS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
-  LEDGER_WHEN, dday, decisionsFor, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
+  DECISION_LABELS, HOW_CATS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
+  LEDGER_WHEN, dday, decisionsFor, howCats, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
   switchState, titleUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
@@ -31,6 +31,7 @@ type OnVerdict = (id: number, input: SutoVerdictInput) => Promise<string | null>
 
 const mmdd = (s: string) => (s ? s.slice(5, 10).replace("-", ".") : "–");
 const atText = (s: string) => (s ? s.slice(5, 16).replace("-", ".") : "–");
+const howTone = (s: string) => toneOf(s.split(" ")[0]); // "개별 · 문자"·"개별 문자" → 개별의 색
 const SEARCH_DELAY_MS = 300;
 
 // 응모 장부(오너 전용): 오너 할 일(서버 기본 보기)이 기본, 마감 가까운 순. 60건씩 더 보기.
@@ -74,6 +75,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
   const platforms = [...new Set([INSTA, f.platform, ...rows.map((r) => r.platform)])].filter((p) => p && p !== NOT_INSTA).sort();
   const anyPlatform = ledgerView(rows, { ...f, platform: "" }, today);
   const instaCount = anyPlatform.filter((r) => r.platform === INSTA).length;
+  const anyHow = ledgerView(rows, { ...f, how: "" }, today);
   const [sortKey, sortDir] = ledgerSortOf(rows, f);
   const hasOrder = rows.some((r) => r.order !== null);
 
@@ -83,11 +85,11 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
     const [sortKey, sortDir] = LEDGER_VIEW_SORTS[next || views[0]?.key] ?? LEDGER_SORT;
     setViewKey(next);
     setTyped("");
-    set({ statuses: [], cat: "", q: "", sortKey, sortDir });
+    set({ statuses: [], cat: "", how: "", q: "", sortKey, sortDir });
   };
   const toggleStatus = (s: string) => {
     setTyped("");
-    set({ cat: "", q: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] });
+    set({ cat: "", how: "", q: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] });
   };
   // 검색 중에는 다른 조건을 안 쓰니, 플랫폼을 고르면 검색을 푼다(보기·상태 칩과 같게)
   const setPlatform = (platform: string) => {
@@ -110,6 +112,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
           ? [[`상태=${f.statuses.join("·")}`, () => set({ statuses: [] })] as [string, () => void]]
           : viewKey ? [[`보기=${views.find((v) => v.key === viewKey)?.label ?? viewKey}`, () => pick(viewKey)] as [string, () => void]] : []),
         ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
+        ...(f.how ? [[`구분=${f.how}`, () => set({ how: "" })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
         ...(f.when ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
       ];
@@ -174,6 +177,16 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
       {/* 일괄 결정이 플랫폼·기간으로 가려진 건까지 처리하지 않게, 보이는 행으로만 묶는다 */}
       {current === "todo" && !q && (
         <TodoBar groups={todoGroups(ledgerView(rows, { ...f, cat: "" }, today))} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
+      )}
+      {current === "wait" && !q && (
+        <div className="max-md:[&_button]:min-h-10">
+          <Chips
+            label="구분"
+            options={HOW_CATS.map((c) => ({ value: c, count: anyHow.filter((r) => howCats(r).includes(c)).length, tone: howTone(c) }))}
+            isOn={(c) => f.how === c}
+            onToggle={(c) => set({ how: f.how === c ? "" : c })}
+          />
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {applied.length > 0 && <span className="text-muted-foreground">적용 중</span>}
@@ -301,11 +314,12 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
         </td>
         <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
           {mmdd(r.result)}
+          {canJudge(r) && <div className="my-0.5"><Badge variant={howTone(r.how)} className="font-sans">{r.how}</Badge></div>}
           <div className="text-muted-foreground">{resultD || r.rstate}</div>
           {lateText && <div className="font-sans font-semibold whitespace-normal text-destructive">{lateText}</div>}
         </td>
         <td className="font-mono text-xs text-muted-foreground max-md:col-span-2 max-md:block md:hidden">
-          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {r.rstate}{lateText && ` · ${lateText}`}
+          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {canJudge(r) && <Badge variant={howTone(r.how)} className="align-middle font-sans">{r.how}</Badge>} {r.rstate}{lateText && ` · ${lateText}`}
         </td>
       </tr>
       {open && (

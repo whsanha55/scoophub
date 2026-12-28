@@ -84,6 +84,25 @@ class SutoViewsTest {
     }
 
     @Test
+    fun `장부 당첨 대기 보기는 봇 판정이 없거나 DM 발표인 응모완료만 넣는다`() {
+        // given
+        val items = listOf(
+            item(id = 1, data = """{"status": "응모완료"}"""),
+            item(id = 2, data = """{"status": "응모완료", "win": {"state": ""}}"""),
+            item(id = 3, data = """{"status": "응모완료", "win": {"state": "DM 발표"}}"""),
+            item(id = 4, data = """{"status": "응모완료", "win": {"state": "당첨 확인 요청"}}"""),
+            item(id = 5, data = """{"status": "확인 필요", "win": {"state": "당첨 확인 요청"}}"""),
+            item(id = 6, data = """{"status": "낙첨"}"""),
+        )
+
+        // when
+        val wait = SutoViews.viewsOf("suto", owner = true, friday).first { it.key == "wait" }
+
+        // then
+        assertThat(items.filter(wait.matches).map { it.id }).containsExactly(1L, 2L, 3L)
+    }
+
+    @Test
     fun `장부 검색은 항목 번호를 숫자·#숫자·복사한 글로 찾고 상태가 없는 행도 나온다`() {
         // given
         val items = listOf(

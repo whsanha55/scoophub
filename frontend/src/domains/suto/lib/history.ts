@@ -12,7 +12,7 @@ export interface HistoryChange {
 
 // 장부 열 이름에 맞춘 짧은 이름. 없는 키는 키 그대로
 const LABELS: Record<string, string> = {
-  status: "상태", rstate: "발표 상태", end: "마감", result: "발표", at: "응모일", by: "처리 주체", task: "한 일",
+  status: "상태", rstate: "발표 상태", end: "마감", result: "발표", how: "발표 구분", at: "응모일", by: "처리 주체", task: "한 일",
   what: "남긴 글", value: "추정 가치", platform: "플랫폼", win: "당첨 판정", owner: "오너 판정", prize: "경품", winners: "당첨자 수",
   host: "주최", link: "응모 페이지", type: "응모 형태",
   _title: "제목", _url: "링크", _ext_key: "키", _category: "분류", _area: "지역", _start_date: "시작일",

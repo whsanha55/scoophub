@@ -134,6 +134,10 @@ object SutoViews {
                 status(it) in listOf("넘김", "보류") && (end.isEmpty() || end >= today)
             },
             SutoView("rtoday", "오늘 발표") { status(it) in DONE && it.data.str("result") == today },
+            // DM 발표 = 개별 연락이라 봇이 찾지 않는 건. 오너가 연락을 기다린다
+            SutoView("wait", "당첨 대기") {
+                status(it) == "응모완료" && it.data.path("win").str("state") in listOf("", "DM 발표")
+            },
             ask("wonask", "당첨 확인"),
             ask("suspect", "의심"),
             SutoView("unseen", "미발표") {
