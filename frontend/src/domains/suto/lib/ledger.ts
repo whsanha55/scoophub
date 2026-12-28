@@ -53,6 +53,7 @@ export interface LedgerRow {
   winState: string;
   winWhy: string;
   winLook: string;
+  winSeen: string; // 봇이 발표를 마지막으로 확인한 날
   winDue: string;
   ann: string; // 발표일 — 없으면 마감일+14일 추정(suto-event wins.py 와 같게)
   annEst: boolean;
@@ -89,6 +90,7 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
     winState: str(win.state),
     winWhy: str(win.why),
     winLook: str(win.look),
+    winSeen: str(win.seen),
     winDue: str(win.due),
     ann: str(d.result) || (str(d.end) && addDays(str(d.end), 14)),
     annEst: !str(d.result) && !!str(d.end),
@@ -144,9 +146,11 @@ const atDay = (r: LedgerRow) => r.at.slice(0, 10);
 // 당첨 확인 요청 = 봇이 당첨 안내를 찾음(확정은 오너) · 의심 · 그 밖(확인 필요 = 발표를 못 찾음) = 미발표
 export const askKind = (r: LedgerRow): string =>
   r.winState === "당첨 확인 요청" ? "당첨 확인" : r.winState === "의심" ? "의심" : "미발표";
-// 미발표 행: 발표일(없으면 추정일)이 오늘(KST)보다 며칠 지났나. 지나지 않았으면 null
+// 미발표 행(확인 필요 중 미발표, 봇 판정이 없는 응모완료): 발표일(없으면 추정일)이 오늘(KST)보다 며칠 지났나. 지나지 않았으면 null.
+// 응모완료는 이 값이 있는 행이 서버의 미발표 보기(SutoViews.kt)와 같다
 export function overdue(r: LedgerRow, today: string): number | null {
-  if (r.status !== "확인 필요" || askKind(r) !== "미발표" || !r.ann) return null;
+  const unseen = r.status === "확인 필요" ? askKind(r) === "미발표" : r.status === "응모완료" && !r.winState;
+  if (!unseen || !r.ann) return null;
   const n = daysBetween(r.ann, today);
   return n !== null && n > 0 ? n : null;
 }

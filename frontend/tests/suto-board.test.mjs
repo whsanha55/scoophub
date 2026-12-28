@@ -238,6 +238,21 @@ test("미발표 행의 발표일 N일 지남: 오늘 − 발표일, 발표일이
   assert.deepEqual(ledger.ledgerView(unseen, { ...ledger.LEDGER_DEFAULT, sortKey, sortDir }, TODAY).map((r) => r.item.id), [0, 1, 2, 4]);
 });
 
+test("응모완료도 봇 판정이 없고 발표일(없으면 마감+14일)이 지났으면 N일 지남, 확인한 날도 읽음", () => {
+  const rows = [
+    { status: "응모완료", result: "2026-12-17", win: { state: "", look: "인스타", seen: "2026-12-16" } }, // 1일 지남
+    { status: "응모완료", result: "2026-12-18" }, // 오늘
+    { status: "응모완료", result: "2026-12-10", win: { state: "DM 발표" } }, // 봇 판정 있음
+    { status: "응모완료", end: "2026-12-03" }, // 추정 12-17 → 1일
+    { status: "응모완료", end: "2026-12-04" }, // 추정 오늘
+    { status: "응모완료", end: "2026-11-01", result: "2026-12-20" }, // 발표일이 추정일보다 먼저
+    { status: "응모완료" }, // 날짜 없음
+    { status: "낙첨", result: "2026-12-10" },
+  ].map((d, i) => ledger.toLedgerRow(item({ id: i, data: d })));
+  assert.deepEqual(rows.map((r) => ledger.overdue(r, TODAY)), [1, null, null, 1, null, null, null, null]);
+  assert.deepEqual([rows[0].winLook, rows[0].winSeen], ["인스타", "2026-12-16"]);
+});
+
 test("장부 후보: 봇 순서(설정 order)대로, 목록에 없는 후보는 맨 뒤. 설정이 없거나 배열이 아니면 가치 큰 순", () => {
   const rows = [["a", 100], ["b", 300], ["c", null], ["d", 200]]
     .map(([ext_key, value], i) => ledger.toLedgerRow(item({ id: i, ext_key, data: { status: "후보", value } })));

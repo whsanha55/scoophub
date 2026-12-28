@@ -281,7 +281,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
             <>
               {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
               {r.winDue && <div className="text-xs font-semibold text-destructive">수령 기한 {r.winDue}</div>}
-              {r.winLook && <div className="text-xs text-muted-foreground">확인한 곳: {r.winLook}</div>}
+              {(r.winLook || r.winSeen) && <div className="text-xs text-muted-foreground">{[r.winLook && `확인한 곳: ${r.winLook}`, r.winSeen && `마지막 확인 ${mmdd(r.winSeen)}`].filter(Boolean).join(" · ")}</div>}
             </>
           )}
           {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}

@@ -60,6 +60,30 @@ class SutoViewsTest {
     }
 
     @Test
+    fun `장부 미발표 보기는 봇 판정 없이 발표일이 지난 응모완료도 넣고, 발표일이 없으면 마감 14일 뒤로 본다`() {
+        // given: 오늘은 2026-12-18
+        val items = listOf(
+            item(id = 1, data = """{"status": "확인 필요"}"""),
+            item(id = 2, data = """{"status": "확인 필요", "win": {"state": "의심"}}"""),
+            item(id = 3, data = """{"status": "응모완료", "result": "2026-12-17"}"""),
+            item(id = 4, data = """{"status": "응모완료", "result": "2026-12-17", "win": {"state": ""}}"""),
+            item(id = 5, data = """{"status": "응모완료", "result": "2026-12-18"}"""),
+            item(id = 6, data = """{"status": "응모완료", "result": "2026-12-10", "win": {"state": "DM 발표"}}"""),
+            item(id = 7, data = """{"status": "응모완료", "end": "2026-12-03"}"""),
+            item(id = 8, data = """{"status": "응모완료", "end": "2026-12-04"}"""),
+            item(id = 9, data = """{"status": "응모완료", "end": "2026-11-01", "result": "2026-12-20"}"""),
+            item(id = 10, data = """{"status": "응모완료"}"""),
+            item(id = 11, data = """{"status": "낙첨", "result": "2026-12-10"}"""),
+        )
+
+        // when
+        val unseen = SutoViews.viewsOf("suto", owner = true, friday).first { it.key == "unseen" }
+
+        // then
+        assertThat(items.filter(unseen.matches).map { it.id }).containsExactly(1L, 3L, 4L, 7L)
+    }
+
+    @Test
     fun `장부 검색은 항목 번호를 숫자·#숫자·복사한 글로 찾고 상태가 없는 행도 나온다`() {
         // given
         val items = listOf(
