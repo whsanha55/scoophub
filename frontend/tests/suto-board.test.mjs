@@ -253,6 +253,24 @@ test("응모완료도 봇 판정이 없고 발표일(없으면 마감+14일)이 
   assert.deepEqual([rows[0].winLook, rows[0].winSeen], ["인스타", "2026-12-16"]);
 });
 
+test("당첨 대기 구분 칩: 수단이 둘이면 문자·DM 양쪽, 문자도 DM 도 없는 개별은 그 밖, 값이 없으면 모름", () => {
+  const rows = ["개별 · 문자", "개별 · 문자, DM", "개별 · DM, 카톡", "개별 · 연락", "공개 · 홈페이지, 문자", "모름", undefined]
+    .map((how, i) => ledger.toLedgerRow(item({ id: i, data: { status: "응모완료", how } })));
+  assert.equal(rows[6].how, "모름");
+  const ids = (how) => ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, how }, TODAY).map((r) => r.item.id).sort();
+  assert.deepEqual(Object.fromEntries(ledger.HOW_CATS.map((c) => [c, ids(c)])), {
+    "개별 문자": [0, 1], "개별 DM": [1, 2], "개별 그 밖": [3], 공개: [4], 모름: [5, 6],
+  });
+  assert.equal(ids("").length, 7);
+});
+
+test("당첨 대기 보기는 발표일 빠른 순, 발표일이 없으면 마감+14일, 날짜가 없으면 맨 뒤", () => {
+  const rows = [{}, { result: "2026-12-20" }, { end: "2026-12-05" }, { result: "2026-12-10" }] // 추정 12-19
+    .map((d, i) => ledger.toLedgerRow(item({ id: i, data: { status: "응모완료", ...d } })));
+  const [sortKey, sortDir] = ledger.LEDGER_VIEW_SORTS.wait;
+  assert.deepEqual(ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, sortKey, sortDir }, TODAY).map((r) => r.item.id), [3, 2, 1, 0]);
+});
+
 test("장부 후보: 봇 순서(설정 order)대로, 목록에 없는 후보는 맨 뒤. 설정이 없거나 배열이 아니면 가치 큰 순", () => {
   const rows = [["a", 100], ["b", 300], ["c", null], ["d", 200]]
     .map(([ext_key, value], i) => ledger.toLedgerRow(item({ id: i, ext_key, data: { status: "후보", value } })));
@@ -394,6 +412,8 @@ test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판�
     before: { owner: null }, after: { owner: { win: "당첨", why: "인스타 DM", due: "12/21", at: "2026-12-19 12:38:58" } },
   });
   assert.deepEqual(verdict.map((c) => [c.label, c.before, c.after, c.long]), [["오너 판정", "없음", "당첨", "인스타 DM · 기한 12/21"]]);
+  const how = history.historyChanges({ id: 6, action: "update", changed_by: "suto_writer", changed_at: "", before: { how: null }, after: { how: "개별 · 문자" } });
+  assert.deepEqual(how.map((c) => [c.label, c.before, c.after]), [["발표 구분", "없음", "개별 · 문자"]]);
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-18T04:04:27Z" })), "DB로 옮김 — 이 전의 변경은 기록이 없어요");
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-19T01:00:00Z" })), "처음 수집");
 });
