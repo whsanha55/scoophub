@@ -187,12 +187,12 @@ test("장부: 제목은 슈투에서 모은 건만 슈투 글로, 그 밖은 원
   assert.equal(ledger.titleUrl(row("javascript:alert(1)", { src: "한푼줍줍" })), "");
 });
 
-test("장부: 결정 버튼은 넘김·보류·폰 대기·후보·다시 볼 버림에만, 후보는 제외 하나", () => {
+test("장부: 결정 버튼은 넘김·보류·폰 대기·후보·다시 볼 버림에만, 후보는 내가 했어요·제외", () => {
   const row = (status, extra = {}, m = null) => ledger.toLedgerRow(item({ data: { status, ...extra }, mark: m }));
   const keys = (r) => ledger.decisionsFor(r, TODAY)?.map(([k, label]) => `${k}:${label}`) ?? null;
   assert.deepEqual(keys(row("넘김")), ["did:내가 했어요", "skip:안 할래요", "bot:봇이 해 줘"]);
   assert.deepEqual(keys(row("폰 대기")), ["did:내가 했어요", "skip:안 할래요"]);
-  assert.deepEqual(keys(row("후보")), ["skip:제외"]);
+  assert.deepEqual(keys(row("후보")), ["did:내가 했어요", "skip:제외"]);
   assert.deepEqual(keys(row("버림", { end: "2026-12-30", what: "봇 규칙" })), ["did:내가 했어요", "bot:봇이 해 줘", "skip:안 볼래요"]);
   assert.equal(keys(row("버림", { end: "2026-12-30", what: "오너가 버림" })), null);
   assert.equal(keys(row("응모완료")), null);

@@ -20,7 +20,7 @@ export const LEDGER_WHEN: [string, string][] = [
 export type Decision = "did" | "skip" | "bot";
 export const DECISION_LABELS: Record<Decision, string> = { did: "내가 했어요", skip: "안 할래요", bot: "봇이 해 줘" };
 const DECISIONS: [Decision, string][] = [["did", "내가 했어요"], ["skip", "안 할래요"], ["bot", "봇이 해 줘"]];
-const CAND_DECISIONS: [Decision, string][] = [["skip", "제외"]];
+const CAND_DECISIONS: [Decision, string][] = [["did", "내가 했어요"], ["skip", "제외"]];
 const REDO_DECISIONS: [Decision, string][] = [["did", "내가 했어요"], ["bot", "봇이 해 줘"], ["skip", "안 볼래요"]];
 
 // 플랫폼 빠른 필터(전체 / 인스타 / 인스타 외). 선택 상자와 같은 값(LedgerFilter.platform) 하나를 쓴다
