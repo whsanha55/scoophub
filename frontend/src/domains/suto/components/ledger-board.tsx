@@ -35,8 +35,8 @@ const howTone = (s: string) => toneOf(s.split(" ")[0]); // "개별 · 문자"·"
 const SEARCH_DELAY_MS = 300;
 
 // 응모 장부(오너 전용): 오너 할 일(서버 기본 보기)이 기본, 마감 가까운 순. 60건씩 더 보기.
-// 보기·상태 칩·검색은 누를 때 그 행만 서버에서 받고(건수는 요약 API), 플랫폼·기간·종류·정렬은 받은 행 안에서 거른다.
-// 위에서부터 요약 숫자·검색·보기·플랫폼(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
+// 보기·상태 칩·검색은 누를 때 그 행만 서버에서 받고(건수는 요약 API), 플랫폼·수집한 곳·기간·종류·정렬은 받은 행 안에서 거른다.
+// 위에서부터 요약 숫자·검색·보기·플랫폼·수집한 곳(오너 할 일 보기면 종류 칩·일괄 결정) → 적용 중인 조건 → 표. 결정은 표 행에서.
 export function LedgerBoard({ items, summary, current, onQuery, settings, today, actions, onSetting, onVerdict }: BoardProps) {
   const rows = useMemo(() => withBotOrder(items.map(toLedgerRow), settings.order), [items, settings.order]);
   const [f, setF] = useState<LedgerFilter>(LEDGER_DEFAULT);
@@ -75,6 +75,8 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
   const platforms = [...new Set([INSTA, f.platform, ...rows.map((r) => r.platform)])].filter((p) => p && p !== NOT_INSTA).sort();
   const anyPlatform = ledgerView(rows, { ...f, platform: "" }, today);
   const instaCount = anyPlatform.filter((r) => r.platform === INSTA).length;
+  const anySrc = ledgerView(rows, { ...f, src: "" }, today);
+  const srcs = [...new Set([f.src, ...anySrc.map((r) => r.src)])].filter(Boolean).sort(); // 고른 곳은 0건이어도 남긴다
   const anyHow = ledgerView(rows, { ...f, how: "" }, today);
   const [sortKey, sortDir] = ledgerSortOf(rows, f);
   const hasOrder = rows.some((r) => r.order !== null);
@@ -91,10 +93,14 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
     setTyped("");
     set({ cat: "", how: "", q: "", statuses: f.statuses.includes(s) ? f.statuses.filter((x) => x !== s) : [...f.statuses, s] });
   };
-  // 검색 중에는 다른 조건을 안 쓰니, 플랫폼을 고르면 검색을 푼다(보기·상태 칩과 같게)
+  // 검색 중에는 다른 조건을 안 쓰니, 플랫폼·수집한 곳을 고르면 검색을 푼다(보기·상태 칩과 같게)
   const setPlatform = (platform: string) => {
     setTyped("");
     set({ q: "", platform });
+  };
+  const setSrc = (src: string) => {
+    setTyped("");
+    set({ q: "", src });
   };
   const sortBy = (k: LedgerSortKey) =>
     set({ sortKey: k, sortDir: sortKey === k ? (sortDir === 1 ? -1 : 1) : k === "order" || k === "title" || k === "status" ? 1 : -1 });
@@ -114,6 +120,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
         ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
         ...(f.how ? [[`구분=${f.how}`, () => set({ how: "" })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
+        ...(f.src ? [[`수집=${f.src}`, () => set({ src: "" })] as [string, () => void]] : []),
         ...(f.when ? [[`기간=${LEDGER_WHEN.find(([v]) => v === f.when)?.[1]}`, () => set({ when: "" })] as [string, () => void]] : []),
       ];
   const stats = summary?.stats ?? [];
@@ -174,7 +181,18 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
           onToggle={setPlatform}
         />
       </div>
-      {/* 일괄 결정이 플랫폼·기간으로 가려진 건까지 처리하지 않게, 보이는 행으로만 묶는다 */}
+      <div className="max-md:[&_button]:min-h-10">
+        <Chips
+          label="수집"
+          options={[
+            { value: "", label: "전체", count: q ? undefined : anySrc.length },
+            ...srcs.map((s) => ({ value: s, count: q ? undefined : anySrc.filter((r) => r.src === s).length })),
+          ]}
+          isOn={(s) => !q && f.src === s}
+          onToggle={setSrc}
+        />
+      </div>
+      {/* 일괄 결정이 플랫폼·수집한 곳·기간으로 가려진 건까지 처리하지 않게, 보이는 행으로만 묶는다 */}
       {current === "todo" && !q && (
         <TodoBar groups={todoGroups(ledgerView(rows, { ...f, cat: "" }, today))} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
       )}
