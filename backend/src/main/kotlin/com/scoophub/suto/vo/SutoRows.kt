@@ -31,6 +31,8 @@ data class SutoItemRow(
     val data: String,
     /** 오너 조회에서만 채운다. 표시 행이 없으면 null */
     val mark: SutoMarkRow?,
+    /** 응모 행동 기록(suto_action) 수. 오너 조회에서만 채운다 */
+    val actionCount: Int = 0,
 )
 
 data class SutoMarkRow(
@@ -88,6 +90,21 @@ data class SutoActionRow(
     val source: String,
     val detail: String,
 )
+
+/**
+ * 응모한 이벤트 하나. completed = 장부가 응모완료, at = 응모완료 시각(아니면 마지막 행동 시각), day = at 의 한국 날짜.
+ * 응모완료인데 행동 기록이 없는 항목도 들어온다.
+ */
+data class SutoActionEventRow(
+    val itemId: Long,
+    val itemTitle: String,
+    val day: LocalDate,
+    val at: Instant,
+    val completed: Boolean,
+    val appliedBy: String?,
+)
+
+data class SutoActionPlatformRow(val platform: String, val count: Int)
 
 data class SutoActionTypeRow(val action: String, val title: String, val description: String)
 

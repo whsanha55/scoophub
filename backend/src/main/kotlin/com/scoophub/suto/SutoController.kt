@@ -3,6 +3,7 @@ package com.scoophub.suto
 import com.scoophub.global.api.ApiResponse
 import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
+import com.scoophub.suto.dto.SutoActionEventsResponse
 import com.scoophub.suto.dto.SutoActionResponse
 import com.scoophub.suto.dto.SutoActionSummaryResponse
 import com.scoophub.suto.dto.SutoBoardItemsResponse
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.Clock
+import java.time.LocalDate
 import java.time.YearMonth
 
 /**
@@ -202,6 +204,18 @@ class SutoController(
         val query = SutoActionQuery(itemId, platform, action, result, beforeId = before)
         val actions = actionService.findActions(query, hours)
         return ApiResponse.ok(actions, ResponseMeta(clock.instant(), returned = actions.size))
+    }
+
+    @Operation(summary = "응모한 이벤트별 행동 기록 (최신부터 응모한 날 3일치씩, before = 앞 쪽의 마지막 날짜, hours = 최근 몇 시간)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/actions/events")
+    fun getActionEvents(
+        @RequestParam(required = false) platform: String?,
+        @RequestParam(required = false) hours: Long?,
+        @RequestParam(required = false) before: LocalDate?,
+    ): ApiResponse<SutoActionEventsResponse> {
+        val page = actionService.findEvents(platform, hours, before)
+        return ApiResponse.ok(page, ResponseMeta(clock.instant(), returned = page.events.size))
     }
 
     @Operation(summary = "응모 행동 타입·플랫폼 목록과 최근 24시간 건수")

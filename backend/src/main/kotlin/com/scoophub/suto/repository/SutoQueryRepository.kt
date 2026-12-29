@@ -291,7 +291,7 @@ class SutoQueryRepository(private val jdbcClient: JdbcClient) {
                 data = rs.getString("m_data"),
             )
         }
-        itemOf(rs, mark, isManual = rs.getBoolean("is_manual"))
+        itemOf(rs, mark, isManual = rs.getBoolean("is_manual")).copy(actionCount = rs.getInt("action_count"))
     }
 
     private fun itemOf(rs: ResultSet, mark: SutoMarkRow?, isManual: Boolean) = SutoItemRow(
@@ -331,7 +331,8 @@ class SutoQueryRepository(private val jdbcClient: JdbcClient) {
             SELECT i.id, i.board, i.ext_key, i.is_manual, i.title, i.url, i.category, i.area,
                    i.start_date, i.end_date, i.first_seen_at, i.data,
                    m.status AS m_status, m.memo AS m_memo, m.req_state AS m_req_state, m.req_result AS m_req_result,
-                   m.marked_at AS m_marked_at, m.processed_at AS m_processed_at, m.data AS m_data
+                   m.marked_at AS m_marked_at, m.processed_at AS m_processed_at, m.data AS m_data,
+                   (SELECT COUNT(*) FROM suto_action a WHERE a.item_id = i.id) AS action_count
             FROM suto_item i
             LEFT JOIN suto_item_mark m ON m.item_id = i.id
         """

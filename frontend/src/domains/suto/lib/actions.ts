@@ -1,4 +1,4 @@
-import type { SutoAction, SutoActionCount, SutoActionType } from "../types";
+import type { SutoAction, SutoActionCount, SutoActionEvent, SutoActionType } from "../types";
 
 // 응모 행동 기록(suto_action) 표시 규칙. 타입 이름은 서버(suto_action_type)가 준다.
 
@@ -45,4 +45,20 @@ export function actionTotals(counts: SutoActionCount[], platform: string) {
     { label: "댓글", value: sum("comment", ["ok", "unsure"]) },
     { label: "제한 화면", value: sum("blocked"), alert: true },
   ];
+}
+
+// 이벤트 한 줄에 놓는 행동 이름: 된 것은 이름만, 아니면 결과를 붙인다
+export const stepLabel = (types: SutoActionType[], a: SutoAction) =>
+  a.action === "blocked" || a.result === "ok" ? actionTitle(types, a.action)
+    : `${actionTitle(types, a.action)} ${a.result === "already" ? "이미" : RESULT_LABELS[a.result]}`;
+
+// 받은 순서(최신부터)대로 날짜별 묶음. 응모 건수는 응모완료만 센다
+export function eventDays(events: SutoActionEvent[]) {
+  return [...Map.groupBy(events, (e) => e.day)].map(([day, list]) => ({
+    day,
+    events: list,
+    applied: list.filter((e) => e.completed).length,
+    actions: list.reduce((n, e) => n + e.actions.length, 0),
+    missing: list.filter((e) => !e.actions.length).length,
+  }));
 }

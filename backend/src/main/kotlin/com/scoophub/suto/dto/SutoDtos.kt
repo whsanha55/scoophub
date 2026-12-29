@@ -1,6 +1,8 @@
 package com.scoophub.suto.dto
 
 import com.scoophub.suto.vo.SutoActionCountRow
+import com.scoophub.suto.vo.SutoActionEventRow
+import com.scoophub.suto.vo.SutoActionPlatformRow
 import com.scoophub.suto.vo.SutoActionRow
 import com.scoophub.suto.vo.SutoActionTypeRow
 import com.scoophub.suto.vo.SutoBoardRow
@@ -98,6 +100,8 @@ data class SutoItemResponse(
     val data: JsonNode,
     @field:Schema(description = "오너 표시. 공개 조회에서는 항상 null")
     val mark: SutoMarkResponse?,
+    @field:Schema(description = "응모 행동 기록 수. 공개 조회에서는 항상 0")
+    val actionCount: Int = 0,
 ) {
     companion object {
         fun from(row: SutoItemRow, json: JsonMapper) = SutoItemResponse(
@@ -113,6 +117,7 @@ data class SutoItemResponse(
             firstSeenAt = row.firstSeenAt,
             data = json.readTree(row.data),
             mark = row.mark?.let { SutoMarkResponse.from(it, json) },
+            actionCount = row.actionCount,
         )
     }
 }
@@ -243,6 +248,53 @@ data class SutoActionResponse(
             source = row.source,
             detail = json.readTree(row.detail),
         )
+    }
+}
+
+/** 응모한 이벤트 하나와 거기서 한 행동(한 순서대로) */
+data class SutoActionEventResponse(
+    val itemId: Long,
+    val itemTitle: String,
+    @field:Schema(description = "at 의 한국 날짜")
+    val day: LocalDate,
+    @field:Schema(description = "응모완료 시각. 완료되지 않았으면 마지막 행동 시각")
+    val at: Instant,
+    @field:Schema(description = "장부가 응모완료인지")
+    val completed: Boolean,
+    @field:Schema(description = "장부의 처리 주체", example = "오너")
+    val appliedBy: String?,
+    @field:Schema(description = "비어 있으면 응모완료인데 기록이 없는 건")
+    val actions: List<SutoActionResponse>,
+) {
+    companion object {
+        fun from(row: SutoActionEventRow, actions: List<SutoActionResponse>) = SutoActionEventResponse(
+            itemId = row.itemId,
+            itemTitle = row.itemTitle,
+            day = row.day,
+            at = row.at,
+            completed = row.completed,
+            appliedBy = row.appliedBy,
+            actions = actions,
+        )
+    }
+}
+
+data class SutoActionPlatformResponse(val platform: String, val count: Int)
+
+/** 이벤트별 행동 기록 한 쪽. 건수는 응모완료만 세고 platform·before 로 거르지 않은 값 */
+data class SutoActionEventsResponse(
+    val total: Int,
+    @field:Schema(description = "행동한 곳별 응모 건수. 한 이벤트가 여러 곳에 들어갈 수 있다")
+    val platforms: List<SutoActionPlatformResponse>,
+    val events: List<SutoActionEventResponse>,
+) {
+    companion object {
+        fun of(total: Int, platforms: List<SutoActionPlatformRow>, events: List<SutoActionEventResponse>) =
+            SutoActionEventsResponse(
+                total = total,
+                platforms = platforms.map { SutoActionPlatformResponse(it.platform, it.count) },
+                events = events,
+            )
     }
 }
 

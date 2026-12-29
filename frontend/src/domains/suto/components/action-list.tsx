@@ -1,11 +1,12 @@
 "use client";
 
+import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import { useActionSummary, useActions } from "../hooks/use-actions";
-import { actionDetail, actionTitle, platformLabel, RESULT_LABELS, SOURCE_LABELS } from "../lib/actions";
-import type { SutoAction, SutoActionType, SutoItem } from "../types";
+import { actionDetail, actionTitle, platformLabel, RESULT_LABELS, SOURCE_LABELS, stepLabel } from "../lib/actions";
+import type { SutoAction, SutoActionEvent, SutoActionType, SutoItem } from "../types";
 
 export const RESULT_TONE: Record<SutoAction["result"], Tone> = { ok: "green", already: "gray", fail: "pink", unsure: "orange" };
 
@@ -36,6 +37,45 @@ export function ActionList({ actions, types, showItem }: { actions: SutoAction[]
         );
       })}
     </ol>
+  );
+}
+
+const hhmm = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+// 응모한 이벤트 한 줄씩: 제목·한 행동 순서. 누르면 행동마다 시각과 상세
+export function EventList({ events, types }: { events: SutoActionEvent[]; types: SutoActionType[] }) {
+  return (
+    <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+      {events.map((e) => (
+        <li key={e.item_id}>
+          <details>
+            <summary className="grid cursor-pointer list-none grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 px-3 py-2.5 transition-colors duration-200 hover:bg-muted md:grid-cols-[2.75rem_minmax(0,1fr)_auto] [&::-webkit-details-marker]:hidden">
+              <time dateTime={e.at} className="pt-0.5 font-mono text-xs text-muted-foreground">{hhmm.format(new Date(e.at))}</time>
+              <span className="text-sm font-medium wrap-anywhere"><span className="font-mono text-xs text-muted-foreground">#{e.item_id}</span> {e.item_title}</span>
+              <span className="flex flex-wrap gap-1 max-md:col-start-2">
+                {e.completed && e.applied_by === "오너" && <Badge variant="gray">오너 제출</Badge>}
+                <Badge variant={e.completed ? "green" : "pink"}>{e.completed ? "응모완료" : "완료 안 됨"}</Badge>
+              </span>
+              <span className="col-start-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground md:col-end-[-1]">
+                {e.actions.length === 0 && <Badge variant="orange">기록 없음</Badge>}
+                {e.actions.map((a, i) => (
+                  <Fragment key={a.id}>
+                    {i > 0 && <span aria-hidden>→</span>}
+                    <Badge variant={a.action === "blocked" ? "destructive" : RESULT_TONE[a.result]}>{stepLabel(types, a)}</Badge>
+                  </Fragment>
+                ))}
+                {[...new Set(e.actions.map((a) => platformLabel(a.platform)))].join(", ")}
+              </span>
+            </summary>
+            <div className="px-3 pb-3 md:pl-[3.75rem]">
+              {e.actions.length
+                ? <ActionList actions={e.actions} types={types} />
+                : <p className="text-xs text-muted-foreground">응모완료로 적혀 있지만 한 행동이 기록되지 않았습니다.</p>}
+            </div>
+          </details>
+        </li>
+      ))}
+    </ul>
   );
 }
 
