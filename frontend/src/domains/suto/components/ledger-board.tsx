@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TONE, isHttps, toneOf } from "../lib/board";
 import {
-  DECISION_LABELS, HOW_CATS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
+  DECISION_LABELS, DROP_CATS, HOW_CATS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, catOf, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
   LEDGER_WHEN, dday, decisionsFor, howCats, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
   switchState, titleUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
@@ -79,6 +79,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
   const anySrc = ledgerView(rows, { ...f, src: "" }, today);
   const srcs = [...new Set([f.src, ...anySrc.map((r) => r.src)])].filter(Boolean).sort(); // 고른 곳은 0건이어도 남긴다
   const anyHow = ledgerView(rows, { ...f, how: "" }, today);
+  const anyCat = ledgerView(rows, { ...f, cat: "" }, today);
   const [sortKey, sortDir] = ledgerSortOf(rows, f);
   const hasOrder = rows.some((r) => r.order !== null);
 
@@ -118,7 +119,7 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
         ...(f.statuses.length
           ? [[`상태=${f.statuses.join("·")}`, () => set({ statuses: [] })] as [string, () => void]]
           : viewKey ? [[`보기=${views.find((v) => v.key === viewKey)?.label ?? viewKey}`, () => pick(viewKey)] as [string, () => void]] : []),
-        ...(f.cat ? [[`종류=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
+        ...(f.cat ? [[`${current === "drop" ? "사유" : "종류"}=${f.cat}`, () => set({ cat: "" })] as [string, () => void]] : []),
         ...(f.how ? [[`구분=${f.how}`, () => set({ how: "" })] as [string, () => void]] : []),
         ...(f.platform ? [[`플랫폼=${f.platform}`, () => set({ platform: "" })] as [string, () => void]] : []),
         ...(f.src ? [[`수집=${f.src}`, () => set({ src: "" })] as [string, () => void]] : []),
@@ -195,7 +196,17 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
       </div>
       {/* 일괄 결정이 플랫폼·수집한 곳·기간으로 가려진 건까지 처리하지 않게, 보이는 행으로만 묶는다 */}
       {current === "todo" && !q && (
-        <TodoBar groups={todoGroups(ledgerView(rows, { ...f, cat: "" }, today))} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
+        <TodoBar groups={todoGroups(anyCat)} cat={f.cat} onCat={(cat) => set({ cat: f.cat === cat ? "" : cat })} onMark={actions.onMark} />
+      )}
+      {current === "drop" && !q && (
+        <div className="max-md:[&_button]:min-h-10">
+          <Chips
+            label="사유"
+            options={DROP_CATS.map(([c]) => ({ value: c, count: anyCat.filter((r) => catOf(r) === c).length }))}
+            isOn={(c) => f.cat === c}
+            onToggle={(c) => set({ cat: f.cat === c ? "" : c })}
+          />
+        </div>
       )}
       {current === "wait" && !q && (
         <div className="max-md:[&_button]:min-h-10">
