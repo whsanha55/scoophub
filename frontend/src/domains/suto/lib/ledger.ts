@@ -182,6 +182,7 @@ export interface LedgerFilter {
   cat: string; // 오너 할 일 종류를 누르면 그 종류만(ledger.html:314)
   how: string; // 당첨 대기 구분(HOW_CATS)을 누르면 그것만
   platform: string; // 플랫폼 하나 또는 NOT_INSTA
+  src: string; // 수집한 곳 하나
   when: string;
   q: string; // 서버 검색(상태·기간 상관없이 전체에서)
   sortKey: LedgerSortKey;
@@ -190,7 +191,7 @@ export interface LedgerFilter {
 
 // 서버 기본 보기가 오너 할 일이라 처음 정렬도 그 보기의 것
 export const LEDGER_DEFAULT: LedgerFilter = {
-  statuses: [], cat: "", how: "", platform: "", when: "", q: "", sortKey: LEDGER_VIEW_SORTS.todo[0], sortDir: LEDGER_VIEW_SORTS.todo[1],
+  statuses: [], cat: "", how: "", platform: "", src: "", when: "", q: "", sortKey: LEDGER_VIEW_SORTS.todo[0], sortDir: LEDGER_VIEW_SORTS.todo[1],
 };
 
 // ledger.html:313-331. 검색 결과는 다른 조건 없이 그대로(상태·기간에 가려 "없음"이 되지 않게).
@@ -201,6 +202,7 @@ function pass(r: LedgerRow, f: LedgerFilter, t: string): boolean {
   if (f.cat && catOf(r) !== f.cat) return false;
   if (f.how && !howCats(r).includes(f.how)) return false;
   if (f.platform === NOT_INSTA ? r.platform === INSTA : f.platform && r.platform !== f.platform) return false;
+  if (f.src && r.src !== f.src) return false;
   const a = atDay(r);
   const w = f.when;
   if (w === "a1" && a !== t) return false;

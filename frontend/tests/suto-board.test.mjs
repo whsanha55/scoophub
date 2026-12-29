@@ -296,6 +296,16 @@ test("장부 플랫폼 필터: 인스타 / 인스타 외(빈 값 포함) / 플�
   assert.deepEqual(ids("유튜브"), [1]);
 });
 
+test("장부 수집한 곳 필터: 값이 없으면 슈투, 플랫폼과 함께 걸린다", () => {
+  const rows = [{}, { src: "한푼줍줍", platform: "유튜브" }, { src: "한푼줍줍" }, { src: "피넛pick" }]
+    .map((d, i) => ledger.toLedgerRow(item({ id: i, data: { status: "응모완료", platform: "인스타그램", ...d } })));
+  const ids = (f) => ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, ...f }, TODAY).map((r) => r.item.id).sort();
+  assert.deepEqual(ids({}), [0, 1, 2, 3]);
+  assert.deepEqual(ids({ src: ledger.SUTO_SRC }), [0]);
+  assert.deepEqual(ids({ src: "한푼줍줍" }), [1, 2]);
+  assert.deepEqual(ids({ src: "한푼줍줍", platform: ledger.INSTA }), [2]);
+});
+
 test("장부 검색: 서버가 찾아 온 행은 할 일 종류·기간·플랫폼과 상관없이 다 보인다", () => {
   const rows = [
     { status: "낙첨", prize: "치킨" }, { status: "응모완료", prize: "치킨", platform: "유튜브" },
