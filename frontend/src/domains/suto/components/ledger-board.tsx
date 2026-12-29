@@ -11,6 +11,7 @@ import {
   switchState, titleUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
+import { ItemActions } from "./action-list";
 import { ItemHistory } from "./item-history";
 import { PlainCard, type OnSetting, type OwnerActions } from "./item-card";
 import { Chips, ItemId, SelectBox, Stats } from "./parts";
@@ -263,9 +264,10 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
 }
 
 // ledger.html:345-359. 760px 아래에서는 표 행이 카드가 된다(ledger.html:129-139).
-// 변경 이력을 펼치면 바로 아래 행(모바일은 카드 아래에 붙은 칸)에 타임라인을 보인다.
+// 변경 이력이나 행동 기록을 펼치면 바로 아래 행(모바일은 카드 아래에 붙은 칸)에 타임라인을 보인다.
 function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; today: string; actions: OwnerActions; onVerdict: OnVerdict }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"" | "history" | "actions">("");
+  const toggle = (panel: "history" | "actions") => setOpen((o) => (o === panel ? "" : panel));
   const judged = r.owner.win === "당첨" || r.owner.win === "낙첨";
   const endD = dday(r.end, today);
   const endSoon = endD === "오늘" || /^D-[1-3]$/.test(endD); // 마감 3일 안: 주황
@@ -289,9 +291,14 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
             {isHttps(r.link) && <> · <a href={r.link} target="_blank" rel="noopener noreferrer" className="cursor-pointer text-primary hover:underline">응모 페이지 ↗</a></>}
           </div>
           <div className="text-xs text-muted-foreground">수집: {r.src}</div>
-          <Button size="xs" variant="outline" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1.5 cursor-pointer">
-            {open ? "변경 이력 접기" : "변경 이력"}
-          </Button>
+          <span className="mt-1.5 flex gap-1">
+            <Button size="xs" variant="outline" aria-expanded={open === "history"} onClick={() => toggle("history")} className="cursor-pointer">
+              {open === "history" ? "변경 이력 접기" : "변경 이력"}
+            </Button>
+            <Button size="xs" variant="outline" aria-expanded={open === "actions"} onClick={() => toggle("actions")} className="cursor-pointer">
+              {open === "actions" ? "행동 기록 접기" : "행동 기록"}
+            </Button>
+          </span>
         </td>
         <td className="whitespace-nowrap text-xs text-muted-foreground max-md:hidden">{r.platform || "–"}</td>
         <td className="max-md:col-span-2 max-md:block">
@@ -343,7 +350,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
       {open && (
         <tr className="border-t max-md:mb-2 max-md:block max-md:rounded-b-lg max-md:border max-md:border-t-0">
           <td colSpan={9} className="bg-muted/40 px-6 pt-4 pb-2 max-md:block max-md:rounded-b-lg max-md:px-3">
-            <ItemHistory item={r.item} />
+            {open === "history" ? <ItemHistory item={r.item} /> : <ItemActions item={r.item} />}
           </td>
         </tr>
       )}

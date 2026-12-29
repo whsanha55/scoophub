@@ -3,6 +3,8 @@ package com.scoophub.suto
 import com.scoophub.global.api.ApiResponse
 import com.scoophub.global.api.ResponseMeta
 import com.scoophub.global.auth.SuperOnly
+import com.scoophub.suto.dto.SutoActionResponse
+import com.scoophub.suto.dto.SutoActionSummaryResponse
 import com.scoophub.suto.dto.SutoBoardItemsResponse
 import com.scoophub.suto.dto.SutoBoardResponse
 import com.scoophub.suto.dto.SutoBoardSummaryResponse
@@ -18,9 +20,11 @@ import com.scoophub.suto.dto.SutoPhoneNoticeResponse
 import com.scoophub.suto.dto.SutoSettingRequest
 import com.scoophub.suto.dto.SutoSettingResponse
 import com.scoophub.suto.dto.SutoVerdictRequest
+import com.scoophub.suto.service.SutoActionService
 import com.scoophub.suto.service.SutoBoardService
 import com.scoophub.suto.service.SutoOwnerService
 import com.scoophub.suto.service.SutoPhoneService
+import com.scoophub.suto.vo.SutoActionQuery
 import com.scoophub.suto.vo.SutoItemQuery
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -46,6 +50,7 @@ class SutoController(
     private val boardService: SutoBoardService,
     private val ownerService: SutoOwnerService,
     private val phoneService: SutoPhoneService,
+    private val actionService: SutoActionService,
     private val clock: Clock,
 ) {
 
@@ -182,6 +187,28 @@ class SutoController(
         val notices = phoneService.findNotices(state, q, before)
         return ApiResponse.ok(notices, ResponseMeta(clock.instant(), returned = notices.size))
     }
+
+    @Operation(summary = "응모 행동 기록 (행동한 시각 최신부터 50건씩, before = 앞 쪽의 마지막 id, hours = 최근 몇 시간)")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/actions")
+    fun getActions(
+        @RequestParam(required = false) itemId: Long?,
+        @RequestParam(required = false) platform: String?,
+        @RequestParam(required = false) action: String?,
+        @RequestParam(required = false) result: String?,
+        @RequestParam(required = false) hours: Long?,
+        @RequestParam(required = false) before: Long?,
+    ): ApiResponse<List<SutoActionResponse>> {
+        val query = SutoActionQuery(itemId, platform, action, result, beforeId = before)
+        val actions = actionService.findActions(query, hours)
+        return ApiResponse.ok(actions, ResponseMeta(clock.instant(), returned = actions.size))
+    }
+
+    @Operation(summary = "응모 행동 타입·플랫폼 목록과 최근 24시간 건수")
+    @SuperOnly
+    @GetMapping("/api/suto/owner/actions/summary")
+    fun getActionSummary(): ApiResponse<SutoActionSummaryResponse> =
+        ApiResponse.ok(actionService.findSummary(), ResponseMeta(clock.instant()))
 
     private fun itemsResponse(body: SutoBoardItemsResponse) =
         ApiResponse.ok(body, ResponseMeta(clock.instant(), total = body.items.size, returned = body.items.size))

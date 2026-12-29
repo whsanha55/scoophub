@@ -427,3 +427,22 @@ test("항목 이력: 바뀐 키를 열 이름으로, 날짜·가치·당첨 판�
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-18T04:04:27Z" })), "DB로 옮김 — 이 전의 변경은 기록이 없어요");
   assert.equal(history.historyStart(item({ first_seen_at: "2026-12-19T01:00:00Z" })), "처음 수집");
 });
+
+const actions = await import("../src/domains/suto/lib/actions.ts");
+
+test("행동 상세: 계정·문구를 앞에, 빈 값은 빼고 한 줄로", () => {
+  assert.equal(actions.actionDetail({ url: "https://a.b/p", account: "brand" }, []), "@brand · https://a.b/p");
+  assert.equal(actions.actionDetail({ fields: ["이름", "전화"], consent: true, files: [] }, []), "항목: 이름, 전화 · 수집 동의");
+  assert.equal(actions.actionDetail({ text: "", photo: false }, []), "");
+  assert.equal(actions.actionDetail({ after: "follow", message: "잠시 후" }, [{ action: "follow", title: "팔로우", description: "" }]), "잠시 후 · 직전 행동: 팔로우");
+});
+
+test("행동 24시간 숫자: 팔로우는 새로 누른 것만, 댓글은 확인 안 된 것도, 플랫폼으로 거름", () => {
+  const c = (platform, action, result, count) => ({ platform, action, result, count });
+  const counts = [
+    c("instagram", "follow", "ok", 3), c("instagram", "follow", "already", 5), c("youtube", "follow", "ok", 2),
+    c("instagram", "comment", "ok", 4), c("instagram", "comment", "unsure", 1), c("instagram", "comment", "fail", 9), c("instagram", "blocked", "fail", 1),
+  ];
+  assert.deepEqual(actions.actionTotals(counts, "").map((t) => t.value), [5, 0, 5, 1]);
+  assert.deepEqual(actions.actionTotals(counts, "youtube").map((t) => t.value), [2, 0, 0, 0]);
+});
