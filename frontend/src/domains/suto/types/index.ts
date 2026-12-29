@@ -105,3 +105,35 @@ export interface SutoPhoneNotice {
   state: "대기" | "보냄" | "안 보냄"; // 디스코드로 보냈는지. 대기 = 자동화가 아직 안 정함
   reason: string;
 }
+
+// 응모 행동 기록 한 줄(오너 전용). 장부에 없는 링크면 item_id·item_title 이 null
+export interface SutoAction {
+  id: number;
+  item_id: number | null;
+  item_title: string | null;
+  acted_at: string;
+  platform: string;
+  action: string; // SutoActionType.action
+  result: "ok" | "already" | "fail" | "unsure";
+  source: "script" | "agent" | "owner";
+  detail: Record<string, unknown>;
+}
+
+export interface SutoActionType {
+  action: string;
+  title: string;
+  description: string;
+}
+
+export interface SutoActionCount {
+  platform: string;
+  action: string;
+  result: SutoAction["result"];
+  count: number;
+}
+
+export interface SutoActionSummary {
+  types: SutoActionType[];
+  platforms: string[];
+  counts: SutoActionCount[]; // 최근 24시간
+}

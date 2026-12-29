@@ -1,6 +1,8 @@
 package com.scoophub.suto
 
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.sql.Timestamp
+import java.time.Instant
 import java.time.LocalDate
 
 /** suto_ 표 초기화와 항목 넣기. 시드한 보드 5개는 V58 값으로 되돌린다 */
@@ -8,6 +10,7 @@ class SutoTestFixtures(private val jdbcClient: JdbcClient) {
 
     fun clean() {
         listOf(
+            "suto_action",
             "suto_item_history",
             "suto_setting_history",
             "suto_item_mark",
@@ -72,6 +75,28 @@ class SutoTestFixtures(private val jdbcClient: JdbcClient) {
             .param("state", state)
             .query(Long::class.java)
             .single()
+
+    fun saveAction(
+        action: String,
+        actedAt: Instant,
+        itemId: Long? = null,
+        platform: String = "instagram",
+        result: String = "ok",
+        detail: String = "{}",
+    ): Long = jdbcClient.sql(
+        """
+        INSERT INTO suto_action (item_id, acted_at, platform, action, result, source, detail)
+        VALUES (:itemId, :actedAt, :platform, :action, :result, 'script', CAST(:detail AS jsonb))
+        RETURNING id
+        """,
+    ).param("itemId", itemId)
+        .param("actedAt", Timestamp.from(actedAt))
+        .param("platform", platform)
+        .param("action", action)
+        .param("result", result)
+        .param("detail", detail)
+        .query(Long::class.java)
+        .single()
 
     fun historyOf(itemId: Long): List<Map<String, Any?>> = jdbcClient.sql(
         "SELECT before::text AS before, after::text AS after, changed_by FROM suto_item_history WHERE item_id = :id ORDER BY id",

@@ -66,6 +66,33 @@ data class SutoPhoneNoticeRow(
     val reason: String,
 )
 
+/** 응모 행동 기록을 거르는 조건. 없으면 전부 */
+data class SutoActionQuery(
+    val itemId: Long? = null,
+    val platform: String? = null,
+    val action: String? = null,
+    val result: String? = null,
+    val since: Instant? = null,
+    val beforeId: Long? = null,
+)
+
+/** suto_action 한 줄(응모 행동 기록)과 장부 항목 제목. detail 은 JSON 글 */
+data class SutoActionRow(
+    val id: Long,
+    val itemId: Long?,
+    val itemTitle: String?,
+    val actedAt: Instant,
+    val platform: String,
+    val action: String,
+    val result: String,
+    val source: String,
+    val detail: String,
+)
+
+data class SutoActionTypeRow(val action: String, val title: String, val description: String)
+
+data class SutoActionCountRow(val platform: String, val action: String, val result: String, val count: Int)
+
 data class SutoErrorRow(val id: Long, val source: String, val message: String, val occurredAt: Instant)
 
 /** 여행 기준가(1인): 항공 + 숙소 1박 방값 ÷ 2 × 박수. 설정 travel/base */

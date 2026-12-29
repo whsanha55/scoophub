@@ -3,9 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { SutoBoard } from "../types";
 
-export const PHONE = "phone"; // 보드가 아닌 오너 전용 화면(서브폰 알림 기록)
+// 보드가 아닌 오너 전용 화면
+export const PHONE = "phone"; // 서브폰 알림 기록
+export const ACTIONS = "actions"; // 응모 행동 기록
 
-// 보드 바로가기. 오너에게는 맨 뒤에 폰 알림도 보인다.
+// 보드 바로가기. 오너에게는 맨 뒤에 행동 기록·폰 알림도 보인다.
 export function SutoNav({ current, boards, owner }: { current: string; boards: SutoBoard[]; owner: boolean }) {
   const link = (key: string, title: string, dim?: boolean, errors = 0) => (
     <Link
@@ -25,6 +27,7 @@ export function SutoNav({ current, boards, owner }: { current: string; boards: S
   return (
     <nav aria-label="보드 바로가기" className="flex gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none] md:flex-wrap">
       {boards.map((b) => link(b.board, b.title, b.hidden, owner ? b.error_count : 0))}
+      {owner && link(ACTIONS, "행동 기록")}
       {owner && link(PHONE, "폰 알림")}
     </nav>
   );

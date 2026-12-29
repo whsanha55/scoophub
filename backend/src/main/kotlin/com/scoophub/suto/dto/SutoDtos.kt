@@ -1,5 +1,8 @@
 package com.scoophub.suto.dto
 
+import com.scoophub.suto.vo.SutoActionCountRow
+import com.scoophub.suto.vo.SutoActionRow
+import com.scoophub.suto.vo.SutoActionTypeRow
 import com.scoophub.suto.vo.SutoBoardRow
 import com.scoophub.suto.vo.SutoErrorRow
 import com.scoophub.suto.vo.SutoHistoryRow
@@ -208,6 +211,60 @@ data class SutoPhoneNoticeResponse(
             state = row.state,
             reason = row.reason,
         )
+    }
+}
+
+data class SutoActionResponse(
+    val id: Long,
+    @field:Schema(description = "응모 장부 항목 번호. 장부에 없는 링크면 null")
+    val itemId: Long?,
+    val itemTitle: String?,
+    val actedAt: Instant,
+    @field:Schema(description = "행동한 곳", example = "instagram")
+    val platform: String,
+    @field:Schema(description = "행동 타입(summary 의 types)", example = "follow")
+    val action: String,
+    @field:Schema(description = "ok(됨) | already(이미 되어 있음) | fail(안 됨) | unsure(확인 안 됨)", example = "ok")
+    val result: String,
+    @field:Schema(description = "script(스크립트) | agent(봇이 직접 조작) | owner(오너)", example = "script")
+    val source: String,
+    @field:Schema(description = "타입마다 다른 상세")
+    val detail: JsonNode,
+) {
+    companion object {
+        fun from(row: SutoActionRow, json: JsonMapper) = SutoActionResponse(
+            id = row.id,
+            itemId = row.itemId,
+            itemTitle = row.itemTitle,
+            actedAt = row.actedAt,
+            platform = row.platform,
+            action = row.action,
+            result = row.result,
+            source = row.source,
+            detail = json.readTree(row.detail),
+        )
+    }
+}
+
+data class SutoActionTypeResponse(val action: String, val title: String, val description: String)
+
+data class SutoActionCountResponse(val platform: String, val action: String, val result: String, val count: Int)
+
+/** 행동 기록 화면의 필터 선택지와 최근 24시간 건수 */
+data class SutoActionSummaryResponse(
+    val types: List<SutoActionTypeResponse>,
+    @field:Schema(description = "기록이 있는 플랫폼")
+    val platforms: List<String>,
+    @field:Schema(description = "최근 24시간의 플랫폼·타입·결과별 건수")
+    val counts: List<SutoActionCountResponse>,
+) {
+    companion object {
+        fun from(types: List<SutoActionTypeRow>, platforms: List<String>, counts: List<SutoActionCountRow>) =
+            SutoActionSummaryResponse(
+                types = types.map { SutoActionTypeResponse(it.action, it.title, it.description) },
+                platforms = platforms,
+                counts = counts.map { SutoActionCountResponse(it.platform, it.action, it.result, it.count) },
+            )
     }
 }
 
