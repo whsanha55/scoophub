@@ -446,3 +446,12 @@ test("행동 24시간 숫자: 팔로우는 새로 누른 것만, 댓글은 확�
   assert.deepEqual(actions.actionTotals(counts, "").map((t) => t.value), [5, 0, 5, 1]);
   assert.deepEqual(actions.actionTotals(counts, "youtube").map((t) => t.value), [2, 0, 0, 0]);
 });
+
+test("이벤트별: 날짜로 묶고 응모 건수는 응모완료만, 기록 없는 건은 따로 센다", () => {
+  const e = (item_id, day, completed, n) => ({ item_id, day, completed, actions: Array(n).fill({}) });
+  const days = actions.eventDays([e(4, "2026-12-29", true, 0), e(3, "2026-12-29", false, 1), e(2, "2026-12-29", true, 3), e(1, "2026-12-28", true, 2)]);
+  assert.deepEqual(days.map((d) => [d.day, d.events.length, d.applied, d.actions, d.missing]), [["2026-12-29", 3, 2, 4, 1], ["2026-12-28", 1, 1, 2, 0]]);
+  const types = [{ action: "follow", title: "팔로우", description: "" }, { action: "blocked", title: "제한 화면", description: "" }];
+  const step = (action, result) => actions.stepLabel(types, { action, result });
+  assert.deepEqual([step("follow", "ok"), step("follow", "already"), step("follow", "unsure"), step("blocked", "fail")], ["팔로우", "팔로우 이미", "팔로우 확인 안 됨", "제한 화면"]);
+});

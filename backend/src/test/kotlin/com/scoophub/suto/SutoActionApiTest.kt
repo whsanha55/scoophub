@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,7 +40,7 @@ class SutoActionApiTest @Autowired constructor(
 
     @Test
     fun `행동 기록은 오너만 본다`() {
-        listOf(URL, "$URL/summary").forEach { url ->
+        listOf(URL, "$URL/summary", "$URL/events").forEach { url ->
             mockMvc.get(url).andExpect { status { isUnauthorized() } }
             mockMvc.get(url) { header("Authorization", userBearer) }.andExpect { status { isForbidden() } }
             mockMvc.get(url) { header("Authorization", superBearer) }.andExpect { status { isOk() } }
@@ -100,6 +102,57 @@ class SutoActionApiTest @Autowired constructor(
     }
 
     @Test
+    fun `이벤트별은 응모완료 시각으로 날짜를 나누고 기록 없는 완료 건도 준다`() {
+        // given: 기록을 시작한 뒤에만 완료 건을 센다
+        val applied = saveLedger("1", "응모완료", ago(2))
+        fixtures.saveAction("open", ago(3), applied.toLong())
+        fixtures.saveAction("submit", ago(2), applied.toLong(), platform = "form")
+        val missing = saveLedger("2", "응모완료", ago(1), by = "오너")
+        val stopped = saveLedger("3", "버림", ago(90))
+        fixtures.saveAction("follow", ago(100), stopped.toLong(), result = "fail")
+        saveLedger("4", "응모완료", ago(200))
+        fixtures.saveItem("suto", "5")
+        fixtures.saveAction("open", ago(1))
+
+        // when / then
+        owner("/events").andExpect {
+            jsonPath("$.data.events[*].item_id") { value(contains(missing, applied, stopped)) }
+            jsonPath("$.data.events[*].completed") { value(contains(true, true, false)) }
+            jsonPath("$.data.events[0].actions.length()") { value(0) }
+            jsonPath("$.data.events[0].applied_by") { value("오너") }
+            jsonPath("$.data.events[1].actions[*].action") { value(contains("open", "submit")) }
+            jsonPath("$.data.events[1].day") { value(ago(2).atZone(SEOUL).toLocalDate().toString()) }
+            jsonPath("$.data.total") { value(2) }
+            jsonPath("$.data.platforms[*].platform") { value(contains("form", "instagram")) }
+            jsonPath("$.data.platforms[*].count") { value(contains(1, 1)) }
+        }
+        owner("/events?platform=form").andExpect {
+            jsonPath("$.data.events.length()") { value(1) }
+            jsonPath("$.data.total") { value(2) }
+        }
+        owner("/events?hours=24").andExpect { jsonPath("$.data.events.length()") { value(2) } }
+        owner("/events?hours=0").andExpect { status { isBadRequest() } }
+        // 장부 항목에는 행동 수가 붙는다
+        mockMvc.get("/api/suto/owner/boards/suto/items?q=1") { header("Authorization", superBearer) }
+            .andExpect { jsonPath("$.data.items[0].action_count") { value(2) } }
+    }
+
+    @Test
+    fun `이벤트별은 날짜를 쪼개지 않고 3일치씩 이어 받는다`() {
+        // given: 하루에 2건씩 5일
+        (0L..4L).forEach { d ->
+            repeat(2) { n -> fixtures.saveAction("open", ago(24 * d), fixtures.saveItem("suto", "$d-$n")) }
+        }
+        val day = { d: Long -> ago(24 * d).atZone(SEOUL).toLocalDate() }
+
+        // when / then
+        owner("/events").andExpect { jsonPath("$.data.events.length()") { value(6) } }
+        owner("/events?before=${day(2)}").andExpect {
+            jsonPath("$.data.events[*].day") { value(contains("${day(3)}", "${day(3)}", "${day(4)}", "${day(4)}")) }
+        }
+    }
+
+    @Test
     fun `자동화 롤은 넣고 읽을 수만 있다`() {
         val can = { privilege: String ->
             jdbcClient.sql("SELECT has_table_privilege('suto_writer', 'suto_action', :p)")
@@ -107,6 +160,11 @@ class SutoActionApiTest @Autowired constructor(
         }
         assertThat(listOf("SELECT", "INSERT").all(can)).isTrue()
         assertThat(listOf("UPDATE", "DELETE").none(can)).isTrue()
+    }
+
+    private fun saveLedger(extKey: String, status: String, at: Instant, by: String = "봇"): Int {
+        val led = """{"status":"$status","at":"${LED_AT.format(at.atZone(SEOUL))}","by":"$by"}"""
+        return fixtures.saveItem("suto", extKey, data = """{"status":"$status","led":$led}""").toInt()
     }
 
     private fun ago(hours: Long) = now - Duration.ofHours(hours)
@@ -120,5 +178,7 @@ class SutoActionApiTest @Autowired constructor(
 
     companion object {
         private const val URL = "/api/suto/owner/actions"
+        private val SEOUL = ZoneId.of("Asia/Seoul")
+        private val LED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     }
 }

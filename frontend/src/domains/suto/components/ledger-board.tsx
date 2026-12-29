@@ -296,7 +296,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
               {open === "history" ? "변경 이력 접기" : "변경 이력"}
             </Button>
             <Button size="xs" variant="outline" aria-expanded={open === "actions"} onClick={() => toggle("actions")} className="cursor-pointer">
-              {open === "actions" ? "행동 기록 접기" : "행동 기록"}
+              {open === "actions" ? "행동 기록 접기" : `행동 기록${r.item.action_count ? ` ${r.item.action_count}` : ""}`}
             </Button>
           </span>
         </td>

@@ -34,6 +34,7 @@ export interface SutoItem {
   data: Record<string, unknown>;
   // 공개 조회에서는 항상 null
   mark: SutoMark | null;
+  action_count?: number; // 응모 행동 기록 수(오너 조회에서만)
 }
 
 export interface SutoBoardItems {
@@ -117,6 +118,24 @@ export interface SutoAction {
   result: "ok" | "already" | "fail" | "unsure";
   source: "script" | "agent" | "owner";
   detail: Record<string, unknown>;
+}
+
+// 응모한 이벤트 하나와 거기서 한 행동(한 순서대로). actions 가 비면 응모완료인데 기록이 없는 건
+export interface SutoActionEvent {
+  item_id: number;
+  item_title: string;
+  day: string; // at 의 한국 날짜
+  at: string; // 응모완료 시각, 완료되지 않았으면 마지막 행동 시각
+  completed: boolean;
+  applied_by: string | null;
+  actions: SutoAction[];
+}
+
+// 건수는 응모완료만. total·platforms 는 플랫폼 필터와 상관없이 기간 전체
+export interface SutoActionEvents {
+  total: number;
+  platforms: { platform: string; count: number }[];
+  events: SutoActionEvent[];
 }
 
 export interface SutoActionType {
