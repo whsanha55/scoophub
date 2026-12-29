@@ -129,7 +129,23 @@ export const TODO_CATS: [string, RegExp][] = [
   ["AI 응모 금지", /AI 에이전트|매크로|자동응모|AI 댓글/],
   ["기타", /(?:)/],
 ];
-export const catOf = (r: LedgerRow): string => (r.status === "보류" ? "보류" : TODO_CATS.find(([, re]) => re.test(r.what))![0]);
+// 버림 보기의 사유 칩. "버림(회원가입 필요(…))"에서 안쪽 괄호 앞의 주된 사유로, 위에서부터 먼저 맞는 것
+export const DROP_CATS: [string, RegExp][] = [
+  ["중복", /같은 이벤트|이미 응모/],
+  ["종료·참여 불가", /종료|마감|끝남|닫힘|삭제|비공개|선정 완료|상세를|원문|응모 실패|게시 오류/],
+  ["앱 설치", /앱/],
+  ["참여 자격", /자격|대상|거주지|재학생|만 참여 가능/],
+  ["경품 총액 미달", /총액/],
+  ["굿즈·뷰티", /^경품|^뷰티/],
+  ["회원가입·본인확인", /회원|가입|본인 ?확인|본인 ?인증/],
+  ["구매·방문·촬영", /구매|영수증|방문|현장|매장|인증샷|사진|촬영|영상/],
+  ["기타", /(?:)/],
+];
+const dropReason = (what: string): string => what.replace(/^버림\(/, "").split("(")[0];
+export const catOf = (r: LedgerRow): string =>
+  r.status === "보류" ? "보류"
+    : r.status === "버림" ? DROP_CATS.find(([, re]) => re.test(dropReason(r.what)))![0]
+      : TODO_CATS.find(([, re]) => re.test(r.what))![0];
 
 // 종류별 묶음(종류 순서 → 보류 마지막) — 오너 할 일 보기의 종류 칩·일괄 결정. rows 는 그 보기로 받은 행(마감 전 넘김·보류)
 export function todoGroups(rows: LedgerRow[]): [string, LedgerRow[]][] {
@@ -179,7 +195,7 @@ export const LEDGER_SORT: [LedgerSortKey, 1 | -1] = ["at", -1];
 
 export interface LedgerFilter {
   statuses: string[]; // 상태 칩(서버 조회). 비면 보기로 조회
-  cat: string; // 오너 할 일 종류를 누르면 그 종류만(ledger.html:314)
+  cat: string; // 오너 할 일 종류나 버림 사유를 누르면 그것만(ledger.html:314)
   how: string; // 당첨 대기 구분(HOW_CATS)을 누르면 그것만
   platform: string; // 플랫폼 하나 또는 NOT_INSTA
   src: string; // 수집한 곳 하나

@@ -455,3 +455,22 @@ test("이벤트별: 날짜로 묶고 응모 건수는 응모완료만, 기록 �
   const step = (action, result) => actions.stepLabel(types, { action, result });
   assert.deepEqual([step("follow", "ok"), step("follow", "already"), step("follow", "unsure"), step("blocked", "fail")], ["팔로우", "팔로우 이미", "팔로우 확인 안 됨", "제한 화면"]);
 });
+
+test("장부 버림 사유: 괄호 안 부연이 아니라 주된 사유로 나누고, 사유를 고르면 그것만", () => {
+  const row = (what, i) => ledger.toLedgerRow(item({ id: i, ext_key: `${i}`, data: { status: "버림", what } }));
+  const cases = [
+    ["버림(같은 이벤트로 보임(#758065))", "중복"],
+    ["버림(회원가입 필요(회원만 참여 — 앞서 #130141과 같은 이벤트))", "회원가입·본인확인"],
+    ["버림(인스타 게시물 삭제됨(참여 불가))", "종료·참여 불가"],
+    ["버림(앱 설치 필요(올원뱅크 앱에서만 열림))", "앱 설치"],
+    ["버림(재학생·교직원 전용)", "참여 자격"],
+    ["버림(인스타 경품 총액 4만 원 미만)", "경품 총액 미달"],
+    ["버림(경품(굿즈·뷰티))", "굿즈·뷰티"],
+    ["버림(현장 방문 인증샷 필요)", "구매·방문·촬영"],
+    ["버림(데이트 달력으로 옮김)", "기타"],
+    ["", "기타"],
+  ];
+  const rows = cases.map(([what], i) => row(what, i));
+  assert.deepEqual(rows.map(ledger.catOf), cases.map(([, cat]) => cat));
+  assert.deepEqual(ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, cat: "앱 설치" }, TODAY).map((r) => r.wrId), ["3"]);
+});
