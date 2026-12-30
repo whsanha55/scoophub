@@ -495,3 +495,14 @@ test("남긴 글은 문장·메모마다 줄을 나누고 주소만 링크로 �
   assert.deepEqual(hrefs("javascript:alert(1) shots/1.png"), []);
   assert.ok(textLines(`https://a.kr/${"x".repeat(80)}`)[0][0].text.length <= 36);
 });
+
+test("발표 방법: 발표 칸과 같은 맨 앞 날짜는 빼고, 날짜뿐이면 비운다", () => {
+  const t = ledger.announceText;
+  for (const a of ["2027년 1월 8일 (금)", "2027. 1. 8.(금)", "27.1.8.(금)", "1/8", "당첨자 발표 : 1/8(금)", "발표: 2027. 01. 08(금)"]) assert.equal(t(a, "2027-01-08"), "", a);
+  assert.equal(t("2027-01-08 개별 SMS", "2027-01-08"), "개별 SMS");
+  assert.equal(t("발표: 1월 4일(월) 당첨 댓글에 답글로 안내", "2027-01-04"), "당첨 댓글에 답글로 안내");
+  for (const a of ["1월 8일 이내 개별 DM", "2027.1.8(금) 이후 개별 DM", "1월 9일(토) DM", "미정 원문에 없음", "12/1 ~ 1/8 발표"]) assert.equal(t(a, "2027-01-08"), a, a);
+  assert.equal(t("2027-01-08 중랑구 SNS", "2027-01-08"), "중랑구 SNS");
+  assert.equal(t("미정 개별 DM", ""), "개별 DM");
+  assert.equal(t("1월 8일 DM", ""), "1월 8일 DM");
+});

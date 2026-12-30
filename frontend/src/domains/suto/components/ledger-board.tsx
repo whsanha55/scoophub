@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { TONE, isHttps, noteRows, textLines, toneOf } from "../lib/board";
 import {
   DECISION_LABELS, DROP_CATS, HOW_CATS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, catOf, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
-  LEDGER_WHEN, dday, decisionsFor, howCats, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
+  LEDGER_WHEN, announceText, dday, decisionsFor, howCats, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
   switchState, titleUrl, todoGroups, toLedgerRow, withBotOrder, type Decision, type LedgerFilter, type LedgerRow, type LedgerSortKey,
 } from "../lib/ledger";
 import type { SutoBoardSummary, SutoItem, SutoItemQuery, SutoVerdictInput } from "../types";
@@ -314,6 +314,8 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
   const resultD = dday(r.result, today);
   const late = overdue(r, today);
   const href = titleUrl(r);
+  const announce = announceText(r.announce, r.result);
+  const resultText = !r.result && r.announce.startsWith("미정 ") ? "미정" : mmdd(r.result);
   const lateText = late && `발표일 ${late}일 지남${r.annEst ? "(마감+14일 추정)" : ""}`;
   return (
     <>
@@ -360,7 +362,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
             {!judged && r.winState && <NoteRow label="판정" text={r.winState + (r.winWhy ? ` · ${r.winWhy}` : "")} />}
             {r.task && <NoteRow label="한 일" text={r.task} />}
             {noteRows(r.what, r.status === "버림" ? "이유" : "남긴 글").map((n, i) => <NoteRow key={i} {...n} />)}
-            {r.announce && <NoteRow label="발표" text={r.announce + (r.status === "후보" ? " (응모 때 확인)" : "")} />}
+            {announce && <NoteRow label="발표" text={announce + (r.status === "후보" ? " (응모 때 확인)" : "")} />}
             {!judged && (r.winLook || r.winSeen) && <NoteRow label="확인" text={[r.winLook, r.winSeen && `마지막 확인 ${mmdd(r.winSeen)}`].filter(Boolean).join(" · ")} />}
           </div>
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
@@ -376,13 +378,13 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
           {endD && <div className={cn(endSoon ? "font-semibold text-tone-orange-fg" : "text-muted-foreground")}>{endD}</div>}
         </td>
         <td className="whitespace-nowrap font-mono text-xs max-md:hidden">
-          {mmdd(r.result)}
+          {resultText}
           {canJudge(r) && <div className="my-0.5"><Badge variant={howTone(r.how)} className="font-sans">{r.how}</Badge></div>}
           <div className="text-muted-foreground">{resultD || r.rstate}</div>
           {lateText && <div className="font-sans font-semibold whitespace-normal text-destructive">{lateText}</div>}
         </td>
         <td className="font-mono text-xs text-muted-foreground max-md:col-span-2 max-md:block md:hidden">
-          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {mmdd(r.result)} {canJudge(r) && <Badge variant={howTone(r.how)} className="align-middle font-sans">{r.how}</Badge>} {r.rstate}{lateText && ` · ${lateText}`}
+          응모 {atText(r.at).slice(0, 5)} · 마감 {mmdd(r.end)}{endD && ` (${endD})`} · 발표 {resultText} {canJudge(r) && <Badge variant={howTone(r.how)} className="align-middle font-sans">{r.how}</Badge>} {r.rstate}{lateText && ` · ${lateText}`}
         </td>
       </tr>
       {open && (

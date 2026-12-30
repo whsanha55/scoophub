@@ -101,6 +101,14 @@ export function toLedgerRow(item: SutoItem): LedgerRow {
   };
 }
 
+// 발표 방법에서 맨 앞 날짜가 발표 칸(result)과 같으면 뺀다 — 날짜뿐이면 "". "1월 10일 이내"처럼 뜻이 달라지는 말이 붙으면 그대로
+const ANN_DATE = /^[\s[|]*(?:당첨\s*자?\s*)?(?:발표일?)?\s*:?\s*(?:(?:20)?\d\d\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})(?!\d|\s*[일.]?\s*(?:\([월화수목금토일](?:요일)?\))?\s*(?:이내|이전|이후|까지|부터|~|중순|(?:경|중)(?![가-힣])))\s*[일.]?\s*(?:\([월화수목금토일](?:요일)?\))?[\s\].,/|:·-]*/;
+export function announceText(ann: string, result: string): string {
+  if (!result && ann.startsWith("미정 ")) return ann.slice(3); // 발표 칸에 "미정"으로 보임
+  const m = ANN_DATE.exec(ann);
+  return m && result && Number(m[1]) === Number(result.slice(5, 7)) && Number(m[2]) === Number(result.slice(8, 10)) ? ann.slice(m[0].length) : ann;
+}
+
 // 설정 suto/order(봇이 처리할 순서의 ext_key 배열)에서 후보의 순번. 순서 규칙은 자동화에만 둔다(docs/suto-contract.md)
 export function withBotOrder(rows: LedgerRow[], order: unknown): LedgerRow[] {
   if (!Array.isArray(order)) return rows;
