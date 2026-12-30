@@ -87,6 +87,18 @@ export const formatWon = (value: number): string => `${value.toLocaleString("ko-
 export const formatMan = (value: number): string => `${(Math.round(value / 1000) / 10).toLocaleString("ko-KR")}만`;
 
 export const isHttps = (url: string | null | undefined): url is string => /^https:\/\//.test(url ?? "");
+// 자동화가 쓴 글을 줄(줄바꿈·문장 끝·" — ")로 나누고, 줄 안의 주소를 링크 조각으로 뗀다. 주소는 ASCII 만(뒤에 붙은 조사·괄호·쉼표 제외), 한글은 @ 뒤 계정 이름만.
+const URL_RE = /(https?:\/\/(?:@[\w가-힣.-]+|[!#-&*+\-./0-9:;=?A-Z_a-z~])+)/;
+export function textLines(s: string): { text: string; href?: string }[][] {
+  return s.split(/\n| — | \. |(?<=[가-힣)"”]\.) /).filter((l) => l.trim()).map((line) =>
+    line.split(URL_RE).flatMap((part, i) => {
+      if (i % 2 === 0) return part ? [{ text: part }] : [];
+      const href = part.replace(/[.:;?!]+$/, "");
+      const label = href.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+      const link = { text: label.length > 36 ? `${label.slice(0, 35)}…` : label, href };
+      return href === part ? [link] : [link, { text: part.slice(href.length) }];
+    }));
+}
 export const naverMap = (query: string): string => `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
 
 // 칩 건수: 선택지마다 조건에 맞는 행 수

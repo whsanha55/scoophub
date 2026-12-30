@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { TONE, isHttps, toneOf } from "../lib/board";
+import { TONE, isHttps, textLines, toneOf } from "../lib/board";
 import {
   DECISION_LABELS, DROP_CATS, HOW_CATS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, catOf, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
   LEDGER_WHEN, dday, decisionsFor, howCats, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
@@ -274,6 +274,21 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
   );
 }
 
+// 남긴 글·발표 방법: 줄을 나누고 주소는 바로 눌리게
+function LinkedText({ text, className }: { text: string; className?: string }) {
+  return (
+    <div className={cn("wrap-anywhere", className)}>
+      {textLines(text).map((line, i) => (
+        <p key={i}>
+          {line.map((p, j) => p.href
+            ? <a key={j} href={p.href} title={p.href} target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium text-tone-blue-fg underline underline-offset-2">{p.text} ↗</a>
+            : p.text)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 // ledger.html:345-359. 760px 아래에서는 표 행이 카드가 된다(ledger.html:129-139).
 // 변경 이력이나 행동 기록을 펼치면 바로 아래 행(모바일은 카드 아래에 붙은 칸)에 타임라인을 보인다.
 function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; today: string; actions: OwnerActions; onVerdict: OnVerdict }) {
@@ -319,7 +334,7 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
             ? <span className="block text-xs tabular-nums">1인당 약 {r.value.toLocaleString("ko-KR")}원</span>
             : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
         </td>
-        <td className="max-md:col-span-2 max-md:block md:max-w-64">
+        <td className="max-md:col-span-2 max-md:block md:max-w-md md:min-w-80">
           {judged ? (
             <>
               <div className="text-xs font-medium text-primary">오너 {r.owner.win}{r.owner.why && ` · ${r.owner.why}`}{r.owner.due && ` · 기한 ${r.owner.due}`}</div>
@@ -333,9 +348,14 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
               {(r.winLook || r.winSeen) && <div className="text-xs text-muted-foreground">{[r.winLook && `확인한 곳: ${r.winLook}`, r.winSeen && `마지막 확인 ${mmdd(r.winSeen)}`].filter(Boolean).join(" · ")}</div>}
             </>
           )}
-          {r.task && <div className="text-xs text-muted-foreground">{r.task}</div>}
-          {r.what && <p className="text-xs wrap-anywhere">{r.what}</p>}
-          {r.announce && <p className="text-xs wrap-anywhere text-muted-foreground">발표 방법{r.status === "후보" && "(응모 때 확인)"}: {r.announce}</p>}
+          {r.task && <div className="text-xs font-medium text-muted-foreground">{r.task}</div>}
+          {r.what && <LinkedText text={r.what} className="mt-0.5 space-y-1 text-sm leading-relaxed" />}
+          {r.announce && (
+            <div className="mt-1.5 text-xs text-muted-foreground">
+              <span className="font-medium">발표 방법{r.status === "후보" && "(응모 때 확인)"}</span>
+              <LinkedText text={r.announce} />
+            </div>
+          )}
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
           {canJudge(r) && <LedgerVerdict row={r} onVerdict={onVerdict} />}
         </td>

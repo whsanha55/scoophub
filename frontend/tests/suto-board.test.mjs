@@ -3,7 +3,7 @@ import { test } from "node:test";
 import "./helpers/alias-hooks.mjs";
 
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
-const { BOARD_STATUSES, TONE, formatDay, formatPeriod, nextMonths, statToneOf, statusesOf, toneOf } = await import("../src/domains/suto/lib/board.ts");
+const { BOARD_STATUSES, TONE, formatDay, formatPeriod, nextMonths, statToneOf, statusesOf, textLines, toneOf } = await import("../src/domains/suto/lib/board.ts");
 const housing = await import("../src/domains/suto/lib/housing.ts");
 const line2 = await import("../src/domains/suto/lib/line2.ts");
 const date = await import("../src/domains/suto/lib/date.ts");
@@ -473,4 +473,19 @@ test("장부 버림 사유: 괄호 안 부연이 아니라 주된 사유로 나�
   const rows = cases.map(([what], i) => row(what, i));
   assert.deepEqual(rows.map(ledger.catOf), cases.map(([, cat]) => cat));
   assert.deepEqual(ledger.ledgerView(rows, { ...ledger.LEDGER_DEFAULT, cat: "앱 설치" }, TODAY).map((r) => r.wrId), ["3"]);
+});
+
+test("남긴 글은 문장·메모마다 줄을 나누고 주소만 링크로 뗀다", () => {
+  assert.deepEqual(textLines("폼 제출(https://forms.gle/aB1, 정답 4글자). 유지 — 확인 안 됨"), [
+    [{ text: "폼 제출(" }, { text: "forms.gle/aB1", href: "https://forms.gle/aB1" }, { text: ", 정답 4글자)." }],
+    [{ text: "유지" }],
+    [{ text: "확인 안 됨" }],
+  ]);
+  assert.deepEqual(textLines("할 일: 댓글\n이유: AI 제외"), [[{ text: "할 일: 댓글" }], [{ text: "이유: AI 제외" }]]);
+  const hrefs = (s) => textLines(s).flat().filter((p) => p.href).map((p) => p.href);
+  assert.deepEqual(hrefs("https://blog.naver.com/a·공식 https://www.youtube.com/@미스터사운드 https://naver.me/x에서 https://a.kr/b."), [
+    "https://blog.naver.com/a", "https://www.youtube.com/@미스터사운드", "https://naver.me/x", "https://a.kr/b",
+  ]);
+  assert.deepEqual(hrefs("javascript:alert(1) shots/1.png"), []);
+  assert.ok(textLines(`https://a.kr/${"x".repeat(80)}`)[0][0].text.length <= 36);
 });
