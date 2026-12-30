@@ -3,7 +3,7 @@ import { test } from "node:test";
 import "./helpers/alias-hooks.mjs";
 
 // 별칭·확장자 없는 import 는 alias-hooks 가 훅에 연결한 뒤 동적으로 가져온다.
-const { BOARD_STATUSES, TONE, formatDay, formatPeriod, nextMonths, statToneOf, statusesOf, textLines, toneOf } = await import("../src/domains/suto/lib/board.ts");
+const { BOARD_STATUSES, TONE, formatDay, formatPeriod, nextMonths, noteRows, statToneOf, statusesOf, textLines, toneOf } = await import("../src/domains/suto/lib/board.ts");
 const housing = await import("../src/domains/suto/lib/housing.ts");
 const line2 = await import("../src/domains/suto/lib/line2.ts");
 const date = await import("../src/domains/suto/lib/date.ts");
@@ -482,6 +482,12 @@ test("남긴 글은 문장·메모마다 줄을 나누고 주소만 링크로 �
     [{ text: "확인 안 됨" }],
   ]);
   assert.deepEqual(textLines("할 일: 댓글\n이유: AI 제외"), [[{ text: "할 일: 댓글" }], [{ text: "이유: AI 제외" }]]);
+  const lines = (s) => textLines(s).map((l) => l.map((p) => p.text).join(""));
+  assert.deepEqual(lines("① 팔로우 ② 댓글"), ["① 팔로우", "② 댓글"]);
+  assert.deepEqual(lines('이웃추가 + 공유(글 + 사진) + 댓글 "정답 2번 + 링크" + 폼'), ["이웃추가", "공유(글 + 사진)", '댓글 "정답 2번 + 링크"', "폼"]);
+  assert.deepEqual(noteRows("할 일: 댓글\n이유: AI 제외", "남긴 글"), [{ label: "할 일", text: "댓글" }, { label: "이유", text: "AI 제외" }]);
+  assert.deepEqual(noteRows("스트로베리퀸", "남긴 글"), [{ label: "남긴 글", text: "스트로베리퀸" }]);
+  assert.deepEqual(noteRows("", "남긴 글"), []);
   const hrefs = (s) => textLines(s).flat().filter((p) => p.href).map((p) => p.href);
   assert.deepEqual(hrefs("https://blog.naver.com/a·공식 https://www.youtube.com/@미스터사운드 https://naver.me/x에서 https://a.kr/b."), [
     "https://blog.naver.com/a", "https://www.youtube.com/@미스터사운드", "https://naver.me/x", "https://a.kr/b",

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
-import { TONE, isHttps, textLines, toneOf } from "../lib/board";
+import { TONE, isHttps, noteRows, textLines, toneOf } from "../lib/board";
 import {
   DECISION_LABELS, DROP_CATS, HOW_CATS, IG_STEP, INSTA, NOT_INSTA, VERDICTS, canJudge, catOf, LEDGER_DEFAULT, LEDGER_PAGE, LEDGER_SORT, LEDGER_STATUSES, LEDGER_SWITCHES, LEDGER_VIEW_SORTS,
   LEDGER_WHEN, dday, decisionsFor, howCats, overdue, igNextText, igPending, igPendingText, igShifted, isRedo, ledgerNowOf, ledgerReqOf, ledgerSortOf, ledgerView,
@@ -274,7 +275,20 @@ export function LedgerBoard({ items, summary, current, onQuery, settings, today,
   );
 }
 
-// 남긴 글·발표 방법: 줄을 나누고 주소는 바로 눌리게
+const NOTE_TONE: Record<string, Tone> = { "할 일": "orange", 주의: "pink", "한 일": "green", "남긴 글": "blue", 판정: "purple" };
+
+// 한 일·남긴 글 칸의 한 항목: 왼쪽 색 라벨, 오른쪽 내용. 색 없는 항목(이유·발표·확인)은 흐리게
+function NoteRow({ label, text }: { label: string; text: string }) {
+  const tone = NOTE_TONE[label];
+  return (
+    <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-2">
+      <Badge variant={tone ?? "gray"} className="w-full justify-center">{label}</Badge>
+      <LinkedText text={text} className={tone ? "space-y-1 text-sm leading-5" : "text-xs leading-5 text-muted-foreground"} />
+    </div>
+  );
+}
+
+// 줄을 나누고 주소는 바로 눌리게
 function LinkedText({ text, className }: { text: string; className?: string }) {
   return (
     <div className={cn("wrap-anywhere", className)}>
@@ -327,35 +341,28 @@ function LedgerRowView({ row: r, today, actions, onVerdict }: { row: LedgerRow; 
           </span>
         </td>
         <td className="whitespace-nowrap text-xs text-muted-foreground max-md:hidden">{r.platform || "–"}</td>
-        <td className="max-md:col-span-2 max-md:block">
+        <td className="max-md:col-span-2 max-md:block md:max-w-52 md:min-w-36">
           {r.prize || "–"}
           {r.winners && <span className="text-muted-foreground"> · {r.winners}명</span>}
           {r.value !== null
             ? <span className="block text-xs tabular-nums">1인당 약 {r.value.toLocaleString("ko-KR")}원</span>
             : (r.status === "후보" || isRedo(r, today)) && <span className="block text-xs text-muted-foreground">가치 추정 전</span>}
         </td>
-        <td className="max-md:col-span-2 max-md:block md:max-w-md md:min-w-80">
+        <td className="max-md:col-span-2 max-md:block md:w-[45%] md:min-w-80">
           {judged ? (
             <>
               <div className="text-xs font-medium text-primary">오너 {r.owner.win}{r.owner.why && ` · ${r.owner.why}`}{r.owner.due && ` · 기한 ${r.owner.due}`}</div>
               {/* 오너 판정이 봇 판정보다 먼저 — 봇 판정은 흐리게, 봇이 찾은 수령 기한은 오너가 정한 판정과 어긋날 수 있어 숨김 */}
               {r.winState && <div className="text-xs text-muted-foreground">봇 판정 {r.winState}</div>}
             </>
-          ) : (
-            <>
-              {r.winState && <div className="text-xs text-primary">{r.winState}{r.winWhy ? ` · ${r.winWhy}` : ""}</div>}
-              {r.winDue && <div className="text-xs font-semibold text-destructive">수령 기한 {r.winDue}</div>}
-              {(r.winLook || r.winSeen) && <div className="text-xs text-muted-foreground">{[r.winLook && `확인한 곳: ${r.winLook}`, r.winSeen && `마지막 확인 ${mmdd(r.winSeen)}`].filter(Boolean).join(" · ")}</div>}
-            </>
-          )}
-          {r.task && <div className="text-xs font-medium text-muted-foreground">{r.task}</div>}
-          {r.what && <LinkedText text={r.what} className="mt-0.5 space-y-1 text-sm leading-relaxed" />}
-          {r.announce && (
-            <div className="mt-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">발표 방법{r.status === "후보" && "(응모 때 확인)"}</span>
-              <LinkedText text={r.announce} />
-            </div>
-          )}
+          ) : r.winDue && <div className="text-xs font-semibold text-destructive">수령 기한 {r.winDue}</div>}
+          <div className="space-y-1.5">
+            {!judged && r.winState && <NoteRow label="판정" text={r.winState + (r.winWhy ? ` · ${r.winWhy}` : "")} />}
+            {r.task && <NoteRow label="한 일" text={r.task} />}
+            {noteRows(r.what, r.status === "버림" ? "이유" : "남긴 글").map((n, i) => <NoteRow key={i} {...n} />)}
+            {r.announce && <NoteRow label="발표" text={r.announce + (r.status === "후보" ? " (응모 때 확인)" : "")} />}
+            {!judged && (r.winLook || r.winSeen) && <NoteRow label="확인" text={[r.winLook, r.winSeen && `마지막 확인 ${mmdd(r.winSeen)}`].filter(Boolean).join(" · ")} />}
+          </div>
           <LedgerDecision row={r} today={today} onMark={actions.onMark} />
           {canJudge(r) && <LedgerVerdict row={r} onVerdict={onVerdict} />}
         </td>
