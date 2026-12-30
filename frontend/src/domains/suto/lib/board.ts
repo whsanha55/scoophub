@@ -87,10 +87,10 @@ export const formatWon = (value: number): string => `${value.toLocaleString("ko-
 export const formatMan = (value: number): string => `${(Math.round(value / 1000) / 10).toLocaleString("ko-KR")}만`;
 
 export const isHttps = (url: string | null | undefined): url is string => /^https:\/\//.test(url ?? "");
-// 자동화가 쓴 글을 줄(줄바꿈·문장 끝·" — ")로 나누고, 줄 안의 주소를 링크 조각으로 뗀다. 주소는 ASCII 만(뒤에 붙은 조사·괄호·쉼표 제외), 한글은 @ 뒤 계정 이름만.
+// 자동화가 쓴 글을 줄(줄바꿈·문장 끝·" — "·단계 ①②·괄호와 따옴표 밖의 " + ")로 나누고, 줄 안의 주소를 링크 조각으로 뗀다. 주소는 ASCII 만(뒤에 붙은 조사·괄호·쉼표 제외), 한글은 @ 뒤 계정 이름만.
 const URL_RE = /(https?:\/\/(?:@[\w가-힣.-]+|[!#-&*+\-./0-9:;=?A-Z_a-z~])+)/;
 export function textLines(s: string): { text: string; href?: string }[][] {
-  return s.split(/\n| — | \. |(?<=[가-힣)"”]\.) /).filter((l) => l.trim()).map((line) =>
+  return s.split(/\n| — | \. | (?=[①-⑳])| \+ (?![^(]*\))(?=[^"]*(?:"[^"]*"[^"]*)*$)|(?<=[가-힣)"”]\.) /).filter((l) => l.trim()).map((line) =>
     line.split(URL_RE).flatMap((part, i) => {
       if (i % 2 === 0) return part ? [{ text: part }] : [];
       const href = part.replace(/[.:;?!]+$/, "");
@@ -98,6 +98,13 @@ export function textLines(s: string): { text: string; href?: string }[][] {
       const link = { text: label.length > 36 ? `${label.slice(0, 35)}…` : label, href };
       return href === part ? [link] : [link, { text: part.slice(href.length) }];
     }));
+}
+// 넘김 글의 줄머리("할 일: …")를 라벨로 뗀다(형식은 suto-event suto-apply "넘김 글"). 줄머리가 없는 줄은 fallback 라벨
+export function noteRows(s: string, fallback: string): { label: string; text: string }[] {
+  return s.split("\n").filter((l) => l.trim()).map((line) => {
+    const m = /^(할 일|주의|한 일|이유): (.+)$/.exec(line);
+    return m ? { label: m[1], text: m[2] } : { label: fallback, text: line };
+  });
 }
 export const naverMap = (query: string): string => `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
 
