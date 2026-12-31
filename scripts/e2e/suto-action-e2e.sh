@@ -17,7 +17,7 @@ step "플랫폼으로 거르기" 200 GET "$URL?itemId=$ITEM&platform=form" "" "$
 expect '[.data[] | .action + ":" + .detail.fields[0]] | join(",")' 'submit:이름'
 step "이벤트별" 200 GET "$URL/events" "" "$SUPER"
 expect "[.data.events[] | select(.item_id == $ITEM) | (.completed | tostring), (.actions[].action)] | join(\",\")" 'false,submit,follow'
-step "없는 기간" 400 GET "$URL?hours=0" "" "$SUPER"
+step "없는 날짜" 400 GET "$URL?from=yesterday" "" "$SUPER"
 
 expect_super_only GET "$URL"
 expect_super_only GET "$URL/summary"

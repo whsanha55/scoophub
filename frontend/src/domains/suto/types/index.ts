@@ -126,12 +126,13 @@ export interface SutoActionEvent {
   item_title: string;
   day: string; // at 의 한국 날짜
   at: string; // 응모완료 시각, 완료되지 않았으면 마지막 행동 시각
+  platform: string; // 장부의 플랫폼(이벤트마다 하나). 행동한 곳은 actions[].platform
   completed: boolean;
   applied_by: string | null;
   actions: SutoAction[];
 }
 
-// 건수는 응모완료만. total·platforms 는 플랫폼 필터와 상관없이 기간 전체
+// 건수는 응모완료만. total·platforms 는 플랫폼 필터와 상관없이 기간 전체이고, platforms 의 합 = total
 export interface SutoActionEvents {
   total: number;
   platforms: { platform: string; count: number }[];
@@ -154,5 +155,5 @@ export interface SutoActionCount {
 export interface SutoActionSummary {
   types: SutoActionType[];
   platforms: string[];
-  counts: SutoActionCount[]; // 최근 24시간
+  counts: SutoActionCount[]; // 고른 기간
 }

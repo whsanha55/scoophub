@@ -32,6 +32,7 @@ class SutoActionQueryRepository(private val jdbcClient: JdbcClient) {
         filter("action", query.action, "a.action = :action")
         filter("result", query.result, "a.result = :result")
         filter("since", query.since?.let(Timestamp::from), "a.acted_at >= :since")
+        filter("until", query.until?.let(Timestamp::from), "a.acted_at < :until")
         filter(
             "beforeId",
             query.beforeId,
@@ -68,24 +69,29 @@ class SutoActionQueryRepository(private val jdbcClient: JdbcClient) {
     }
 
     /** 응모한 이벤트, 최신부터. 날짜별 건수가 맞게 날짜 단위로 자른다: before 앞의 최근 days 일치(응모한 날만 셈) */
-    fun findEvents(platform: String?, since: Instant, before: LocalDate, days: Int): List<SutoActionEventRow> = jdbcClient.sql(
+    fun findEvents(
+        platform: String?,
+        from: LocalDate,
+        to: LocalDate,
+        before: LocalDate,
+        days: Int,
+    ): List<SutoActionEventRow> = jdbcClient.sql(
         """
         $EVENT_CTE
         SELECT r.*
         FROM (
             SELECT e.*, DENSE_RANK() OVER (ORDER BY e.day DESC) AS day_rank
             FROM event e
-            WHERE e.at >= :since
+            WHERE e.day BETWEEN :from AND :to
                 AND e.day < :before
-                AND (CAST(:platform AS text) IS NULL OR EXISTS (
-                    SELECT 1 FROM suto_action a WHERE a.item_id = e.id AND a.platform = :platform
-                ))
+                AND (CAST(:platform AS text) IS NULL OR e.platform = :platform)
         ) r
         WHERE r.day_rank <= :days
         ORDER BY r.at DESC, r.id DESC
         """,
     ).param("platform", platform)
-        .param("since", Timestamp.from(since))
+        .param("from", Date.valueOf(from))
+        .param("to", Date.valueOf(to))
         .param("before", Date.valueOf(before))
         .param("days", days)
         .query { rs, _ ->
@@ -95,27 +101,22 @@ class SutoActionQueryRepository(private val jdbcClient: JdbcClient) {
                 day = rs.getDate("day").toLocalDate(),
                 at = rs.getTimestamp("at").toInstant(),
                 completed = rs.getBoolean("completed"),
+                platform = rs.getString("platform"),
                 appliedBy = rs.getString("applied_by"),
             )
         }.list()
 
-    /** 응모완료 건수 */
-    fun countEvents(since: Instant): Int = jdbcClient.sql(
-        "$EVENT_CTE SELECT COUNT(*) FROM event e WHERE e.completed AND e.at >= :since",
-    ).param("since", Timestamp.from(since)).query(Int::class.java).single()
-
-    /** 행동한 곳별 응모완료 건수 */
-    fun countEventPlatforms(since: Instant): List<SutoActionPlatformRow> = jdbcClient.sql(
+    /** 장부의 플랫폼별 응모완료 건수, 많은 것부터 */
+    fun countEventPlatforms(from: LocalDate, to: LocalDate): List<SutoActionPlatformRow> = jdbcClient.sql(
         """
         $EVENT_CTE
-        SELECT a.platform, COUNT(DISTINCT e.id) FILTER (WHERE e.completed) AS count
+        SELECT e.platform, COUNT(*) AS count
         FROM event e
-        JOIN suto_action a ON a.item_id = e.id
-        WHERE e.at >= :since
-        GROUP BY a.platform
-        ORDER BY count DESC, a.platform
+        WHERE e.completed AND e.day BETWEEN :from AND :to
+        GROUP BY e.platform
+        ORDER BY count DESC, e.platform
         """,
-    ).param("since", Timestamp.from(since)).query { rs, _ ->
+    ).param("from", Date.valueOf(from)).param("to", Date.valueOf(to)).query { rs, _ ->
         SutoActionPlatformRow(rs.getString("platform"), rs.getInt("count"))
     }.list()
 
@@ -129,15 +130,17 @@ class SutoActionQueryRepository(private val jdbcClient: JdbcClient) {
         "SELECT DISTINCT a.platform FROM suto_action a ORDER BY a.platform",
     ).query { rs, _ -> rs.getString("platform") }.list()
 
-    fun countSince(since: Instant): List<SutoActionCountRow> = jdbcClient.sql(
+    /** 플랫폼·타입·결과별 행동 건수. since 이상 until 미만, 없으면 그쪽은 제한 없음 */
+    fun countActions(since: Instant?, until: Instant?): List<SutoActionCountRow> = jdbcClient.sql(
         """
         SELECT a.platform, a.action, a.result, COUNT(*) AS count
         FROM suto_action a
-        WHERE a.acted_at >= :since
+        WHERE (CAST(:since AS timestamptz) IS NULL OR a.acted_at >= :since)
+            AND (CAST(:until AS timestamptz) IS NULL OR a.acted_at < :until)
         GROUP BY a.platform, a.action, a.result
         ORDER BY a.platform, a.action, a.result
         """,
-    ).param("since", Timestamp.from(since)).query { rs, _ ->
+    ).param("since", since?.let(Timestamp::from)).param("until", until?.let(Timestamp::from)).query { rs, _ ->
         SutoActionCountRow(rs.getString("platform"), rs.getString("action"), rs.getString("result"), rs.getInt("count"))
     }.list()
 
@@ -156,25 +159,29 @@ class SutoActionQueryRepository(private val jdbcClient: JdbcClient) {
     }
 
     companion object {
-        // 응모한 이벤트 = 행동 기록이 있는 장부 항목 + 기록을 시작한 뒤 응모완료가 됐는데 기록이 없는 항목.
+        // 응모한 이벤트 = 행동 기록이 있는 장부 항목 + 응모완료인데 기록이 없는 항목(기록을 시작한 V65 전에 응모한 것 포함).
         // led.at 은 run.py 가 쓰는 한국 시각 글('YYYY-MM-DD HH:MM')이라, 모양이 다르면 완료 시각이 없는 것으로 본다
         private const val EVENT_CTE = """
-            WITH done AS (
-                SELECT i.id, i.title, i.data -> 'led' ->> 'by' AS applied_by, i.data -> 'led' ->> 'status' = '응모완료' AS completed,
+            WITH acted AS (
+                SELECT a.item_id, MAX(a.acted_at) AS last_at FROM suto_action a GROUP BY a.item_id
+            ),
+            done AS (
+                SELECT i.id, i.title, COALESCE(NULLIF(i.data ->> 'platform', ''), '기타') AS platform,
+                       i.data -> 'led' ->> 'by' AS applied_by, i.data -> 'led' ->> 'status' = '응모완료' AS completed,
                        CASE WHEN i.data -> 'led' ->> 'status' = '응모완료'
                                  AND i.data -> 'led' ->> 'at' ~ '^20[0-9]{2}-[01][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]$'
                             THEN (i.data -> 'led' ->> 'at')::timestamp AT TIME ZONE 'Asia/Seoul' END AS done_at,
-                       (SELECT MAX(a.acted_at) FROM suto_action a WHERE a.item_id = i.id) AS last_at
+                       acted.last_at
                 FROM suto_item i
+                LEFT JOIN acted ON acted.item_id = i.id
                 WHERE i.board = 'suto'
             ),
             event AS (
-                SELECT d.id, d.title, d.applied_by, COALESCE(d.completed, FALSE) AS completed,
+                SELECT d.id, d.title, d.platform, d.applied_by, COALESCE(d.completed, FALSE) AS completed,
                        COALESCE(d.done_at, d.last_at) AS at,
                        (COALESCE(d.done_at, d.last_at) AT TIME ZONE 'Asia/Seoul')::date AS day
                 FROM done d
-                WHERE d.last_at IS NOT NULL
-                    OR d.done_at >= (SELECT DATE_TRUNC('minute', MIN(a.acted_at)) FROM suto_action a)
+                WHERE COALESCE(d.done_at, d.last_at) IS NOT NULL
             )
         """
     }
