@@ -75,6 +75,7 @@ data class SutoActionQuery(
     val action: String? = null,
     val result: String? = null,
     val since: Instant? = null,
+    val until: Instant? = null,
     val beforeId: Long? = null,
 )
 
@@ -93,7 +94,7 @@ data class SutoActionRow(
 
 /**
  * 응모한 이벤트 하나. completed = 장부가 응모완료, at = 응모완료 시각(아니면 마지막 행동 시각), day = at 의 한국 날짜.
- * 응모완료인데 행동 기록이 없는 항목도 들어온다.
+ * platform = 장부의 플랫폼(이벤트마다 하나). 응모완료인데 행동 기록이 없는 항목도 들어온다.
  */
 data class SutoActionEventRow(
     val itemId: Long,
@@ -101,6 +102,7 @@ data class SutoActionEventRow(
     val day: LocalDate,
     val at: Instant,
     val completed: Boolean,
+    val platform: String,
     val appliedBy: String?,
 )
 

@@ -190,7 +190,7 @@ class SutoController(
         return ApiResponse.ok(notices, ResponseMeta(clock.instant(), returned = notices.size))
     }
 
-    @Operation(summary = "응모 행동 기록 (행동한 시각 최신부터 50건씩, before = 앞 쪽의 마지막 id, hours = 최근 몇 시간)")
+    @Operation(summary = "응모 행동 기록 (행동한 시각 최신부터 50건씩, before = 앞 쪽의 마지막 id, from·to = 한국 날짜, 양 끝 포함)")
     @SuperOnly
     @GetMapping("/api/suto/owner/actions")
     fun getActions(
@@ -198,31 +198,36 @@ class SutoController(
         @RequestParam(required = false) platform: String?,
         @RequestParam(required = false) action: String?,
         @RequestParam(required = false) result: String?,
-        @RequestParam(required = false) hours: Long?,
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) to: LocalDate?,
         @RequestParam(required = false) before: Long?,
     ): ApiResponse<List<SutoActionResponse>> {
         val query = SutoActionQuery(itemId, platform, action, result, beforeId = before)
-        val actions = actionService.findActions(query, hours)
+        val actions = actionService.findActions(query, from, to)
         return ApiResponse.ok(actions, ResponseMeta(clock.instant(), returned = actions.size))
     }
 
-    @Operation(summary = "응모한 이벤트별 행동 기록 (최신부터 응모한 날 3일치씩, before = 앞 쪽의 마지막 날짜, hours = 최근 몇 시간)")
+    @Operation(summary = "응모한 이벤트별 행동 기록 (최신부터 응모한 날 3일치씩, before = 앞 쪽의 마지막 날짜, from·to = 한국 날짜, 양 끝 포함)")
     @SuperOnly
     @GetMapping("/api/suto/owner/actions/events")
     fun getActionEvents(
         @RequestParam(required = false) platform: String?,
-        @RequestParam(required = false) hours: Long?,
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) to: LocalDate?,
         @RequestParam(required = false) before: LocalDate?,
     ): ApiResponse<SutoActionEventsResponse> {
-        val page = actionService.findEvents(platform, hours, before)
+        val page = actionService.findEvents(platform, from, to, before)
         return ApiResponse.ok(page, ResponseMeta(clock.instant(), returned = page.events.size))
     }
 
-    @Operation(summary = "응모 행동 타입·플랫폼 목록과 최근 24시간 건수")
+    @Operation(summary = "응모 행동 타입·플랫폼 목록과 기간의 행동 건수 (from·to = 한국 날짜, 양 끝 포함)")
     @SuperOnly
     @GetMapping("/api/suto/owner/actions/summary")
-    fun getActionSummary(): ApiResponse<SutoActionSummaryResponse> =
-        ApiResponse.ok(actionService.findSummary(), ResponseMeta(clock.instant()))
+    fun getActionSummary(
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) to: LocalDate?,
+    ): ApiResponse<SutoActionSummaryResponse> =
+        ApiResponse.ok(actionService.findSummary(from, to), ResponseMeta(clock.instant()))
 
     private fun itemsResponse(body: SutoBoardItemsResponse) =
         ApiResponse.ok(body, ResponseMeta(clock.instant(), total = body.items.size, returned = body.items.size))

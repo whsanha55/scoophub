@@ -437,7 +437,7 @@ test("행동 상세: 계정·문구를 앞에, 빈 값은 빼고 한 줄로", ()
   assert.equal(actions.actionDetail({ after: "follow", message: "잠시 후" }, [{ action: "follow", title: "팔로우", description: "" }]), "잠시 후 · 직전 행동: 팔로우");
 });
 
-test("행동 24시간 숫자: 팔로우는 새로 누른 것만, 댓글은 확인 안 된 것도, 플랫폼으로 거름", () => {
+test("행동 숫자: 팔로우는 새로 누른 것만, 댓글은 확인 안 된 것도, 플랫폼으로 거름", () => {
   const c = (platform, action, result, count) => ({ platform, action, result, count });
   const counts = [
     c("instagram", "follow", "ok", 3), c("instagram", "follow", "already", 5), c("youtube", "follow", "ok", 2),
@@ -445,6 +445,23 @@ test("행동 24시간 숫자: 팔로우는 새로 누른 것만, 댓글은 확�
   ];
   assert.deepEqual(actions.actionTotals(counts, "").map((t) => t.value), [5, 0, 5, 1]);
   assert.deepEqual(actions.actionTotals(counts, "youtube").map((t) => t.value), [2, 0, 0, 0]);
+});
+
+test("행동 기록 날짜: 시작일을 고르면 그 하루, 종료일을 고르면 기간, 뒤집히면 그 하루", () => {
+  assert.deepEqual(actions.pickFrom("2026-12-30"), { from: "2026-12-30", to: "2026-12-30" });
+  assert.deepEqual(actions.pickTo({ from: "2026-12-29", to: "2026-12-29" }, "2026-12-31"), { from: "2026-12-29", to: "2026-12-31" });
+  assert.deepEqual(actions.pickTo({ from: "2026-12-29", to: "2026-12-29" }, "2026-12-01"), { from: "2026-12-01", to: "2026-12-01" });
+  assert.deepEqual(actions.pickTo({ from: "2026-12-29", to: "2026-12-29" }, ""), { from: "2026-12-29", to: "" });
+  assert.deepEqual(actions.periods("2027-01-01").map((p) => [p.label, p.period.from, p.period.to]), [
+    ["오늘", "2027-01-01", "2027-01-01"], ["어제", "2026-12-31", "2026-12-31"], ["최근 7일", "2026-12-26", "2027-01-01"], ["전체", "", ""],
+  ]);
+});
+
+test("플랫폼별 건수: 응모완료만, 많은 것부터", () => {
+  const e = (platform, completed = true) => ({ platform, completed });
+  assert.deepEqual(actions.platformCounts([e("유튜브"), e("인스타그램"), e("인스타그램"), e("유튜브", false)]), [
+    { platform: "인스타그램", count: 2 }, { platform: "유튜브", count: 1 },
+  ]);
 });
 
 test("이벤트별: 날짜로 묶고 응모 건수는 응모완료만, 기록 없는 건은 따로 센다", () => {

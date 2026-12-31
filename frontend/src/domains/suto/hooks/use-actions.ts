@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Period } from "../lib/actions";
 import type { SutoAction, SutoActionEvents, SutoActionSummary } from "../types";
 import { queryString, request } from "./use-suto";
 
@@ -13,7 +14,7 @@ interface Loaded<P> {
   error: string | null;
 }
 
-export type ActionFilter = Partial<Record<"itemId" | "platform" | "action" | "result" | "hours", string>>;
+export type ActionFilter = Partial<Record<"itemId" | "platform" | "action" | "result" | "from" | "to", string>>;
 
 // 조건이 바뀌면 처음부터, more 는 마지막 쪽 뒤를 이어 받는다. load·isLast 는 모듈 함수(렌더마다 바뀌지 않게)
 function usePages<P>(filter: ActionFilter, ready: boolean, load: (filter: ActionFilter, last?: P) => Promise<P>, isLast: (page: P) => boolean) {
@@ -71,19 +72,20 @@ export function useActionEvents(filter: ActionFilter, ready: boolean) {
   return { ...rest, counts: pages?.[0] ?? null, events: pages?.flatMap((p) => p.events) ?? null };
 }
 
-export function useActionSummary(ready: boolean) {
+// 타입·플랫폼 목록과 기간의 행동 건수. 기간이 바뀌면 다시 받고, 그동안은 직전 것을 둔다
+export function useActionSummary(ready: boolean, { from, to }: Partial<Period> = {}) {
   const [state, setState] = useState<{ data: SutoActionSummary | null; error: string | null }>({ data: null, error: null });
 
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    request<SutoActionSummary>("/api/suto/owner/actions/summary", undefined, "행동 요약 조회 실패")
+    request<SutoActionSummary>(`/api/suto/owner/actions/summary${queryString({ from, to })}`, undefined, "행동 요약 조회 실패")
       .then((data) => active && setState({ data, error: null }))
       .catch((err: Error) => active && setState({ data: null, error: err.message }));
     return () => {
       active = false;
     };
-  }, [ready]);
+  }, [ready, from, to]);
 
   return state;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,23 +9,25 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/shared/hooks/use-auth";
 import { useActionEvents, useActionSummary, useActions } from "../hooks/use-actions";
 import { LOGIN_REQUIRED, useSutoBoards } from "../hooks/use-suto";
-import { actionTotals, eventDays, platformLabel, RESULT_LABELS } from "../lib/actions";
+import { actionTotals, eventDays, periods, pickFrom, pickTo, platformCounts, platformLabel, RESULT_LABELS, type Period } from "../lib/actions";
+import { dateKey } from "../lib/board";
 import type { SutoAction, SutoActionSummary, SutoActionType } from "../types";
 import { ActionList, EventList, RESULT_TONE } from "./action-list";
-import { Chips, Empty } from "./parts";
+import { Chips, Empty, Stats } from "./parts";
 import { ACTIONS, SutoNav } from "./suto-nav";
 
 const ALL = { value: "", label: "전체" };
-const PERIODS = [ALL, { value: "24", label: "24시간" }, { value: "168", label: "7일" }, { value: "720", label: "30일" }];
 const RESULTS = (Object.keys(RESULT_LABELS) as SutoAction["result"][]).map((value) => ({ value, label: RESULT_LABELS[value], tone: RESULT_TONE[value] }));
 
 // 응모 행동 기록(오너 전용, 조회만). 자동화가 응모하면서 한 행동을 할 때마다 한 줄씩 넣는다.
-// 이벤트별(응모한 이벤트 한 줄씩)이 기본이고, 시간순은 행동 하나씩.
+// 이벤트별(응모한 이벤트 한 줄씩)이 기본이고, 시간순은 행동 하나씩. 날짜는 두 보기가 같이 쓰고 기본은 오늘 하루.
 export function ActionsView() {
   const { user, loading: authLoading } = useAuth();
   const owner = Boolean(user?.is_super);
   const { boards } = useSutoBoards(owner, !authLoading);
-  const { data: summary, error: summaryError } = useActionSummary(owner);
+  const today = useMemo(() => dateKey(new Date()), []);
+  const [period, setPeriod] = useState<Period>(() => pickFrom(today));
+  const { data: summary, error: summaryError } = useActionSummary(owner, period);
   const types = summary?.types ?? (summaryError ? [] : null); // 타입 이름이 오기 전에는 목록을 안 보인다
 
   if (authLoading) return <Skeleton className="h-40 rounded-xl" />;
@@ -45,11 +47,12 @@ export function ActionsView() {
             <TabsTrigger value="events" className="cursor-pointer px-4">이벤트별</TabsTrigger>
             <TabsTrigger value="time" className="cursor-pointer px-4">시간순</TabsTrigger>
           </TabsList>
+          <PeriodPicker period={period} today={today} onChange={setPeriod} />
           {summaryError && <p role="alert" className="text-sm text-destructive">{summaryError}</p>}
           {!types ? <Skeleton className="h-40 rounded-xl" /> : (
             <>
-              <TabsContent value="events" className="space-y-4"><EventsPanel types={types} /></TabsContent>
-              <TabsContent value="time" className="space-y-4"><TimePanel types={types} summary={summary} /></TabsContent>
+              <TabsContent value="events" className="space-y-4"><EventsPanel types={types} period={period} /></TabsContent>
+              <TabsContent value="time" className="space-y-4"><TimePanel types={types} summary={summary} period={period} /></TabsContent>
             </>
           )}
         </Tabs>
@@ -60,23 +63,55 @@ export function ActionsView() {
 
 const dayTitle = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
 
-function EventsPanel({ types }: { types: SutoActionType[] }) {
-  const [hours, setHours] = useState("");
+function periodTitle({ from, to }: Period) {
+  if (!from && !to) return "전체 기간";
+  if (from === to) return dayTitle(from);
+  return `${from && dayTitle(from)} ~ ${to && dayTitle(to)}`.trim();
+}
+
+const DATE_INPUT = "h-8 cursor-pointer rounded-md border bg-background px-2 text-sm";
+
+function PeriodPicker({ period, today, onChange }: { period: Period; today: string; onChange: (period: Period) => void }) {
+  const presets = periods(today);
+  const current = presets.find((p) => p.period.from === period.from && p.period.to === period.to)?.label;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Chips
+        label="날짜"
+        options={presets.map((p) => ({ value: p.label }))}
+        isOn={(v) => v === current}
+        onToggle={(v) => onChange(presets.find((p) => p.label === v)!.period)}
+      />
+      <div role="group" aria-label="날짜 직접 고르기" className="flex items-center gap-1.5">
+        <input type="date" aria-label="시작일" value={period.from} max={today} onChange={(e) => onChange(pickFrom(e.target.value))} className={DATE_INPUT} />
+        <span aria-hidden className="text-muted-foreground">~</span>
+        <input type="date" aria-label="종료일" value={period.to} max={today} onChange={(e) => onChange(pickTo(period, e.target.value))} className={DATE_INPUT} />
+      </div>
+    </div>
+  );
+}
+
+function EventsPanel({ types, period }: { types: SutoActionType[]; period: Period }) {
   const [platform, setPlatform] = useState("");
-  const { events, counts, done, error, loading, loadingMore, more } = useActionEvents({ hours, platform }, true);
+  const { events, counts, done, error, loading, loadingMore, more } = useActionEvents({ ...period, platform }, true);
+  const oneDay = period.from !== "" && period.from === period.to;
+  // 고른 플랫폼이 이 기간에 없어도 무엇으로 거르는지 보이게 0건으로 남긴다
+  const gone = platform && !counts?.platforms.some((p) => p.platform === platform) ? [{ platform, count: 0 }] : [];
   return (
     <>
-      <div className="space-y-2">
-        <Chips label="기간" options={PERIODS} isOn={(v) => v === hours} onToggle={setHours} />
-        {counts && (
-          <Chips
-            label="플랫폼"
-            options={[{ ...ALL, count: counts.total }, ...counts.platforms.map((p) => ({ value: p.platform, label: platformLabel(p.platform), count: p.count }))]}
-            isOn={(v) => v === platform}
-            onToggle={setPlatform}
+      {counts && (
+        <section aria-label="플랫폼별 응모" className="space-y-1.5">
+          <h2 className="text-xs text-muted-foreground">{periodTitle(period)} 응모 · 누르면 그 플랫폼만</h2>
+          <Stats
+            tiles={[{ platform: "", count: counts.total }, ...counts.platforms, ...gone].map((p) => ({
+              label: p.platform || ALL.label,
+              value: p.count,
+              pressed: p.platform === platform,
+              onClick: () => setPlatform(p.platform),
+            }))}
           />
-        )}
-      </div>
+        </section>
+      )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!events && loading && <Skeleton className="h-40 rounded-xl" />}
       {events?.length === 0 && <Empty>응모한 이벤트가 없습니다</Empty>}
@@ -84,7 +119,9 @@ function EventsPanel({ types }: { types: SutoActionType[] }) {
         <section key={d.day} aria-label={dayTitle(d.day)} className={cn("space-y-2 transition-opacity duration-200", loading && "opacity-60")}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-lg font-bold">{dayTitle(d.day)} {d.applied}건 응모</h2>
-            <span className="text-sm text-muted-foreground">행동 {d.actions}개</span>
+            <span className="text-sm text-muted-foreground">
+              {!oneDay && !platform && platformCounts(d.events).map((p) => `${p.platform} ${p.count} · `)}행동 {d.actions}개
+            </span>
             {d.missing > 0 && <span className="text-sm font-semibold text-tone-orange-fg">기록 없음 {d.missing}건</span>}
           </div>
           <EventList events={d.events} types={types} />
@@ -95,17 +132,16 @@ function EventsPanel({ types }: { types: SutoActionType[] }) {
   );
 }
 
-function TimePanel({ types, summary }: { types: SutoActionType[]; summary: SutoActionSummary | null }) {
-  const [hours, setHours] = useState("");
+function TimePanel({ types, summary, period }: { types: SutoActionType[]; summary: SutoActionSummary | null; period: Period }) {
   const [platform, setPlatform] = useState("");
   const [action, setAction] = useState("");
   const [result, setResult] = useState("");
-  const { items, done, error, loading, loadingMore, more } = useActions({ hours, platform, action, result }, true);
+  const { items, done, error, loading, loadingMore, more } = useActions({ ...period, platform, action, result }, true);
   return (
     <>
       {summary && (
-        <section aria-label="최근 24시간" className="space-y-1.5">
-          <h2 className="text-xs text-muted-foreground">최근 24시간{platform && ` · ${platformLabel(platform)}`}</h2>
+        <section aria-label="행동 건수" className="space-y-1.5">
+          <h2 className="text-xs text-muted-foreground">{periodTitle(period)}{platform && ` · ${platformLabel(platform)}`}</h2>
           <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {actionTotals(summary.counts, platform).map((t) => (
               <Card key={t.label} size="sm" className="gap-0.5 px-4">
@@ -117,7 +153,6 @@ function TimePanel({ types, summary }: { types: SutoActionType[]; summary: SutoA
         </section>
       )}
       <div className="space-y-2">
-        <Chips label="기간" options={PERIODS} isOn={(v) => v === hours} onToggle={setHours} />
         {summary && (
           <>
             <Chips label="플랫폼" options={[ALL, ...summary.platforms.map((value) => ({ value, label: platformLabel(value) }))]} isOn={(v) => v === platform} onToggle={setPlatform} />

@@ -261,6 +261,8 @@ data class SutoActionEventResponse(
     val at: Instant,
     @field:Schema(description = "장부가 응모완료인지")
     val completed: Boolean,
+    @field:Schema(description = "장부의 플랫폼", example = "인스타그램")
+    val platform: String,
     @field:Schema(description = "장부의 처리 주체", example = "오너")
     val appliedBy: String?,
     @field:Schema(description = "비어 있으면 응모완료인데 기록이 없는 건")
@@ -273,6 +275,7 @@ data class SutoActionEventResponse(
             day = row.day,
             at = row.at,
             completed = row.completed,
+            platform = row.platform,
             appliedBy = row.appliedBy,
             actions = actions,
         )
@@ -284,14 +287,14 @@ data class SutoActionPlatformResponse(val platform: String, val count: Int)
 /** 이벤트별 행동 기록 한 쪽. 건수는 응모완료만 세고 platform·before 로 거르지 않은 값 */
 data class SutoActionEventsResponse(
     val total: Int,
-    @field:Schema(description = "행동한 곳별 응모 건수. 한 이벤트가 여러 곳에 들어갈 수 있다")
+    @field:Schema(description = "장부의 플랫폼별 응모 건수, 많은 것부터. 합이 total 이다")
     val platforms: List<SutoActionPlatformResponse>,
     val events: List<SutoActionEventResponse>,
 ) {
     companion object {
-        fun of(total: Int, platforms: List<SutoActionPlatformRow>, events: List<SutoActionEventResponse>) =
+        fun of(platforms: List<SutoActionPlatformRow>, events: List<SutoActionEventResponse>) =
             SutoActionEventsResponse(
-                total = total,
+                total = platforms.sumOf { it.count },
                 platforms = platforms.map { SutoActionPlatformResponse(it.platform, it.count) },
                 events = events,
             )
@@ -302,12 +305,12 @@ data class SutoActionTypeResponse(val action: String, val title: String, val des
 
 data class SutoActionCountResponse(val platform: String, val action: String, val result: String, val count: Int)
 
-/** 행동 기록 화면의 필터 선택지와 최근 24시간 건수 */
+/** 행동 기록 화면의 필터 선택지와 기간의 행동 건수 */
 data class SutoActionSummaryResponse(
     val types: List<SutoActionTypeResponse>,
     @field:Schema(description = "기록이 있는 플랫폼")
     val platforms: List<String>,
-    @field:Schema(description = "최근 24시간의 플랫폼·타입·결과별 건수")
+    @field:Schema(description = "기간의 플랫폼·타입·결과별 건수")
     val counts: List<SutoActionCountResponse>,
 ) {
     companion object {

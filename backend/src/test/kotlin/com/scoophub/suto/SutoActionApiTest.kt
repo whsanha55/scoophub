@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -66,8 +67,28 @@ class SutoActionApiTest @Autowired constructor(
         owner("?platform=form").andExpect { jsonPath("$.data[*].action") { value(contains("submit")) } }
         owner("?action=follow").andExpect { jsonPath("$.data[*].action") { value(contains("follow")) } }
         owner("?result=ok").andExpect { jsonPath("$.data[*].action") { value(contains("comment", "submit")) } }
-        owner("?hours=24").andExpect { jsonPath("$.data[*].action") { value(contains("comment", "follow")) } }
-        owner("?hours=0").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `기간은 한국 날짜로 나누고 양 끝 날을 포함한다`() {
+        // given: 한국 날짜로 28일 끝, 29일 처음과 끝, 30일 처음
+        fixtures.saveAction("open", kst("2026-12-28T23:59:59"))
+        fixtures.saveAction("follow", kst("2026-12-29T00:00:00"))
+        fixtures.saveAction("comment", kst("2026-12-29T23:59:59"))
+        fixtures.saveAction("submit", kst("2026-12-30T00:00:00"))
+
+        // when / then
+        val actions = { query: String, expected: Array<String> ->
+            owner(query).andExpect { jsonPath("$.data[*].action") { value(contains(*expected)) } }
+        }
+        actions("?from=2026-12-29&to=2026-12-29", arrayOf("comment", "follow"))
+        actions("?from=2026-12-29&to=2026-12-30", arrayOf("submit", "comment", "follow"))
+        actions("?to=2026-12-28", arrayOf("open"))
+        actions("?from=2026-12-30", arrayOf("submit"))
+        owner("/summary?from=2026-12-29&to=2026-12-29").andExpect {
+            jsonPath("$.data.counts[*].action") { value(contains("comment", "follow")) }
+        }
+        owner("?from=yesterday").andExpect { status { isBadRequest() } }
     }
 
     @Test
@@ -85,11 +106,10 @@ class SutoActionApiTest @Autowired constructor(
     }
 
     @Test
-    fun `요약은 타입 목록과 최근 24시간 건수를 준다`() {
+    fun `요약은 타입 목록과 행동 건수를 준다`() {
         // given
         repeat(2) { fixtures.saveAction("follow", ago(3)) }
         fixtures.saveAction("follow", ago(3), result = "already")
-        fixtures.saveAction("follow", ago(25))
 
         // when / then
         mockMvc.get("$URL/summary") { header("Authorization", superBearer) }.andExpect {
@@ -103,37 +123,42 @@ class SutoActionApiTest @Autowired constructor(
 
     @Test
     fun `이벤트별은 응모완료 시각으로 날짜를 나누고 기록 없는 완료 건도 준다`() {
-        // given: 기록을 시작한 뒤에만 완료 건을 센다
-        val applied = saveLedger("1", "응모완료", ago(2))
-        fixtures.saveAction("open", ago(3), applied.toLong())
-        fixtures.saveAction("submit", ago(2), applied.toLong(), platform = "form")
-        val missing = saveLedger("2", "응모완료", ago(1), by = "오너")
-        val stopped = saveLedger("3", "버림", ago(90))
-        fixtures.saveAction("follow", ago(100), stopped.toLong(), result = "fail")
-        saveLedger("4", "응모완료", ago(200))
+        // given: 응모완료 뒤에 한 행동은 날짜를 바꾸지 않는다. 기록을 시작하기 전에 응모한 건(old)도 센다
+        val old = saveLedger("1", "응모완료", kst("2026-12-28T23:59:00"), platform = "유튜브")
+        val applied = saveLedger("2", "응모완료", kst("2026-12-29T00:00:00"))
+        fixtures.saveAction("open", kst("2026-12-28T23:50:00"), applied.toLong())
+        fixtures.saveAction("submit", kst("2026-12-30T10:00:00"), applied.toLong(), platform = "form")
+        val missing = saveLedger("3", "응모완료", kst("2026-12-29T23:59:00"), by = "오너", platform = null)
+        val stopped = saveLedger("4", "버림", kst("2026-12-20T10:00:00"))
+        fixtures.saveAction("follow", kst("2026-12-29T12:00:00"), stopped.toLong(), result = "fail")
         fixtures.saveItem("suto", "5")
-        fixtures.saveAction("open", ago(1))
+        fixtures.saveAction("open", kst("2026-12-29T12:00:00"))
 
-        // when / then
-        owner("/events").andExpect {
-            jsonPath("$.data.events[*].item_id") { value(contains(missing, applied, stopped)) }
-            jsonPath("$.data.events[*].completed") { value(contains(true, true, false)) }
+        // when / then: 건수는 응모완료만, 이벤트마다 장부의 플랫폼에 한 번
+        owner("/events?from=2026-12-29&to=2026-12-29").andExpect {
+            jsonPath("$.data.events[*].item_id") { value(contains(missing, stopped, applied)) }
+            jsonPath("$.data.events[*].completed") { value(contains(true, false, true)) }
+            jsonPath("$.data.events[*].platform") { value(contains("기타", "인스타그램", "인스타그램")) }
             jsonPath("$.data.events[0].actions.length()") { value(0) }
             jsonPath("$.data.events[0].applied_by") { value("오너") }
-            jsonPath("$.data.events[1].actions[*].action") { value(contains("open", "submit")) }
-            jsonPath("$.data.events[1].day") { value(ago(2).atZone(SEOUL).toLocalDate().toString()) }
+            jsonPath("$.data.events[2].actions[*].action") { value(contains("open", "submit")) }
+            jsonPath("$.data.events[2].day") { value("2026-12-29") }
             jsonPath("$.data.total") { value(2) }
-            jsonPath("$.data.platforms[*].platform") { value(contains("form", "instagram")) }
+            jsonPath("$.data.platforms[*].platform") { value(contains("기타", "인스타그램")) }
             jsonPath("$.data.platforms[*].count") { value(contains(1, 1)) }
         }
-        owner("/events?platform=form").andExpect {
-            jsonPath("$.data.events.length()") { value(1) }
-            jsonPath("$.data.total") { value(2) }
+        owner("/events").andExpect {
+            jsonPath("$.data.events[*].item_id") { value(contains(missing, stopped, applied, old)) }
+            jsonPath("$.data.total") { value(3) }
         }
-        owner("/events?hours=24").andExpect { jsonPath("$.data.events.length()") { value(2) } }
-        owner("/events?hours=0").andExpect { status { isBadRequest() } }
+        // 플랫폼으로 걸러도 건수는 기간 전체
+        owner("/events?platform=유튜브").andExpect {
+            jsonPath("$.data.events[*].item_id") { value(contains(old)) }
+            jsonPath("$.data.total") { value(3) }
+        }
+        owner("/events?from=2026-12-30&to=2026-12-30").andExpect { jsonPath("$.data.events.length()") { value(0) } }
         // 장부 항목에는 행동 수가 붙는다
-        mockMvc.get("/api/suto/owner/boards/suto/items?q=1") { header("Authorization", superBearer) }
+        mockMvc.get("/api/suto/owner/boards/suto/items?q=2") { header("Authorization", superBearer) }
             .andExpect { jsonPath("$.data.items[0].action_count") { value(2) } }
     }
 
@@ -162,10 +187,19 @@ class SutoActionApiTest @Autowired constructor(
         assertThat(listOf("UPDATE", "DELETE").none(can)).isTrue()
     }
 
-    private fun saveLedger(extKey: String, status: String, at: Instant, by: String = "봇"): Int {
+    private fun saveLedger(
+        extKey: String,
+        status: String,
+        at: Instant,
+        by: String = "봇",
+        platform: String? = "인스타그램",
+    ): Int {
         val led = """{"status":"$status","at":"${LED_AT.format(at.atZone(SEOUL))}","by":"$by"}"""
-        return fixtures.saveItem("suto", extKey, data = """{"status":"$status","led":$led}""").toInt()
+        val where = platform?.let { """"platform":"$it",""" }.orEmpty()
+        return fixtures.saveItem("suto", extKey, data = """{"status":"$status",$where"led":$led}""").toInt()
     }
+
+    private fun kst(at: String): Instant = LocalDateTime.parse(at).atZone(SEOUL).toInstant()
 
     private fun ago(hours: Long) = now - Duration.ofHours(hours)
 
